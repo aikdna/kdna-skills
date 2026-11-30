@@ -11,15 +11,16 @@ not a second public parser, component interpreter, or compiler.
 
 ## Authoring & Compilation Boundary
 
-1. **Direct native CLI (`@aikdna/kdna-cli@0.46.0`)**: Creation, validation,
+1. **Direct native CLI (`@aikdna/kdna-cli@0.47.0`)**: Creation, validation,
    revision, diffing, and permanently account-free offline protection run
    through the official CLI (`init`, `validate-input`, `compile`,
    `create --draft`, `inspect`, `validate --system`, `read`, `review`, `diff`,
-   `protect`, `unprotect`, and `source-open` / `source-pack` for external
-   `.kdna` files without a `draft.json`).
-2. **Read-only MCP stays separate**: `@aikdna/kdna-mcp-server@0.8.4` remains a
-   strictly read-only, single-file OS-`argv`-bound local stdio adapter. It does
-   not expose compile, create, or write tools.
+   `doctor`, `explain`, `protect`, `unprotect`, and `source-open` /
+   `source-pack` for external `.kdna` files without a `draft.json`).
+2. **Read-only MCP stays separate**: `@aikdna/kdna-mcp-server@0.8.5` remains a
+   strictly read-only OS-`argv`-bound local stdio adapter (supporting single
+   `--asset` or explicit repeatable `--asset` allowlists). It does not expose
+   compile, create, or write tools.
 3. **Single-source revision discipline**: For draft-born assets, `draft.json`
    (`kdna.draft/1`) is the sole canonical source for revisions. Saving never
    overwrites prior `.kdna` files; every revision writes a new sibling file and

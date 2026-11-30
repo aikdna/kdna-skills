@@ -152,6 +152,15 @@ test("cancel, stopped CLI, revoked binding and Host denial clear every stored re
     assert.throws(() => c.views.expand(v.content.expansion_handles[0].handle_ref));
     assert.equal(c.views.records.size, 0); assert.equal(c.views.handles.size, 0); assert.equal(c.views.totalBytes, 0);
   }
+  // hasAudit/hasHandle return false cleanly on an isolated stopped slot without throwing so multi-asset lookup can continue
+  const isolated = setup(), view = isolated.views.task(result(), budget);
+  assert.equal(isolated.views.hasAudit(view.audit.audit_ref), true);
+  assert.equal(isolated.views.hasHandle(view.content.expansion_handles[0].handle_ref), true);
+  isolated.session.stopped = true;
+  assert.equal(isolated.views.hasAudit(view.audit.audit_ref), false);
+  assert.equal(isolated.views.hasHandle(view.content.expansion_handles[0].handle_ref), false);
+  assert.equal(isolated.views.records.size, 0);
+  assert.equal(isolated.views.handles.size, 0);
 });
 test("unknown result shape and mismatched handles fail closed, while complete official no-body causes remain visible", () => {
   for (const mutate of [v => { v.envelope.future = { condition: "new" }; }, v => { v.envelope.content.future = { condition: "new" }; }, v => { v.envelope.content.expansion_handles[0].host_epoch = "wrong"; }, v => { v.envelope.content.expansion_handles[0].origin.snapshot_id = "wrong"; }, v => { v.envelope.verification.future = { condition: "new" }; }, v => { v.envelope.verification.origin_verification.signature_integrity.future = "new interpretation"; }, v => { v.envelope.verification.signature_policy_check.future = "new restriction"; }]) {

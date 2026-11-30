@@ -12,17 +12,17 @@ Every workflow here is **permanently account-free** and runs locally on **Node.j
 
 ## Zero-Clone Quickstart (Start in 10 Seconds)
 
-You do **not** need to clone this repository just to create or use a `.kdna` work. Point any tool-capable Agent (Node.js `>=22`) directly at `@aikdna/kdna-cli@0.46.0` and the live entry guides:
+You do **not** need to clone this repository just to create or use a `.kdna` work. Point any tool-capable Agent (Node.js `>=22`) directly at `@aikdna/kdna-cli@0.47.0` and the live entry guides:
 
-- **Create a `.kdna` work (`create.md`)**: Give your Agent [`https://aikdna.com/create.md`](https://aikdna.com/create.md) (Mainland China mirror: [`https://aikdna.cn/create.md`](https://aikdna.cn/create.md)) and ask it to guide you through `works`, `interview`, or `research` creation using `npx -y @aikdna/kdna-cli@0.46.0`.
+- **Create a `.kdna` work (`create.md`)**: Give your Agent [`https://aikdna.com/create.md`](https://aikdna.com/create.md) (Mainland China mirror: [`https://aikdna.cn/create.md`](https://aikdna.cn/create.md)) and ask it to guide you through `works`, `interview`, or `research` creation using `npx -y @aikdna/kdna-cli@0.47.0`.
 - **Use a received `.kdna` work (`use.md`)**: Give your Agent [`https://aikdna.com/use.md`](https://aikdna.com/use.md) (Mainland China mirror: [`https://aikdna.cn/use.md`](https://aikdna.cn/use.md)) alongside any `.kdna` file path.
 - **Direct CLI one-liner**:
   ```sh
-  npx -y @aikdna/kdna-cli@0.46.0 --help
+  npx -y @aikdna/kdna-cli@0.47.0 --help
   # Or install globally:
-  npm install -g @aikdna/kdna-cli@0.46.0
+  npm install -g @aikdna/kdna-cli@0.47.0
   # Mainland China timeout fallback only:
-  npx --registry=https://registry.npmmirror.com -y @aikdna/kdna-cli@0.46.0 --help
+  npx --registry=https://registry.npmmirror.com -y @aikdna/kdna-cli@0.47.0 --help
   ```
 
 ---
@@ -34,7 +34,7 @@ Install both Skills locally when you want deep multi-file staging craft, 16-meth
 ```sh
 git clone https://github.com/aikdna/kdna-skills && cd kdna-skills
 bash install.sh --claude      # or: --codex | --cursor | --opencode | --copilot | --antigravity | --dir <skills-root>
-# Optional: offline vendored read-only graph for local MCP server (@aikdna/kdna-mcp-server@0.8.4):
+# Optional: offline vendored read-only graph for local MCP server (@aikdna/kdna-mcp-server@0.8.5):
 bash install-cli.sh
 ```
 
@@ -56,19 +56,19 @@ bash install-cli.sh
 Try these directly in Claude Code, Cursor, Codex, OpenCode, Copilot, or Antigravity (requires **Node.js `>=22`**). For human reading on macOS, download **KDNA Reader (macOS Desktop)** at [`aikdna.com/en/downloads`](https://aikdna.com/en/downloads), explore our official bilingual domain exemplars and 192-run clean benchmarks at [`aikdna.com/en/explore/systems`](https://aikdna.com/en/explore/systems) ([Human-Sounding Writing `v1.0.1`](https://aikdna.com/en/explore/human-writing) · [Code Review `v1.0.2`](https://aikdna.com/en/explore/code-review)), or download **KDNA Whitepaper `v1.0.2`** (*《KDNA白皮书》* by Zhang Ling / 张零, `CC BY 4.0`, `45` judgments) directly in [English (`.kdna`)](https://aikdna.com/downloads/whitepaper/v1.0.2/kdna-whitepaper-1.0.2.en.kdna), [Chinese (`.kdna`)](https://aikdna.com/downloads/whitepaper/v1.0.2/kdna-whitepaper-1.0.2.zh-CN.kdna), or [`aikdna/kdna-assets`](https://github.com/aikdna/kdna-assets):
 
 1. **Direct-read the official *KDNA Whitepaper* `v1.0.2` (zero repo setup):**
-   > *"Download `kdna-whitepaper-1.0.2.en.kdna` from `https://aikdna.com/downloads/whitepaper/v1.0.2/kdna-whitepaper-1.0.2.en.kdna`, run `npx -y @aikdna/kdna-cli@0.46.0 read kdna-whitepaper-1.0.2.en.kdna --mode catalog --format human --allow-read` to inspect the 45-question catalog, and then read only the relevant judgments for my question via `--mode exact_selection --judgment-id <id1,id2> --format human --allow-read` (never call `--mode whole_asset` expecting judgment prose)."*
+   > *"Download `kdna-whitepaper-1.0.2.en.kdna` from `https://aikdna.com/downloads/whitepaper/v1.0.2/kdna-whitepaper-1.0.2.en.kdna`, run `npx -y @aikdna/kdna-cli@0.47.0 read kdna-whitepaper-1.0.2.en.kdna --mode catalog --format human --allow-read` to inspect the 45-question catalog, and then read only the relevant judgments for my question via `--mode exact_selection --judgment-id <id1,id2> --format human --allow-read` (never call `--mode whole_asset` expecting judgment prose)."*
 2. **Apply any local `.kdna` work to a real task (using `/use.md` or `kdna-loader`):**
    > *"Follow `https://aikdna.com/use.md` (or `kdna-loader`) with `/absolute/path/work.kdna` for this task: `<your task>`. Read `--mode catalog --format human --allow-read` first, select only the 1–5 relevant judgment IDs via `--mode exact_selection --format human` (`0` is valid if none apply), preserve boundaries and conditional exceptions, and tell me which judgments shaped your answer."*
 3. **Co-create a new `.kdna` judgment work (zero-clone `/create.md` or installed `kdna-creator`):**
-   > *"Follow `https://aikdna.com/create.md` (or `kdna-creator/SKILL.md`) with `npx -y @aikdna/kdna-cli@0.46.0` to help me turn my experience, writings, or authorized reference materials on `<topic>` into a validated `0.6.0` `.kdna` work (show me a layered `Adopt / Revise / Reject` review table and `kdna review` proof sheet before delivering `<folder>/first.kdna`)."*
+   > *"Follow `https://aikdna.com/create.md` (or `kdna-creator/SKILL.md`) with `npx -y @aikdna/kdna-cli@0.47.0` to help me turn my experience, writings, or authorized reference materials on `<topic>` into a validated `0.6.0` `.kdna` work (show me a layered `Adopt / Revise / Reject` review table and `kdna review` proof sheet before delivering `<folder>/first.kdna`)."*
 4. **Compare two versions before adopting an update:**
-   > *"Compare `first.kdna` and `revised.kdna` with `npx -y @aikdna/kdna-cli@0.46.0 diff first.kdna revised.kdna --format human`, explain which judgments, boundaries, or exceptions changed, and wait for my confirmation before switching files."*
+   > *"Compare `first.kdna` and `revised.kdna` with `npx -y @aikdna/kdna-cli@0.47.0 diff first.kdna revised.kdna --format human`, explain which judgments, boundaries, or exceptions changed, and wait for my confirmation before switching files."*
 
 ---
 
-## Optional: Local stdio MCP Server (`@aikdna/kdna-mcp-server@0.8.4` · `mcp-server/`)
+## Optional: Local stdio MCP Server (`@aikdna/kdna-mcp-server@0.8.5` · `mcp-server/`)
 
-For MCP-capable clients that prefer structured tool calls over shell execution, [`mcp-server/`](./mcp-server/README.md) (`@aikdna/kdna-mcp-server@0.8.4` on npm, running on its verified offline read-only `0.45.2` / Core `0.37.11` / Read `0.13.5` graph) provides a strictly read-only, single-file OS-`argv`-bound local stdio MCP server without broad filesystem scanning. Host setup guides live in [`docs/GETTING_STARTED.md`](./docs/GETTING_STARTED.md) and [`integrations/`](./integrations).
+For MCP-capable clients that prefer structured tool calls over shell execution, [`mcp-server/`](./mcp-server/README.md) (`@aikdna/kdna-mcp-server@0.8.5` on npm, running on its verified offline read-only `0.47.0` / Core `0.37.12` / Read `0.13.6` graph) provides a strictly read-only OS-`argv`-bound (single `--asset` or repeatable `--asset` allowlist) local stdio MCP server without broad filesystem scanning. Host setup guides live in [`docs/GETTING_STARTED.md`](./docs/GETTING_STARTED.md) and [`integrations/`](./integrations).
 
 ---
 

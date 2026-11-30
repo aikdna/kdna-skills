@@ -30,8 +30,8 @@ test("runtime binding rejects candidate, graph, dependency and package drift",as
    f=>delete f.installed["node_modules/@aikdna/kdna-read"],
    f=>f.packedFiles.push("test/unexpected.mjs"),
    f=>f.packedFiles.push("vendor/unbound.tgz"),
-   f=>f.packedFiles.push("vendor/aikdna-kdna-core-0.37.11.tgz"),
-   f=>f.packageJson.files.push("vendor/aikdna-kdna-core-0.37.11.tgz"),
+   f=>f.packedFiles.push("vendor/aikdna-kdna-core-0.37.12.tgz"),
+   f=>f.packageJson.files.push("vendor/aikdna-kdna-core-0.37.12.tgz"),
    f=>f.packedFiles=f.packedFiles.filter(name=>name!=="bin/reading-views.mjs"),
    f=>f.packedFiles=f.packedFiles.filter(name=>name!=="bin/task-content.mjs"),
    f=>f.lock.packages[""].dependencies["@aikdna/kdna-cli"]="^0.37.3"
