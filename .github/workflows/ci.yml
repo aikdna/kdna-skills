@@ -59,3 +59,4 @@ jobs:
       - run: node scripts/validate-creation-agent.js
       - run: node --test scripts/test-install-sh.mjs
       - run: node --test kdna-creator/scripts/native-asset-review.test.mjs
+      - run: node --test evals/boundary-fidelity/eval.test.mjs

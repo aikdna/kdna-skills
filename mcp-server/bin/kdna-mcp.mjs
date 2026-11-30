@@ -45,9 +45,10 @@ function selectionIds(selection) {
 }
 const tools = [
   { name: "kdna.binding-status", description: "Report only this process's operator-established local binding. It grants no new permission.", inputSchema: emptySchema },
-  { name: "kdna.inspect", description: "Inspect the bound file through the official CLI; technical facts do not authorize actions or establish authorship.", inputSchema: emptySchema },
-  { name: "kdna.catalog", description: "Read the complete public catalog once. budget_bytes is optional (0..1000000, default 1000000): in the default body presentation it bounds the projected body view (recommended >= 32768; e.g. a 45-judgment catalog is ~8-12 KiB projected vs >200 KiB raw); in presentation:\"full\" or \"task\" it bounds the complete official Read envelope (recommended >= 1000000). The default presentation is the installed Read body view (authored content plus one fingerprint); presentation:\"full\" returns the complete official envelope and an explicit body request is refused when that package cannot project; optional task presentation requires an independent view_budget_bytes.", inputSchema: { type: "object", additionalProperties: false, allOf: presentationRules, properties: { budget_bytes: catalogBudgetSchema, ...presentationProperties } } },
-  { name: "kdna.read", description: "Batch the exact judgments needed for this task with mandatory closure in one snapshot. The default presentation is the installed Read body view; presentation:\"full\" returns the complete official envelope. Keep the complete result; repeat only for a new need. Optional task is a lossless adapter view, not an official Read envelope.", inputSchema: { type: "object", required: ["selection", "budget_bytes"], additionalProperties: false, allOf: presentationRules, properties: { selection: selectionSchema, budget_bytes: budgetSchema, ...presentationProperties } } },
+  { name: "kdna.inspect", description: "Inspect the bound file(s) through the official CLI; technical facts do not authorize actions or establish authorship. Optional asset_id selects one asset when multiple assets are operator-bound.", inputSchema: { type: "object", additionalProperties: false, properties: { asset_id: selectionKey } } },
+  { name: "kdna.catalog", description: "Read the complete public catalog once. On a multi-asset operator binding, pass asset_id or use kdna.catalog_all. budget_bytes is optional (0..1000000, default 1000000): in the default body presentation it bounds the projected body view (recommended >= 32768; e.g. a 45-judgment catalog is ~8-12 KiB projected vs >200 KiB raw); in presentation:\"full\" or \"task\" it bounds the complete official Read envelope (recommended >= 1000000). The default presentation is the installed Read body view (authored content plus one fingerprint); presentation:\"full\" returns the complete official envelope and an explicit body request is refused when that package cannot project; optional task presentation requires an independent view_budget_bytes.", inputSchema: { type: "object", additionalProperties: false, allOf: presentationRules, properties: { asset_id: selectionKey, budget_bytes: catalogBudgetSchema, ...presentationProperties } } },
+  { name: "kdna.catalog_all", description: "Read the complete public catalog across all operator-bound assets in one call (explicit OS argv allowlist only; zero directory scanning). budget_bytes is optional (0..1000000, default 1000000) and bounds the complete aggregated projected body response (or each official envelope in full/task presentation).", inputSchema: { type: "object", additionalProperties: false, allOf: presentationRules, properties: { budget_bytes: catalogBudgetSchema, ...presentationProperties } } },
+  { name: "kdna.read", description: "Batch the exact judgments needed for this task with mandatory closure in one snapshot. On multi-asset operator bindings, selection.asset_id and selection.asset_version route strictly to that bound asset's isolated CLI session. The default presentation is the installed Read body view; presentation:\"full\" returns the complete official envelope. Keep the complete result; repeat only for a new need. Optional task is a lossless adapter view, not an official Read envelope.", inputSchema: { type: "object", required: ["selection", "budget_bytes"], additionalProperties: false, allOf: presentationRules, properties: { selection: selectionSchema, budget_bytes: budgetSchema, ...presentationProperties } } },
   { name: "kdna.expand", description: "Return an original handle or this process's short handle_ref to the same official CLI. The default presentation is the installed Read body view; presentation:\"full\" returns the complete official envelope. A reference grants no permission; Read still validates scope, snapshot, epoch and expiry.", inputSchema: { type: "object", required: ["budget_bytes"], additionalProperties: false, oneOf: [{ required: ["handle"] }, { required: ["handle_ref"] }], allOf: presentationRules, properties: { handle: { type: "object" }, handle_ref: selectionKey, budget_bytes: budgetSchema, ...presentationProperties } } },
   { name: "kdna.audit", description: "Retrieve the exact past full result for a delivered task audit_ref, within an explicit budget and the same live operator binding. This performs no new verification, reading or authorization.", inputSchema: { type: "object", required: ["audit_ref", "budget_bytes"], additionalProperties: false, properties: { audit_ref: selectionKey, budget_bytes: budgetSchema } } },
   { name: "kdna.cancel", description: "Cancel local presentation and revoke this process binding. Only a new operator-controlled launch can select again.", inputSchema: emptySchema },
@@ -58,19 +59,57 @@ try { binding = bindOperatorInput(process.argv.slice(2)); }
 catch (error) { process.stderr.write((error instanceof AdapterError ? error.code : "MCP_STARTUP_FAILED") + "\n"); process.exitCode = 2; }
 
 if (binding) {
-  const session = new ReadSession(binding);
-  const views = new ReadingViews(binding, session);
+  const slots = binding.assets.map(assetBinding => {
+    const session = new ReadSession(assetBinding);
+    return {
+      binding: assetBinding,
+      session,
+      views: new ReadingViews(assetBinding, session),
+      asset_id: null,
+      asset_version: null,
+      identityChecked: false,
+    };
+  });
   const modelView = loadModelView();
   const defaultPresentation = modelView ? "body" : "full";
   // What the model receives is the official Read projection of the complete
   // result this process already validated; the full result stays available to
   // the same request and to the audit record.
-  function present(value, args) {
+  function presentSlot(slot, value, args) {
     const selected = args.presentation ?? defaultPresentation;
-    if (selected === "task") return views.task(value, args.view_budget_bytes);
+    if (selected === "task") return slot.views.task(value, args.view_budget_bytes);
     if (selected === "full") return value;
     if (!modelView) throw new AdapterError("MCP_MODEL_VIEW_UNAVAILABLE", "The installed Read package does not provide the body projection. Request full presentation explicitly.");
     return projectBody(modelView, value);
+  }
+  function observeIdentity(slot, value) {
+    const asset = value?.channel === "read_envelope" ? value.envelope?.asset : value?.status === "accepted" ? value.asset : null;
+    if (asset && typeof asset.asset_id === "string" && asset.asset_id.length > 0) {
+      slot.asset_id = asset.asset_id;
+      slot.asset_version = typeof asset.asset_version === "string" ? asset.asset_version : slot.asset_version;
+      slot.identityChecked = true;
+    }
+  }
+  async function ensureSlotIdentities(signal) {
+    for (const slot of slots) {
+      if (slot.identityChecked) continue;
+      const inspected = await inspectBoundFile(slot.binding, signal);
+      slot.identityChecked = true;
+      observeIdentity(slot, inspected);
+    }
+  }
+  async function resolveSlotByAsset(assetId, assetVersion, signal) {
+    binding.assertReadable();
+    await ensureSlotIdentities(signal);
+    if (assetVersion) {
+      const exactMatches = slots.filter(slot => slot.asset_id === assetId && slot.asset_version === assetVersion);
+      if (exactMatches.length === 1) return exactMatches[0];
+      if (exactMatches.length > 1) throw new AdapterError("MCP_ASSET_AMBIGUOUS", "Multiple bound files declare the same asset_id and asset_version.");
+    }
+    const idMatches = slots.filter(slot => slot.asset_id === assetId);
+    if (idMatches.length === 1) return idMatches[0];
+    if (idMatches.length > 1) throw new AdapterError("MCP_ASSET_AMBIGUOUS", "Multiple bound files declare the same asset_id; specify an unambiguous asset_version or bind distinct assets.");
+    throw new AdapterError("MCP_ASSET_NOT_BOUND", "The requested asset_id is not in this process's operator-bound allowlist.");
   }
   let initialized = false, ready = false, active = null, shuttingDown = false, shutdownWork = null, outputFailed = false, writing = Promise.resolve();
   const outstanding = new Set();
@@ -87,24 +126,24 @@ if (binding) {
   const text = value => ({ content: [{ type: "text", text: JSON.stringify(value) }] });
   const toolError = cause => ({ ...text({ status: "unavailable", code: cause instanceof AdapterError ? cause.code : "MCP_LOCAL_READ_FAILED", message: cause instanceof AdapterError ? cause.message : "The bounded local read did not complete.", action_authorized: false }), isError: true });
   async function revoke() {
-    views.clear();
+    for (const slot of slots) slot.views.clear();
     const current = active;
     if (current) { current.cancelled = true; current.controller.abort(); }
-    await session.close(false);
+    await Promise.allSettled(slots.map(slot => slot.session.close(false)));
     if (current) await Promise.allSettled([current.work]);
     binding.close();
   }
   async function shutdown(graceful) {
-    views.clear();
+    for (const slot of slots) slot.views.clear();
     if (!graceful) {
       if (active) { active.cancelled = true; active.controller.abort(); }
-      void session.close(false);
+      for (const slot of slots) void slot.session.close(false);
     }
     if (shutdownWork) return shutdownWork;
     shuttingDown = true;
     shutdownWork = (async () => {
       await Promise.allSettled([...outstanding]);
-      await session.close(graceful);
+      await Promise.allSettled(slots.map(slot => slot.session.close(graceful)));
       try { binding.close(); } catch { process.stderr.write("MCP_CLEANUP_FAILED\n"); process.exitCode = 1; }
       process.stdin.destroy();
     })();
@@ -120,8 +159,10 @@ if (binding) {
     return args.presentation === "task" ? Object.hasOwn(args, "view_budget_bytes") && validBudget(args.view_budget_bytes) : !Object.hasOwn(args, "view_budget_bytes");
   }
   function validCall(name, args) {
-    if (["kdna.binding-status", "kdna.inspect", "kdna.cancel"].includes(name)) return keys(args, []);
-    if (name === "kdna.catalog") return validPresentation(args, [], ["budget_bytes"]) && (!Object.hasOwn(args, "budget_bytes") || validBudget(args.budget_bytes));
+    if (["kdna.binding-status", "kdna.cancel"].includes(name)) return keys(args, []);
+    if (name === "kdna.inspect") return object(args) && Object.keys(args).every(key => key === "asset_id") && (!Object.hasOwn(args, "asset_id") || validId(args.asset_id));
+    if (name === "kdna.catalog") return validPresentation(args, [], ["asset_id", "budget_bytes"]) && (!Object.hasOwn(args, "budget_bytes") || validBudget(args.budget_bytes)) && (!Object.hasOwn(args, "asset_id") || validId(args.asset_id));
+    if (name === "kdna.catalog_all") return validPresentation(args, [], ["budget_bytes"]) && (!Object.hasOwn(args, "budget_bytes") || validBudget(args.budget_bytes));
     if (name === "kdna.read") return validPresentation(args, ["selection", "budget_bytes"]) && validBudget(args.budget_bytes) && validReadSelection(args.selection);
     if (name === "kdna.expand") {
       if (!object(args) || Object.hasOwn(args, "handle") === Object.hasOwn(args, "handle_ref")) return false;
@@ -137,19 +178,104 @@ if (binding) {
     operation.work = (async () => {
       try {
         binding.assertReadable();
-        const handle = Object.hasOwn(args, "handle_ref") ? views.expand(args.handle_ref) : args.handle ?? null;
         const selectedPresentation = args.presentation ?? defaultPresentation;
+        if (name === "kdna.catalog_all") {
+          const callerBudget = Object.hasOwn(args, "budget_bytes") ? args.budget_bytes : DEFAULT_CATALOG_BUDGET_BYTES;
+          const isCatalogBody = selectedPresentation === "body" && modelView !== null;
+          const officialBudget = isCatalogBody && callerBudget > 0 ? Math.max(callerBudget, CATALOG_BODY_ENVELOPE_BUDGET_BYTES) : callerBudget;
+          const entries = [];
+          for (const slot of slots) {
+            const value = await slot.session.request({ request_id: "mcp:" + randomUUID(), tuple: publicBinding.tuple, budget_bytes: officialBudget, mode: "catalog", selection: null, handle: null });
+            if (operation.cancelled) throw new AdapterError("MCP_READ_CANCELLED", "Local read presentation was cancelled; this process binding is closed.");
+            slot.views.observe(value);
+            observeIdentity(slot, value);
+            const ok = value.channel === "read_envelope" && value.envelope.status === "catalog_only";
+            const presented = presentSlot(slot, value, args);
+            if (!ok) {
+              await result(id, { ...text({ status: "rejected", failed_asset: { index: slot.binding.index, file_name: slot.binding.name, local_binding_digest: slot.binding.digest }, official_result: presented, action_authorized: false }), isError: true });
+              return;
+            }
+            entries.push({
+              index: slot.binding.index,
+              file_name: slot.binding.name,
+              local_binding_digest: slot.binding.digest,
+              asset_id: slot.asset_id,
+              asset_version: slot.asset_version,
+              catalog: presented,
+            });
+          }
+          const aggregated = {
+            status: "catalog_all",
+            bound_asset_count: slots.length,
+            presentation: selectedPresentation,
+            action_authorized: false,
+            assets: entries,
+          };
+          if (isCatalogBody) {
+            const projectedBytes = Buffer.byteLength(JSON.stringify(aggregated), "utf8");
+            if (projectedBytes > callerBudget) {
+              throw new AdapterError("MCP_BODY_VIEW_BUDGET_EXCEEDED", "The complete aggregated catalog body view requires " + projectedBytes + " UTF-8 bytes (limit " + callerBudget + "); no partial result was delivered. Increase budget_bytes or omit it to use the default " + DEFAULT_CATALOG_BUDGET_BYTES + "-byte budget.");
+            }
+          }
+          if (selectedPresentation === "task") {
+            const taskBytes = Buffer.byteLength(JSON.stringify(aggregated), "utf8");
+            if (taskBytes > args.view_budget_bytes) {
+              for (const slot of slots) slot.views.clear();
+              throw new AdapterError("MCP_TASK_VIEW_BUDGET_EXCEEDED", "The complete aggregated task catalog view requires " + taskBytes + " UTF-8 bytes (limit " + args.view_budget_bytes + "); no partial result was delivered.");
+            }
+          }
+          await result(id, text(aggregated));
+          return;
+        }
+        if (name === "kdna.inspect" && slots.length > 1 && !Object.hasOwn(args, "asset_id")) {
+          const assets = [];
+          let allAccepted = true;
+          for (const slot of slots) {
+            const inspected = await inspectBoundFile(slot.binding, operation.controller.signal);
+            if (operation.cancelled) throw new AdapterError("MCP_READ_CANCELLED", "Local read presentation was cancelled; this process binding is closed.");
+            slot.identityChecked = true;
+            observeIdentity(slot, inspected);
+            if (inspected.status !== "accepted") allAccepted = false;
+            assets.push({ index: slot.binding.index, file_name: slot.binding.name, local_binding_digest: slot.binding.digest, inspection: inspected });
+          }
+          await result(id, { ...text({ status: allAccepted ? "accepted" : "rejected", bound_asset_count: slots.length, action_authorized: false, assets }), ...(allAccepted ? {} : { isError: true }) });
+          return;
+        }
+        let slot;
+        if (name === "kdna.audit") {
+          slot = slots.length === 1 ? slots[0] : slots.find(candidate => candidate.views.hasAudit(args.audit_ref));
+          if (!slot) throw new AdapterError("MCP_REFERENCE_UNAVAILABLE", "The reference is absent, expired or outside this live operator-bound session. A reference grants no permission.");
+        } else if (name === "kdna.expand") {
+          if (slots.length === 1) slot = slots[0];
+          else if (Object.hasOwn(args, "handle_ref")) {
+            slot = slots.find(candidate => candidate.views.hasHandle(args.handle_ref));
+            if (!slot) throw new AdapterError("MCP_REFERENCE_UNAVAILABLE", "The reference is absent, expired or outside this live operator-bound session. A reference grants no permission.");
+          } else {
+            const handleAsset = args.handle?.asset;
+            if (!handleAsset || !validId(handleAsset.asset_id)) throw new AdapterError("MCP_ASSET_NOT_BOUND", "The expansion handle does not identify a bound asset.");
+            slot = await resolveSlotByAsset(handleAsset.asset_id, validId(handleAsset.asset_version) ? handleAsset.asset_version : null, operation.controller.signal);
+          }
+        } else if (name === "kdna.read") {
+          slot = slots.length === 1 ? slots[0] : await resolveSlotByAsset(args.selection.asset_id, args.selection.asset_version, operation.controller.signal);
+        } else if (name === "kdna.catalog") {
+          if (Object.hasOwn(args, "asset_id")) slot = await resolveSlotByAsset(args.asset_id, null, operation.controller.signal);
+          else if (slots.length === 1) slot = slots[0];
+          else throw new AdapterError("MCP_ASSET_SELECTION_REQUIRED", "Multiple assets are bound; call kdna.catalog_all or specify asset_id on kdna.catalog.");
+        } else if (name === "kdna.inspect") {
+          slot = Object.hasOwn(args, "asset_id") ? await resolveSlotByAsset(args.asset_id, null, operation.controller.signal) : slots[0];
+        }
+        const handle = Object.hasOwn(args, "handle_ref") ? slot.views.expand(args.handle_ref) : args.handle ?? null;
         const callerBudget = name === "kdna.catalog" && !Object.hasOwn(args, "budget_bytes") ? DEFAULT_CATALOG_BUDGET_BYTES : args.budget_bytes;
         const isCatalogBody = name === "kdna.catalog" && selectedPresentation === "body" && modelView !== null;
         const officialBudget = isCatalogBody && callerBudget > 0 ? Math.max(callerBudget, CATALOG_BODY_ENVELOPE_BUDGET_BYTES) : callerBudget;
         const request = { request_id: "mcp:" + randomUUID(), tuple: publicBinding.tuple, budget_bytes: officialBudget, mode: name === "kdna.catalog" ? "catalog" : name === "kdna.read" ? "exact_selection" : "expand", selection: name === "kdna.read" ? { asset_id: args.selection.asset_id, asset_version: args.selection.asset_version, judgment_ids: selectionIds(args.selection) } : handle?.anchor?.selection ?? null, handle };
-        const value = name === "kdna.audit" ? views.audit(args.audit_ref, args.budget_bytes) : name === "kdna.inspect" ? await inspectBoundFile(binding, operation.controller.signal) : await session.request(request);
+        const value = name === "kdna.audit" ? slot.views.audit(args.audit_ref, args.budget_bytes) : name === "kdna.inspect" ? await inspectBoundFile(slot.binding, operation.controller.signal) : await slot.session.request(request);
         if (operation.cancelled) throw new AdapterError("MCP_READ_CANCELLED", "Local read presentation was cancelled; this process binding is closed.");
         const success = value.channel === "read_envelope" ? ["ready", "catalog_only"].includes(value.envelope.status) : value.status === "accepted";
-        if (name !== "kdna.audit") views.observe(value);
+        if (name !== "kdna.audit") { slot.views.observe(value); observeIdentity(slot, value); }
         // kdna.audit returns the exact past full result it stored; the model
         // presentation default applies to new reads, not to the audit record.
-        const presentation = name === "kdna.audit" ? value : present(value, args);
+        const presentation = name === "kdna.audit" ? value : presentSlot(slot, value, args);
         if (isCatalogBody && success) {
           const projectedBytes = Buffer.byteLength(JSON.stringify(presentation), "utf8");
           if (projectedBytes > callerBudget) {
@@ -193,7 +319,21 @@ if (binding) {
     if (method !== "tools/call") return error(id, -32601, "Method not found");
     if (!keys(params, ["name", "arguments"]) || !names.has(params.name) || !validCall(params.name, params.arguments)) return error(id, -32602, "Invalid tool name or arguments");
     if (active?.id === id) return error(id, -32600, "Request id is already active");
-    if (params.name === "kdna.binding-status") return result(id, text({ state: binding.state, file_name: binding.name, local_binding_digest: binding.digest, read_permission: binding.state === "bound" ? "operator_granted_for_this_process" : "not_granted", presentation_default: defaultPresentation, body_view_contract: modelView?.MODEL_VIEW_CONTRACT ?? null, busy: active !== null, action_authorized: false, creation_accepted: false }));
+    if (params.name === "kdna.binding-status") {
+      return result(id, text({
+        state: binding.state,
+        file_name: binding.name,
+        local_binding_digest: binding.digest,
+        bound_asset_count: binding.assets.length,
+        bound_assets: binding.assets.map(entry => ({ index: entry.index, file_name: entry.name, local_binding_digest: entry.digest })),
+        read_permission: binding.state === "bound" ? "operator_granted_for_this_process" : "not_granted",
+        presentation_default: defaultPresentation,
+        body_view_contract: modelView?.MODEL_VIEW_CONTRACT ?? null,
+        busy: active !== null,
+        action_authorized: false,
+        creation_accepted: false,
+      }));
+    }
     if (params.name === "kdna.cancel") { await revoke(); return result(id, text({ state: "cancelled", binding_closed: true, action_authorized: false })); }
     if (active) return result(id, toolError(new AdapterError("MCP_READ_BUSY", "Wait for the current local read or cancel it.")));
     startRead(id, params.name, params.arguments);

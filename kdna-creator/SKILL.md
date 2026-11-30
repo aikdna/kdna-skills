@@ -1,5 +1,7 @@
 ---
 name: kdna-creator
+version: 0.46.0
+cli_target: "@aikdna/kdna-cli@0.46.0"
 description: Co-create, review, revise, and locally protect native 0.6.0 KDNA assets via works, interview, or research using @aikdna/kdna-cli@0.46.0.
 ---
 

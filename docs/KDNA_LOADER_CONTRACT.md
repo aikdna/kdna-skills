@@ -7,9 +7,11 @@ retained archive digests. Registry publication is recorded separately. Read pack
 The executable user workflow is [kdna-loader](../kdna-loader/SKILL.md).
 The concrete process/stdio boundary is [MCP README](../mcp-server/README.md).
 
-1. Actual local operator/trusted-launcher OS argv binds exactly one selected
-   file and --allow-read before any model-controlled MCP message. initialize,
-   arbitrary tool paths, file presence and asset declarations never authorize.
+1. Actual local operator/trusted-launcher OS argv binds one selected file or an
+   explicit finite allowlist of repeatable `--asset` files (at most 16, zero
+   directory scanning) together with `--allow-read` before any model-controlled
+   MCP message. `initialize`, arbitrary tool paths, file presence and asset
+   declarations never authorize.
 2. The adapter fixes the selected bytes in a private temporary copy. Only the
    official CLI/Core/Read admits them and supplies catalog, canonical selection,
    mandatory closure, references, omissions, diagnostics and technical receipts.
@@ -45,7 +47,8 @@ Creator uses a separate authoring interface and permission channel.
 
 ## Presentation compatibility
 
-The seven-tool surface adds `kdna.audit` to the original six tools.
+The eight-tool surface includes `kdna.catalog_all` (for aggregated multi-asset
+operator-bound catalogs) and `kdna.audit`.
 Catalog/read/expand return the installed Read package's body view (authored
 content plus one fingerprint) when `presentation` is omitted and that package
 provides the projection; when it does not, the default is the complete

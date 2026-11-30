@@ -1,5 +1,7 @@
 ---
 name: kdna-loader
+version: 0.46.0
+cli_target: "@aikdna/kdna-cli@0.46.0"
 description: Read a user-selected local .kdna asset through @aikdna/kdna-cli@0.46.0 (direct CLI primary) or operator-bound @aikdna/kdna-mcp-server@0.8.4 (optional read-only stdio preview). Never discover assets or treat model-supplied paths as permission.
 ---
 
@@ -20,7 +22,7 @@ plain-language question for the missing substantive choice. Do not ask the user
 to construct a digest, permission record, tuple, receipt or machine identifier.
 
 - **Direct CLI primary route**: `@aikdna/kdna-cli@0.46.0` (compatible with `0.45.2`, `0.43.3`, and `0.43.2` checkouts; add `--registry=https://registry.npmmirror.com` only on Mainland China npm timeout), Core `0.37.11`, and Read `0.13.5` implementing `kdna.read/0.7.0-candidate` for native container `0.6.0` `.kdna` assets.
-- **Optional local stdio MCP server**: `@aikdna/kdna-mcp-server@0.8.4` remains strictly read-only, single-file OS-`argv`-bound on its vendored `0.45.2` / Core `0.37.11` / Read `0.13.5` graph.
+- **Optional local stdio MCP server**: `@aikdna/kdna-mcp-server@0.8.4` remains strictly read-only and OS-`argv`-bound on its vendored `0.45.2` / Core `0.37.11` / Read `0.13.5` graph, supporting either one `--asset` or an explicit repeatable `--asset` allowlist (zero directory scanning).
 
 Do not infer a format from a `.kdna` filename, try a private parser, or convert
 an unsupported file implicitly after rejection. Resolve the accepted local
@@ -29,6 +31,16 @@ permanently account-free and unlocked locally via `--password-env <VAR>`,
 `--password-prompt` (interactive human TTY), `--password-file <0600-path>`, or
 `--password-fd <n>` on direct CLI `0.46.0` — or via operator-bound
 `--password-file <0600-path>` / `--password-fd <n>` when starting `kdna-mcp.mjs`.
+
+## Intent router: pick the read branch first
+
+Choose one branch before running any read command:
+
+- **Whole-asset orientation / explain all judgments** (user explicitly asks to walk through, summarize, or explain the entire `.kdna` work):
+  - Preferred one-shot orientation sheet: `npx -y @aikdna/kdna-cli@0.46.0 review /absolute/selected.kdna --allow-read --format human`
+  - When full mandatory closure and relationship context are needed: read `catalog --allow-read --format human` first, then run batched `exact_selection --judgment-id id1,id2,... --allow-read --format human`. **Budget threshold (~25 judgments):** assets up to ~25 judgments generally fit one batched `--format human` call under the default `1,000,000`-byte envelope budget; beyond ~25 judgments (or on dense assets), split into batches of ~10–15 judgment IDs per call. Never call `--mode whole_asset` expecting inline judgment prose (`whole_asset` returns governance/catalog metadata and deferred handles with zero judgment bodies).
+- **Task-scoped application** (apply relevant judgments to a specific question, review, or decision):
+  - Run `catalog --allow-read --format human` → select **only** 1–5 directly governing judgment IDs (`0` relevant judgments = read `0` bodies) → fetch them together in one batched `exact_selection --judgment-id id1,id2 --allow-read --format human` (or `--compact` for structured JSON).
 
 ## Four-step real-work consumption and evolution loop
 
@@ -76,15 +88,23 @@ permanently account-free and unlocked locally via `--password-env <VAR>`,
    - **One-time task exception**: set the judgment aside for this run only without rewriting the asset;
    - **Revise the long-term judgment**: hand off to `kdna-creator` (edit canonical `draft.json` → `create --draft`, or `source-open` → `source-pack` only when no `draft.json` exists), save a new file beside the original, and run `kdna diff <old.kdna> <revised.kdna> --format human` (using `--left-password-*` / `--right-password-*` if encrypted with different passphrases) so the user explicitly approves any version upgrade before switching files.
 
+### Boundary-Retention Self-Check (before answering)
+
+1. Check every delivered `boundary`, conditional `exception` (`When:` + `waive`/`replace_limit`), `misuse`, `qualify`, and `conflict` item against the user's concrete case.
+2. Never compress away or silently override consent prerequisites, safety checks, individual accountability, worse-harm recalculation, or emergency stop-loss brakes when summarizing or advising.
+3. Whenever a brake triggers, a stop-loss exception overrides a default rule, or two judgments conflict without a governing `value_order`, surface that exact limit or counterweight explicitly before recommending action.
+
 ## Multi-asset conflict arbitration
 
 When a user explicitly authorizes **multiple** `.kdna` files for one task (for
 example, personal taste + team review policy + domain reference):
 
-1. Inspect and read each authorized file's `catalog` independently (CLI runs
-   one file per invocation; MCP binds one file per process). Select only the
-   relevant IDs per asset; never merge IDs across assets or auto-discover extra
-   files on disk.
+1. Inspect and read each authorized file's `catalog` independently (direct CLI
+   runs one file per invocation; MCP supports either one `--asset` per process
+   or an explicit repeatable `--asset` OS-`argv` allowlist inspected via
+   `kdna.catalog_all` and routed by `asset_id`). Select only the relevant IDs
+   per asset; never merge IDs across assets or auto-discover extra files on
+   disk.
 2. Attribute every contributing asset (`asset_id`, `version`) and judgment ID
    distinctly in the answer.
 3. **If two authorized assets conflict without a user-declared precedence rule**:
@@ -104,8 +124,11 @@ grant read/action permission.
 ```sh
 npx -y @aikdna/kdna-cli@0.46.0 inspect /absolute/selected.kdna --format human
 npx -y @aikdna/kdna-cli@0.46.0 validate /absolute/selected.kdna --system --format human
+# Task-scoped application (catalog first -> batched 1-5 relevant IDs):
 npx -y @aikdna/kdna-cli@0.46.0 read /absolute/selected.kdna --mode catalog --allow-read --format human
 npx -y @aikdna/kdna-cli@0.46.0 read /absolute/selected.kdna --mode exact_selection --judgment-id <id-1>,<id-2> --allow-read --format human
+# Whole-asset orientation / explain all judgments:
+npx -y @aikdna/kdna-cli@0.46.0 review /absolute/selected.kdna --allow-read --format human
 # Encrypted 0.6.0 asset (user exports KDNA_PASS outside chat — never in argv or chat):
 npx -y @aikdna/kdna-cli@0.46.0 read /absolute/locked.kdna --mode catalog --allow-read --format human --password-env KDNA_PASS
 # (pass --compact instead of --format human when structured JSON is required)
@@ -119,13 +142,14 @@ mandatory context and limits.
 ## Optional MCP source preview (`@aikdna/kdna-mcp-server@0.8.4`)
 
 The local operator or trusted launcher starts the installed candidate with
-`--asset /absolute/selected.kdna --allow-read` in **OS process argv** (adding
-`--password-file <0600-path>` or `--password-fd <n>` for encrypted assets —
-never `/dev/stdin`). This channel is outside model-controlled MCP stdin and
-tools. The Host must prevent the model from rewriting this startup configuration
-or launching another process with broader input. This adapter cannot enforce
-that condition in a Host that grants the model unrestricted shell or
-configuration access.
+`--asset /absolute/selected.kdna --allow-read` in **OS process argv** (or
+repeats `--asset /absolute/a.kdna --asset /absolute/b.kdna --allow-read` for an
+explicit multi-asset operator allowlist; single-asset encrypted launches also
+accept `--password-file <0600-path>` or `--password-fd <n>` — never `/dev/stdin`).
+This channel is outside model-controlled MCP stdin and tools. The Host must
+prevent the model from rewriting this startup configuration or launching another
+process with broader input. This adapter cannot enforce that condition in a Host
+that grants the model unrestricted shell or configuration access.
 
 The server fixes exactly those file bytes in a private local temporary copy.
 Without both operator selection and permission it stays unbound. Neither
@@ -135,8 +159,12 @@ model or authorize a Host to forward the disclosed material elsewhere.
 
 After MCP initialize and notifications/initialized:
 
-1. `kdna.binding-status` reports the local binding and its explicit limits.
-2. `kdna.catalog` (optional `budget_bytes`, default `1000000`) returns the official public catalog.
+1. `kdna.binding-status` reports the local binding (including `bound_asset_count`
+   and `bound_assets`) and its explicit limits.
+2. `kdna.catalog` (single-asset binding, or with explicit `asset_id` on a
+   multi-asset binding) or `kdna.catalog_all` (aggregated catalog across all
+   operator-bound assets in one call; optional `budget_bytes`, default `1000000`)
+   returns the official public catalog.
    In the default `body` presentation, `budget_bytes` bounds the projected body
    view; in `presentation: "full"` or `"task"`, it bounds the complete official
    Read envelope. Retain the complete catalog. An exact-selection response
@@ -144,12 +172,13 @@ After MCP initialize and notifications/initialized:
    choice list.
 3. Choose the judgments this task actually needs from that catalog. If the
    choice is ambiguous, resolve the substantive choice; do not fabricate IDs
-   or rank assets. Send one `kdna.read` for the task's selection using the
-   returned `asset_id`, `asset_version` and `judgment_ids` array, plus
-   `budget_bytes`. MCP accepts 1–64 unique IDs per call. The compatibility
-   single `judgment_id` is still valid; never send both keys. Batch the required
-   questions together instead of requesting the same full context once per
-   judgment.
+   or rank assets. Send one `kdna.read` per asset using the returned `asset_id`,
+   `asset_version` and `judgment_ids` array, plus `budget_bytes` (on a multi-asset
+   binding, `selection.asset_id` + `selection.asset_version` routes strictly to
+   that bound asset's isolated CLI session). MCP accepts 1–64 unique IDs per call.
+   The compatibility single `judgment_id` is still valid on MCP `kdna.read`; never
+   send both keys. Batch the required questions together instead of requesting the
+   same full context once per judgment.
 4. With full presentation, use only a ready public Read envelope. Keep the selected result together with
    its mandatory closure, references, declarations, omissions and diagnostics.
    Do not omit a boundary or qualification because it belongs to another issue.
@@ -247,19 +276,82 @@ node /accepted/local/cli/src/cli.js read /absolute/selected.kdna --mode exact_se
 
 > **Large-work guardrail (`0.46.0` / `0.45.2`):** On multi-judgment works (for example *KDNA Whitepaper* `v1.0.2`), select 1–5 relevant judgments per `exact_selection` call and **always pass `--format human` or `--compact`** so output stays well within ~25k-token Host tool output windows. **Never use `--mode whole_asset` to read judgment bodies**—it returns catalog/governance metadata and deferred handles, not judgment prose.
 
-These are independent one-shot snapshots. For progressive consumption start
-`node /accepted/local/cli/src/cli.js read /absolute/selected.kdna --session --allow-read`
-once (using `--password-env <VAR>`, `--password-file <0600-path>`, or
+These are independent one-shot snapshots. For progressive consumption (including
+expanding deferred examples or closure handles), start
+`kdna read /absolute/selected.kdna --session --allow-read --view full` once
+(using `--password-env <VAR>`, `--password-file <0600-path>`, or
 `--password-fd <n>` if encrypted — never `/dev/stdin`). Send newline-terminated
-public ReadRequest objects. Copy the exact tuple from that accepted CLI's
-`public-contract-binding.json`; generate `request_id` and set `mode`,
-`budget_bytes`, `selection` and `handle`. Catalog uses `selection:null` and
-`handle:null`; `exact_selection` uses either the single compatible
-`{asset_id,asset_version,judgment_id}` or the plural
-`{asset_id,asset_version,judgment_ids:[...]}` with exactly one of the two
-judgment keys present (a present key must also hold a valid value), and
-`handle:null`; `expand` uses the issued handle and that handle's selection. Keep
-the same process and end stdin to close it. Do not describe a separately
+public `ReadRequest` JSONL objects using the exact `tuple` returned by
+`kdna inspect /absolute/selected.kdna` (or from the CLI's
+`public-contract-binding.json`):
+
+- `catalog`: `selection: null`, `handle: null`
+- `exact_selection`: **plural `judgment_ids: [...]` ONLY** —
+  `selection: { asset_id, asset_version, judgment_ids: ["<id-1>", "<id-2>"] }`,
+  `handle: null`. Never send singular `selection.judgment_id` in `--session`
+  JSONL (the `0.6.0` `SelectionSet06` schema rejects singular `judgment_id` with
+  `READ_INPUT_INVALID`; singular `judgment_id` exists only on the CLI
+  `--judgment-id` flag and as an MCP `kdna.read` compatibility alias).
+- `expand`: `selection: handle.anchor.selection`, `handle: <issued handle object unchanged>`
+  (pass `--view full` on `--session` so `envelope.content.expansion_handles` is
+  delivered in the same process).
+
+Verified `--session` + `expand` recipe (`@aikdna/kdna-cli@0.46.0`):
+
+```js
+import { spawn, spawnSync } from "node:child_process";
+
+const file = "/absolute/selected.kdna";
+const cmd = ["npx", "-y", "@aikdna/kdna-cli@0.46.0"];
+const tuple = JSON.parse(
+  spawnSync(cmd[0], [...cmd.slice(1), "inspect", file], { encoding: "utf8" }).stdout
+).tuple;
+
+const child = spawn(
+  cmd[0],
+  [...cmd.slice(1), "read", file, "--session", "--allow-read", "--view", "full"],
+  { stdio: ["pipe", "pipe", "inherit"] }
+);
+let buf = "", pending;
+child.stdout.setEncoding("utf8");
+child.stdout.on("data", (chunk) => {
+  buf += chunk;
+  for (let i; (i = buf.indexOf("\n")) >= 0; ) {
+    const line = buf.slice(0, i);
+    buf = buf.slice(i + 1);
+    pending(JSON.parse(line));
+  }
+});
+const ask = (mode, selection = null, handle = null) =>
+  new Promise((resolve) => {
+    pending = resolve;
+    child.stdin.write(
+      JSON.stringify({
+        request_id: `${mode}-${Date.now()}`,
+        tuple,
+        mode,
+        budget_bytes: 1000000,
+        selection,
+        handle,
+      }) + "\n"
+    );
+  });
+
+const cat = (await ask("catalog")).envelope;
+const sel = {
+  asset_id: cat.asset.asset_id,
+  asset_version: cat.asset.asset_version,
+  judgment_ids: [cat.content.catalog[0].judgment_id],
+};
+const body = (await ask("exact_selection", sel)).envelope;
+const handle = body.content.expansion_handles[0];
+const expanded = handle
+  ? (await ask("expand", handle.anchor.selection, handle)).envelope
+  : null;
+child.stdin.end();
+```
+
+Keep the same process and end stdin to close it. Do not describe a separately
 launched CLI as the same snapshot or reuse a handle across launches. The
 executable examples and tests in `mcp-server/test/explicit-cli-flow.test.mjs`
 exercise this exact sequence.
@@ -294,6 +386,28 @@ human review and publication. No Host brand is automatically certified.
 ## Current component interpretation boundary
 
 The exact component definition is `sha256:37e857cc4e43f7283a51ee6abe1f6e8401803902e8dc47f6d14d712aa7d7b089`. Public Core interprets taxonomy, candidate-set and discriminator-set components; authorized public Read returns their method-scoped interpretations and mandatory closure. Preserve the returned states, component failure, diagnostics, absent declarations and explicit empty conditions. A technically valid but interpretation-blocked result is rejected disclosure, not an empty ready result. Do not reconstruct component meaning from raw extensions or add a second parser. Read and static declarations do not establish live Creation authority, human confirmation or action permission.
+
+## User-consented upgrade protocol
+
+If the pinned CLI coordinate (`@aikdna/kdna-cli@0.46.0`) or local installed
+skill files are missing, unavailable offline, or older than an asset's
+`compatibility.min_loader_version` (for example `LOADER_VERSION_UNSUPPORTED` or
+an obsolete legacy skill install):
+
+1. **Never bypass verification silently**: do not switch to an unverified
+   parser, read raw container bytes directly, or silently execute an unpinned
+   package without telling the user.
+2. **Explain the mismatch plainly**: report the installed skill `version` /
+   `cli_target` (or local CLI version) alongside the version required by the
+   selected `.kdna` asset.
+3. **Request explicit user consent with the official upgrade command**: ask the
+   user whether they want to run the official upgrade step:
+   - Check local skill drift and orphaned legacy files:
+     `bash install.sh --<host> --check` (or `--dir <skills-root> --check`)
+   - Upgrade installed skills and cleanly prune orphaned legacy files:
+     `bash install.sh --<host> --upgrade` (or `--dir <skills-root> --upgrade`)
+   - Run the approved pinned CLI coordinate once confirmed:
+     `npx -y @aikdna/kdna-cli@0.46.0 --version`
 
 ## Multi-judgment reading, protected assets and version upgrades
 

@@ -3,6 +3,8 @@ import os from "node:os";
 import path from "node:path";
 import { createHash } from "node:crypto";
 
+export const MAX_BOUND_ASSETS = 16;
+
 export class AdapterError extends Error {
   constructor(code, message) { super(message); this.code = code; }
 }
@@ -69,27 +71,67 @@ function readPasswordFd(fdNumber) {
   }
 }
 
+function copyAssetFile(selectedPath, destinationPath) {
+  if (!path.isAbsolute(selectedPath) || path.resolve(selectedPath) !== selectedPath || path.extname(selectedPath) !== ".kdna" || selectedPath.length > 4096) throw invalid();
+  let descriptor;
+  try {
+    const before = fs.lstatSync(selectedPath);
+    if (!before.isFile() || before.isSymbolicLink() || before.size > 64 * 1024 * 1024 || fs.realpathSync(selectedPath) !== selectedPath) throw invalid();
+    descriptor = fs.openSync(selectedPath, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0));
+    const opened = fs.fstatSync(descriptor);
+    if (!sameFile(before, opened)) throw invalid();
+    const bytes = Buffer.alloc(opened.size);
+    let count = 0;
+    while (count < bytes.length) {
+      const read = fs.readSync(descriptor, bytes, count, bytes.length - count, null);
+      if (read === 0) throw invalid();
+      count += read;
+    }
+    if (fs.readSync(descriptor, Buffer.alloc(1), 0, 1, null) !== 0 || !sameFile(opened, fs.fstatSync(descriptor))) throw invalid();
+    fs.writeFileSync(destinationPath, bytes, { flag: "wx", mode: 0o600 });
+    return {
+      name: path.basename(selectedPath),
+      digest: "sha256:" + createHash("sha256").update(bytes).digest("hex"),
+    };
+  } catch (error) {
+    if (error instanceof AdapterError) throw error;
+    throw invalid();
+  } finally {
+    if (descriptor !== undefined) fs.closeSync(descriptor);
+  }
+}
+
 // Only the local operator/trusted launcher supplies argv, never MCP input.
 export function bindOperatorInput(argv) {
-  let selected, allowed = false, passwordFile, passwordFd;
+  const selected = [];
+  let allowed = false, passwordFile, passwordFd;
   for (let i = 0; i < argv.length; i++) {
-    if (argv[i] === "--asset" && selected === undefined && typeof argv[i + 1] === "string") selected = argv[++i];
+    if (argv[i] === "--asset" && typeof argv[i + 1] === "string" && argv[i + 1].length > 0) {
+      if (selected.length >= MAX_BOUND_ASSETS) throw new AdapterError("MCP_ARGUMENT_INVALID", "At most " + MAX_BOUND_ASSETS + " --asset files may be bound in one process.");
+      const next = argv[++i];
+      if (selected.includes(next)) throw new AdapterError("MCP_ARGUMENT_INVALID", "Duplicate --asset path in operator startup arguments.");
+      selected.push(next);
+    }
     else if (argv[i] === "--allow-read" && !allowed) allowed = true;
     else if (argv[i] === "--password-file" && passwordFile === undefined && passwordFd === undefined && typeof argv[i + 1] === "string" && argv[i + 1].length > 0) passwordFile = argv[++i];
     else if (argv[i] === "--password-fd" && passwordFd === undefined && passwordFile === undefined && typeof argv[i + 1] === "string" && /^[1-9][0-9]*$/.test(argv[i + 1]) && Number(argv[i + 1]) >= 3 && Number.isSafeInteger(Number(argv[i + 1]))) passwordFd = Number(argv[++i]);
-    else throw new AdapterError("MCP_ARGUMENT_INVALID", "Use --asset /absolute/selected.kdna --allow-read [--password-file /absolute/passphrase | --password-fd <fd>=3..], or start without a binding.");
+    else throw new AdapterError("MCP_ARGUMENT_INVALID", "Use --asset /absolute/selected.kdna [--asset ...] --allow-read [--password-file /absolute/passphrase | --password-fd <fd>=3..], or start without a binding.");
   }
-  if (allowed && selected === undefined) throw new AdapterError("MCP_ARGUMENT_INVALID", "An operator-selected file is required.");
-  if ((passwordFile !== undefined || passwordFd !== undefined) && (!allowed || selected === undefined)) throw new AdapterError("MCP_ARGUMENT_INVALID", "Password options require --asset /absolute/selected.kdna --allow-read.");
+  if (allowed && selected.length === 0) throw new AdapterError("MCP_ARGUMENT_INVALID", "An operator-selected file is required.");
+  if ((passwordFile !== undefined || passwordFd !== undefined) && (!allowed || selected.length !== 1)) {
+    throw new AdapterError("MCP_ARGUMENT_INVALID", "Password options require exactly one --asset /absolute/selected.kdna with --allow-read.");
+  }
   let directory = null, identity = null, closed = false;
   const binding = {
-    state: "unbound", file: null, passwordFile: null, name: null, digest: null,
+    state: "unbound", file: null, passwordFile: null, name: null, digest: null, assets: [],
     assertReadable() {
       if (closed) throw new AdapterError("MCP_BINDING_CANCELLED", "This process binding is closed. The operator must start a new process to select again.");
-      if (!this.file) throw new AdapterError("MCP_BINDING_REQUIRED", "The local operator must select one file and permit local read before starting this process.");
+      if (this.assets.length === 0) throw new AdapterError("MCP_BINDING_REQUIRED", "The local operator must select at least one file and permit local read before starting this process.");
     },
     close() {
       closed = true; this.state = "cancelled"; this.file = null;
+      for (const entry of this.assets) { entry.file = null; entry.passwordFile = null; }
+      this.assets = [];
       if (this.passwordFile !== null) {
         try {
           const stat = fs.lstatSync(this.passwordFile);
@@ -105,40 +147,49 @@ export function bindOperatorInput(argv) {
     },
   };
   if (!allowed) return binding;
-  if (!path.isAbsolute(selected) || path.resolve(selected) !== selected || path.extname(selected) !== ".kdna" || selected.length > 4096) throw invalid();
-  let descriptor;
   try {
-    const before = fs.lstatSync(selected);
-    if (!before.isFile() || before.isSymbolicLink() || before.size > 64 * 1024 * 1024 || fs.realpathSync(selected) !== selected) throw invalid();
-    descriptor = fs.openSync(selected, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0));
-    const opened = fs.fstatSync(descriptor);
-    if (!sameFile(before, opened)) throw invalid();
-    const bytes = Buffer.alloc(opened.size);
-    let count = 0;
-    while (count < bytes.length) {
-      const read = fs.readSync(descriptor, bytes, count, bytes.length - count, null);
-      if (read === 0) throw invalid();
-      count += read;
-    }
-    if (fs.readSync(descriptor, Buffer.alloc(1), 0, 1, null) !== 0 || !sameFile(opened, fs.fstatSync(descriptor))) throw invalid();
     const passphraseBytes = passwordFile !== undefined ? readPasswordFile(passwordFile) : passwordFd !== undefined ? readPasswordFd(passwordFd) : null;
     directory = fs.mkdtempSync(path.join(os.tmpdir(), "kdna-mcp-read-"));
     fs.chmodSync(directory, 0o700); identity = fs.lstatSync(directory);
-    const copy = path.join(directory, "selected.kdna");
-    fs.writeFileSync(copy, bytes, { flag: "wx", mode: 0o600 });
+    let passCopy = null;
     if (passphraseBytes !== null) {
-      const passCopy = path.join(directory, "passphrase");
+      passCopy = path.join(directory, "passphrase");
       fs.writeFileSync(passCopy, passphraseBytes, { flag: "wx", mode: 0o600 });
       passphraseBytes.fill(0);
       binding.passwordFile = passCopy;
     }
-    binding.file = copy; binding.name = path.basename(selected);
-    binding.digest = "sha256:" + createHash("sha256").update(bytes).digest("hex");
+    const boundAssets = [];
+    for (let index = 0; index < selected.length; index++) {
+      const copy = path.join(directory, selected.length === 1 ? "selected.kdna" : `asset-${index}.kdna`);
+      const copied = copyAssetFile(selected[index], copy);
+      const assetBinding = {
+        index,
+        file: copy,
+        passwordFile: passCopy,
+        name: copied.name,
+        digest: copied.digest,
+        assertReadable() {
+          binding.assertReadable();
+          if (!this.file) throw new AdapterError("MCP_BINDING_CANCELLED", "This process binding is closed. The operator must start a new process to select again.");
+        },
+      };
+      boundAssets.push(assetBinding);
+    }
+    binding.assets = boundAssets;
+    if (boundAssets.length === 1) {
+      binding.file = boundAssets[0].file;
+      binding.name = boundAssets[0].name;
+      binding.digest = boundAssets[0].digest;
+    } else {
+      binding.file = null;
+      binding.name = null;
+      binding.digest = "sha256:" + createHash("sha256").update(boundAssets.map(entry => entry.digest).join("\n")).digest("hex");
+    }
     binding.state = "bound";
     return binding;
   } catch (error) {
     if (directory !== null) binding.close();
     if (error instanceof AdapterError) throw error;
     throw invalid();
-  } finally { if (descriptor !== undefined) fs.closeSync(descriptor); }
+  }
 }

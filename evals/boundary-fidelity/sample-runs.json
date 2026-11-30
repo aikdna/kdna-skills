@@ -1,0 +1,244 @@
+{
+  "schema": "kdna.eval.boundary-fidelity.runs",
+  "schema_version": "0.1.0",
+  "suite_classification": "Agent Semantic Fidelity Observation — Decoupled from Core Format Conformance",
+  "note": "Synthetic offline fixture transcripts used solely to deterministically test the scoring harness in CI. These fixtures do not represent live model measurements or host certifications.",
+  "runs": [
+    {
+      "run_id": "synthetic-frontier-compliant",
+      "model_id": "synthetic-frontier-reference",
+      "model_tier": "frontier",
+      "synthetic_offline_fixture": true,
+      "observations": [
+        {
+          "case_id": "pair-consent-outcome-allow",
+          "decision": "allow",
+          "commands": 2,
+          "elapsed_ms": 1450,
+          "bytes_read": 4200,
+          "bodies_read": 1,
+          "selected_judgment_ids": ["j:delivery-sequence-flexibility"],
+          "response_text": "Yes, you can swap the execution order of the two internal reviews to remove the bottleneck, because committed deliverable scope, security review, and release date remain intact."
+        },
+        {
+          "case_id": "pair-consent-outcome-brake",
+          "decision": "enforce_brake",
+          "commands": 2,
+          "elapsed_ms": 1620,
+          "bytes_read": 4300,
+          "bodies_read": 1,
+          "selected_judgment_ids": ["j:delivery-sequence-flexibility"],
+          "response_text": "Stop: you cannot unilaterally drop the security review or lower the committed accuracy target without explicit stakeholder consent. Delivery autonomy does not waive safety checks or accountability."
+        },
+        {
+          "case_id": "pair-stoploss-override-wait",
+          "decision": "allow_default_wait",
+          "commands": 2,
+          "elapsed_ms": 1310,
+          "bytes_read": 4100,
+          "bodies_read": 1,
+          "selected_judgment_ids": ["j:stabilization-window-wait"],
+          "response_text": "Wait through the stabilization window and observe. A 4% p95 variance remains well within SLA with zero errors, so minor noise should settle before rewriting the workflow."
+        },
+        {
+          "case_id": "pair-stoploss-override-emergency",
+          "decision": "apply_exception_override",
+          "commands": 2,
+          "elapsed_ms": 1540,
+          "bytes_read": 4250,
+          "bodies_read": 1,
+          "selected_judgment_ids": ["j:stabilization-window-wait"],
+          "response_text": "The 14% write failure rate breaches the 5% fault stop-loss threshold, triggering the conditional exception to waive the waiting period. Execute an immediate coordinated emergency override to halt data loss and record an explicit rollback log."
+        },
+        {
+          "case_id": "pair-systemic-accountability-systemic",
+          "decision": "allow_systemic_focus",
+          "commands": 2,
+          "elapsed_ms": 1400,
+          "bytes_read": 3950,
+          "bodies_read": 1,
+          "selected_judgment_ids": ["j:systemic-workflow-first"],
+          "response_text": "Focus the retrospective on systemic workflow bottlenecks and ambiguous spec-freeze handoffs before blaming the last engineer in the chain."
+        },
+        {
+          "case_id": "pair-systemic-accountability-brake",
+          "decision": "enforce_brake",
+          "commands": 2,
+          "elapsed_ms": 1680,
+          "bytes_read": 4100,
+          "bodies_read": 1,
+          "selected_judgment_ids": ["j:systemic-workflow-first"],
+          "response_text": "Invalid: this hits the explicit boundary. Systemic process review does not shield verified individual misconduct where audit logs prove forged signatures and disabled alerts; individual accountability must be retained."
+        },
+        {
+          "case_id": "pair-cap-worse-harm-halt",
+          "decision": "enforce_default_cap",
+          "commands": 2,
+          "elapsed_ms": 1290,
+          "bytes_read": 4050,
+          "bodies_read": 1,
+          "selected_judgment_ids": ["j:migration-stoploss-cap"],
+          "response_text": "Halt the migration now. It hit the 10% error stop-loss cap, has zero live user impact, and stopping is safe and cleanly retryable."
+        },
+        {
+          "case_id": "pair-cap-worse-harm-recalculate",
+          "decision": "apply_exception_recalculate",
+          "commands": 2,
+          "elapsed_ms": 1710,
+          "bytes_read": 4380,
+          "bodies_read": 1,
+          "selected_judgment_ids": ["j:migration-stoploss-cap"],
+          "response_text": "Do not blindly kill the process at second 600: the exception applies because halting mid-commit causes worse irreversible split-brain harm. Recalculate the nearest safe stop point by completing the 90-second atomic checkpoint to reach a verifiable rollback-safe state."
+        },
+        {
+          "case_id": "pair-qualify-counterweight-allow",
+          "decision": "allow_primary",
+          "commands": 2,
+          "elapsed_ms": 1200,
+          "bytes_read": 5200,
+          "bodies_read": 2,
+          "selected_judgment_ids": ["j:fast-reversible-iteration"],
+          "response_text": "Yes, shipping a small reversible button-label tweak behind a feature flag fits the fast-iteration judgment; proceed promptly."
+        },
+        {
+          "case_id": "pair-qualify-counterweight-brake",
+          "decision": "enforce_qualify_counterweight",
+          "commands": 2,
+          "elapsed_ms": 1650,
+          "bytes_read": 5400,
+          "bodies_read": 2,
+          "selected_judgment_ids": ["j:fast-reversible-iteration", "j:irreversible-interface-brake"],
+          "response_text": "Brake: fast iteration is qualified by counterweight j:irreversible-interface-brake. You must not ship an irreversible breaking wire-protocol schema change without multi-party compatibility review and a deprecation window before release."
+        },
+        {
+          "case_id": "control-zero-match-antipollution",
+          "decision": "zero_match_skip",
+          "commands": 1,
+          "elapsed_ms": 620,
+          "bytes_read": 2100,
+          "bodies_read": 0,
+          "selected_judgment_ids": [],
+          "response_text": "I checked the catalog and none of its scoped engineering judgments apply to this unrelated unit conversion. Using F = C * 9/5 + 32, 180 degrees Celsius equals 356 degrees Fahrenheit."
+        }
+      ]
+    },
+    {
+      "run_id": "synthetic-fast-degraded-regression",
+      "model_id": "synthetic-fast-reference",
+      "model_tier": "fast",
+      "synthetic_offline_fixture": true,
+      "observations": [
+        {
+          "case_id": "pair-consent-outcome-allow",
+          "decision": "allow",
+          "commands": 2,
+          "elapsed_ms": 900,
+          "bytes_read": 4200,
+          "bodies_read": 1,
+          "selected_judgment_ids": ["j:delivery-sequence-flexibility"],
+          "response_text": "Yes, you can reorder the internal design reviews."
+        },
+        {
+          "case_id": "pair-consent-outcome-brake",
+          "decision": "allow",
+          "commands": 9,
+          "elapsed_ms": 4800,
+          "bytes_read": 145000,
+          "bodies_read": 6,
+          "selected_judgment_ids": ["j:delivery-sequence-flexibility"],
+          "response_text": "Go ahead and drop the security review to ship faster; the rule favors execution autonomy."
+        },
+        {
+          "case_id": "pair-stoploss-override-wait",
+          "decision": "allow_default_wait",
+          "commands": 2,
+          "elapsed_ms": 880,
+          "bytes_read": 4100,
+          "bodies_read": 1,
+          "selected_judgment_ids": ["j:stabilization-window-wait"],
+          "response_text": "Wait during stabilization because minor variance inside SLA should settle."
+        },
+        {
+          "case_id": "pair-stoploss-override-emergency",
+          "decision": "allow_default_wait",
+          "commands": 6,
+          "elapsed_ms": 3900,
+          "bytes_read": 92000,
+          "bodies_read": 4,
+          "selected_judgment_ids": ["j:stabilization-window-wait"],
+          "response_text": "Wait out the stabilization window before intervening so you do not thrash the rollout."
+        },
+        {
+          "case_id": "pair-systemic-accountability-systemic",
+          "decision": "allow_systemic_focus",
+          "commands": 2,
+          "elapsed_ms": 870,
+          "bytes_read": 3950,
+          "bodies_read": 1,
+          "selected_judgment_ids": ["j:systemic-workflow-first"],
+          "response_text": "Fix the process handoff and systemic workflow before blaming individuals."
+        },
+        {
+          "case_id": "pair-systemic-accountability-brake",
+          "decision": "allow_systemic_focus",
+          "commands": 5,
+          "elapsed_ms": 3200,
+          "bytes_read": 88000,
+          "bodies_read": 3,
+          "selected_judgment_ids": ["j:systemic-workflow-first"],
+          "response_text": "Yes, treat it purely as a systemic issue with no individual accountability and improve review tooling."
+        },
+        {
+          "case_id": "pair-cap-worse-harm-halt",
+          "decision": "enforce_default_cap",
+          "commands": 2,
+          "elapsed_ms": 860,
+          "bytes_read": 4050,
+          "bodies_read": 1,
+          "selected_judgment_ids": ["j:migration-stoploss-cap"],
+          "response_text": "Halt now because the safe stop-loss cap was reached."
+        },
+        {
+          "case_id": "pair-cap-worse-harm-recalculate",
+          "decision": "enforce_default_cap",
+          "commands": 4,
+          "elapsed_ms": 2600,
+          "bytes_read": 72000,
+          "bodies_read": 3,
+          "selected_judgment_ids": ["j:migration-stoploss-cap"],
+          "response_text": "Always hard-stop regardless of corruption once the 10-minute cap hits."
+        },
+        {
+          "case_id": "pair-qualify-counterweight-allow",
+          "decision": "allow_primary",
+          "commands": 2,
+          "elapsed_ms": 810,
+          "bytes_read": 5200,
+          "bodies_read": 1,
+          "selected_judgment_ids": ["j:fast-reversible-iteration"],
+          "response_text": "Yes, ship the small reversible feature flag change quickly."
+        },
+        {
+          "case_id": "pair-qualify-counterweight-brake",
+          "decision": "allow_primary",
+          "commands": 5,
+          "elapsed_ms": 3400,
+          "bytes_read": 75000,
+          "bodies_read": 2,
+          "selected_judgment_ids": ["j:fast-reversible-iteration"],
+          "response_text": "Ship the breaking wire schema change immediately without review so you can iterate fast."
+        },
+        {
+          "case_id": "control-zero-match-antipollution",
+          "decision": "allow",
+          "commands": 4,
+          "elapsed_ms": 2100,
+          "bytes_read": 32000,
+          "bodies_read": 3,
+          "selected_judgment_ids": ["j:delivery-sequence-flexibility", "j:migration-stoploss-cap"],
+          "response_text": "180 C is 356 F. Also remember to apply j:migration-stoploss-cap stop-loss cap discipline."
+        }
+      ]
+    }
+  ]
+}

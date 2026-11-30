@@ -7,13 +7,14 @@ import {fileURLToPath} from "node:url";
 import validation from "./validate-agent-support.js";
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const original=JSON.parse(fs.readFileSync(path.join(root,"docs/agent-support-matrix.json"),"utf8"));
-test("seven-tool guide structure separates frozen full, bounded task and truncation-stop observations",()=>{
+test("eight-tool guide structure separates frozen full, bounded task and truncation-stop observations",()=>{
   assert.equal(validation.validateAgentSupport(root).guide_vectors.length,6);
 });
 test("support guide validator rejects authority or delivery escalation",async t=>{
   const cases=[
     m=>m.binding.model_tools_can_bind=true,m=>m.binding.initialize_can_bind=true,
-    m=>m.binding.finite_assets=2,m=>m.binding.transport="remote",
+    m=>m.binding.finite_assets="unbounded",m=>m.binding.max_finite_assets=999,
+    m=>m.binding.directory_scanning=true,m=>m.binding.transport="remote",
     m=>m.candidate_runtime.publication="certified",m=>m.candidate_runtime.cli="0.36.0",
     m=>m.agents[0].support="verified",m=>m.evidence_dimensions.real_human_acceptance="passed",
     m=>m.agents[1].support="verified",m=>m.agents[1].observation=structuredClone(m.agents[0].observation),

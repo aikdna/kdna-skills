@@ -145,6 +145,16 @@ export class ReadingViews {
     this.records = records; this.handles = handles; this.totalBytes = storage;
     return model;
   }
+  hasAudit(ref) {
+    this.assertLive(); this.prune();
+    const record = this.records.get(ref);
+    return Boolean(record && record.scope === this.scope);
+  }
+  hasHandle(ref) {
+    this.assertLive(); this.prune();
+    const record = this.handles.get(ref);
+    return Boolean(record && record.scope === this.scope);
+  }
   audit(ref, budget) {
     this.assertLive(); this.prune();
     const record = this.records.get(ref);
