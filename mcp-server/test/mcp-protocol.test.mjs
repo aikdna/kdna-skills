@@ -243,7 +243,8 @@ test("the default presentation is the official projected body view with full rec
   assert.deepEqual(catalog.content, bodyReference("graph-cross.kdna").content, "the default catalog is exactly what the CLI prints with no view flag");
   const selection = { asset_id: catalog.fingerprint.asset.asset_id, asset_version: catalog.fingerprint.asset.asset_version, judgment_id: catalog.content.catalog[0].judgment_id };
   const selected = bodyView(await s.call("kdna.read", { ...budget, selection }));
-  assert.deepEqual(selected.content, bodyReference("graph-cross.kdna", selection).content);
+  const normalizeHandles = value => JSON.parse(JSON.stringify(value).replace(/"retained-handle:[0-9a-f-]{36}"/gu, '"retained-handle:<minted>"'));
+  assert.deepEqual(normalizeHandles(selected.content), normalizeHandles(bodyReference("graph-cross.kdna", selection).content));
   assert.equal(selected.fingerprint.snapshot_id, catalog.fingerprint.snapshot_id);
   const explicitBody = bodyView(await s.call("kdna.catalog", { ...budget, presentation: "body" }));
   assert.deepEqual(explicitBody.content, catalog.content);

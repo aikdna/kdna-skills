@@ -8,7 +8,7 @@ const bytes = v => Buffer.byteLength(encode(v));
 const digest = v => "sha256:" + createHash("sha256").update(encode(v)).digest("hex");
 const fail = (code, message) => { throw new AdapterError(code, message); };
 const envelopeKeys = ["contract", "mode", "request_id", "status", "tuple", "asset", "snapshot_id", "digests", "content", "states", "diagnostics", "omissions", "assessment", "verification", "receipt", "budget"];
-const contentKeys = ["declarations", "catalog", "selected", "closure", "references", "relationships", "missing", "provenance", "asset_capability", "asset_index", "expansion_handles"];
+const contentKeys = ["declarations", "catalog", "catalog_overview", "selected", "closure", "references", "relationships", "missing", "provenance", "asset_capability", "asset_index", "expansion_handles"];
 const handleKeys = ["binding_kind", "handle_id", "asset", "tuple", "origin", "issuing_operation_id", "issuing_request_digest", "anchor", "target", "scope", "issued_at", "expires_at", "host_id", "host_epoch"];
 const exact = (v, names) => object(v) && Object.keys(v).length === names.length && names.every(k => Object.hasOwn(v, k));
 const byteAdmissionContract = v => exact(v, ["id", "version", "definition_digest"]) && v.id === "kdna.section-bytes-node" && v.version === "0.1.1-candidate" && v.definition_digest === "sha256:8358dfe622117bb88866d7f72ca15e21961a87b37e108978ed05015b102277ef";
@@ -146,12 +146,18 @@ export class ReadingViews {
     return model;
   }
   hasAudit(ref) {
-    this.assertLive(); this.prune();
+    try { this.binding.assertReadable(); }
+    catch (cause) { this.clear(); throw cause; }
+    if (this.session.stopped) { this.clear(); return false; }
+    this.prune();
     const record = this.records.get(ref);
     return Boolean(record && record.scope === this.scope);
   }
   hasHandle(ref) {
-    this.assertLive(); this.prune();
+    try { this.binding.assertReadable(); }
+    catch (cause) { this.clear(); throw cause; }
+    if (this.session.stopped) { this.clear(); return false; }
+    this.prune();
     const record = this.handles.get(ref);
     return Boolean(record && record.scope === this.scope);
   }

@@ -4,14 +4,14 @@
   "mcp_server": "mcp-server/",
   "overall_status": "local_stdio_adapter",
   "candidate_runtime": {
-    "mcp": "0.8.4",
-    "cli": "0.45.2",
-    "core": "0.37.11",
-    "read": "0.13.5",
+    "mcp": "0.8.5",
+    "cli": "0.47.0",
+    "core": "0.37.12",
+    "read": "0.13.6",
     "read_contract": "kdna.read/0.7.0-candidate",
     "private": false,
     "publication": "release-ready",
-    "publication_scope": "CLI/Core/Read/MCP bind verified exact release archives; canonical npm publication executes via GitHub Release OIDC workflows in sequence (Core 0.37.11 -> Read 0.13.5 -> CLI 0.45.2 -> MCP 0.8.4)."
+    "publication_scope": "CLI/Core/Read/MCP bind verified exact release archives; canonical npm publication executes via GitHub Release OIDC workflows in sequence (Core 0.37.12 -> Read 0.13.6 -> CLI 0.47.0 -> MCP 0.8.5)."
   },
   "tool_surface": [
     "kdna.binding-status",
@@ -286,10 +286,10 @@
     }
   },
   "local_stdio_cli_verification": {
-    "date": "2026-11-24",
+    "date": "2026-11-30",
     "node_version": "22.22.3",
-    "mcp_version": "0.8.4",
-    "cli_version": "0.45.2",
+    "mcp_version": "0.8.5",
+    "cli_version": "0.47.0",
     "assets_exercised": [
       "kdna-whitepaper-1.0.2.en.kdna",
       "kdna-whitepaper-1.0.2.zh-CN.kdna"
@@ -298,10 +298,11 @@
       "kdna.binding-status",
       "kdna.inspect",
       "kdna.catalog",
+      "kdna.catalog_all",
       "kdna.read",
       "kdna.cancel"
     ],
     "skill_installer_verified": true,
-    "scope": "Local stdio MCP server, direct CLI 0.45.2 read/inspect/validate, and install.sh skill placement verified; named interactive Host UI behavior remains governed by separate Host observations."
+    "scope": "Local stdio MCP server, direct CLI 0.47.0 read/inspect/validate, and install.sh skill placement verified; named interactive Host UI behavior remains governed by separate Host observations."
   }
 }

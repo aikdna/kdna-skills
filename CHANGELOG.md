@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.8.5 (2026-11-30)
+
+- Promote `@aikdna/kdna-mcp-server` to stable release coordinate `0.8.5` aligned
+  with published `@aikdna/kdna-cli@0.47.0`, `@aikdna/kdna-core@0.37.12`, and
+  `@aikdna/kdna-read@0.13.6` (`kdna.read/0.7.0-candidate`) on native container
+  `0.6.0`:
+  - Inherits the ~22× smaller Core/Read packages and excludes offline
+    `vendor/*.tgz` from the published npm tarball (`10` packed files, `<120 KiB`
+    unpacked).
+  - Supports repeatable operator OS-`argv` `--asset <path>` multi-asset
+    allowlists (bounded to 16 distinct canonical `.kdna` files, zero directory
+    scanning), exposing `kdna.catalog_all` (fail-closed, zero partial success),
+    `asset_id`-routed `kdna.read` / `kdna.catalog` / `kdna.inspect` /
+    `kdna.expand` / `kdna.audit`, per-asset isolated CLI sessions, and full
+    multi-asset revocation on `kdna.cancel`.
+  - Updates `task` presentation (`reading-views.mjs`) to accept the official
+    `@aikdna/kdna-read@0.13.6` `catalog_overview` field and safely isolate
+    stopped-slot lookups in `hasAudit()` / `hasHandle()`.
+  - Refreshes the pinned CLI `public-contract-binding.json` SHA-256 to
+    `ad83927304f7c7f3dece9646c9a73df46af85ddefab68798df7cc9e4d7b4dcdb`.
+- Align `kdna-loader`, `kdna-creator`, `install.sh` (`--check` / `--upgrade`),
+  Host integration guides, and `docs/agent-support-matrix.json` with
+  `@aikdna/kdna-cli@0.47.0` (`kdna doctor`, `kdna explain`, `--section`,
+  `--assets`, preserved closure constraints, and `deferred_summary`).
+
 ## 0.8.4 (2026-11-24)
 
 - Fix `kdna.catalog` `budget_bytes` trap in `@aikdna/kdna-mcp-server@0.8.4`
