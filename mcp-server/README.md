@@ -6,7 +6,9 @@ This local stdio MCP server (`@aikdna/kdna-mcp-server@0.8.4`) delegates native c
 
 ```sh
 node /absolute/installed/mcp-server/bin/kdna-mcp.mjs --asset /absolute/selected.kdna --allow-read
-# Optional for password-protected 0.6.0 .kdna files (mode 0600 file or fd >= 3):
+# Optional multi-asset explicit operator allowlist (repeatable --asset, max 16, zero directory scanning):
+node /absolute/installed/mcp-server/bin/kdna-mcp.mjs --asset /absolute/first.kdna --asset /absolute/second.kdna --allow-read
+# Optional for single password-protected 0.6.0 .kdna files (mode 0600 file or fd >= 3):
 node /absolute/installed/mcp-server/bin/kdna-mcp.mjs --asset /absolute/selected.kdna --allow-read --password-file /absolute/passphrase.txt
 ```
 
@@ -91,13 +93,14 @@ argument or method parameter beyond request-level `_meta`.
 
 | Tool | Arguments | Result |
 | --- | --- | --- |
-| kdna.binding-status | {} | Local binding state, not a public authority receipt |
-| kdna.inspect | {} | Official CLI technical admission/metadata |
-| kdna.catalog | optional budget_bytes (default 1000000); optional presentation | Complete public catalog within the budget (projected body budget in default body mode; official envelope budget in full/task mode) |
-| kdna.read | selection, budget_bytes; optional presentation | Exact selection and mandatory closure |
-| kdna.expand | exactly one of handle or handle_ref, budget_bytes; optional presentation | Original issued handle passed to the same official session |
-| kdna.audit | audit_ref, budget_bytes | Exact original full result of an earlier task delivery |
-| kdna.cancel | {} | Closes binding and current session |
+| kdna.binding-status | {} | Local binding state (including `bound_asset_count` and `bound_assets`), not a public authority receipt |
+| kdna.inspect | optional `asset_id` | Official CLI technical admission/metadata (all bound assets when omitted in multi-asset mode) |
+| kdna.catalog | optional `asset_id`, optional `budget_bytes` (default 1000000); optional `presentation` | Complete public catalog within the budget (projected body budget in default body mode; official envelope budget in full/task mode) |
+| kdna.catalog_all | optional `budget_bytes` (default 1000000); optional `presentation` | Aggregated public catalogs across all operator-bound assets in one call (fail-closed if any bound asset fails admission or exceeds budget) |
+| kdna.read | `selection`, `budget_bytes`; optional `presentation` | Exact selection and mandatory closure (`selection.asset_id` + `selection.asset_version` routes strictly to the matching bound asset's isolated CLI session in multi-asset mode) |
+| kdna.expand | exactly one of `handle` or `handle_ref`, `budget_bytes`; optional `presentation` | Original issued handle passed to the same official session |
+| kdna.audit | `audit_ref`, `budget_bytes` | Exact original full result of an earlier task delivery |
+| kdna.cancel | {} | Closes every bound asset's session and revokes the entire process binding |
 
 For catalog/read/expand, `presentation` is `"body"`, `"full"` or `"task"`.
 Omission means `"body"` whenever the installed Read package provides the body

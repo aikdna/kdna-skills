@@ -17,6 +17,7 @@
     "kdna.binding-status",
     "kdna.inspect",
     "kdna.catalog",
+    "kdna.catalog_all",
     "kdna.read",
     "kdna.expand",
     "kdna.audit",
@@ -26,7 +27,9 @@
     "control_channel": "operator_or_trusted_launcher_OS_argv",
     "model_tools_can_bind": false,
     "initialize_can_bind": false,
-    "finite_assets": 1,
+    "finite_assets": "bounded_explicit_argv_allowlist",
+    "max_finite_assets": 16,
+    "directory_scanning": false,
     "persistent_permission": false,
     "transport": "local_stdio_only"
   },
@@ -191,6 +194,7 @@
     "default_fallback": "when the installed Read package cannot project the body view, the default is the complete official envelope and an explicit body request is refused",
     "tools": [
       "kdna.catalog",
+      "kdna.catalog_all",
       "kdna.read",
       "kdna.expand"
     ],

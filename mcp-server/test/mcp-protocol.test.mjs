@@ -735,3 +735,175 @@ test("kdna.catalog supports omitted budget_bytes and budgets default body view a
 
   await s.close();
 });
+
+test("repeatable --asset explicit allowlist supports kdna.catalog_all, asset_id-routed kdna.read/expand/audit, cross-asset isolation, and full revocation", async t => {
+  const tempRoot = makeCanonicalTempRoot("agent-stdio-multi-asset-");
+  t.after(() => fs.rmSync(tempRoot, { recursive: true, force: true }));
+  const assetA = path.join(tempRoot, "cross.kdna");
+  const assetB = path.join(tempRoot, "teaching.kdna");
+  fs.copyFileSync(path.join(fixtures, "graph-cross.kdna"), assetA);
+  fs.copyFileSync(path.join(fixtures, "graph-asset.kdna"), assetB);
+
+  const s = launch(t, { argv: ["--asset", assetA, "--asset", assetB, "--allow-read"] });
+  await s.initialize();
+
+  // 1. binding-status reports both operator-bound files and no action authority
+  const status = decoded(await s.call("kdna.binding-status"));
+  assert.equal(status.state, "bound");
+  assert.equal(status.bound_asset_count, 2);
+  assert.deepEqual(status.bound_assets.map(a => a.file_name), ["cross.kdna", "teaching.kdna"]);
+  assert.equal(status.action_authorized, false);
+
+  // 2. kdna.catalog without asset_id fails closed on multi-asset bindings
+  const missingSelector = await s.call("kdna.catalog", {});
+  assert.equal(missingSelector.result.isError, true);
+  assert.equal(decoded(missingSelector).code, "MCP_ASSET_SELECTION_REQUIRED");
+
+  // 3. kdna.catalog_all rejects path/discovery arguments via schema/runtime check
+  for (const badArgs of [{ path: assetA }, { cwd: tempRoot }, { allow_read: true }]) {
+    assert.equal((await s.call("kdna.catalog_all", badArgs)).error.code, -32602);
+  }
+
+  // 4. kdna.catalog_all returns both catalogs in default body presentation and matches CLI references
+  const allBodyResp = await s.call("kdna.catalog_all", {});
+  assert.notEqual(allBodyResp.result.isError, true, JSON.stringify(allBodyResp));
+  const allBody = decoded(allBodyResp);
+  assert.equal(allBody.status, "catalog_all");
+  assert.equal(allBody.bound_asset_count, 2);
+  assert.equal(allBody.action_authorized, false);
+  assert.deepEqual(allBody.assets.map(a => a.asset_id), ["asset:bytes", "asset:teaching"]);
+  assert.deepEqual(allBody.assets[0].catalog.content, bodyReference("graph-cross.kdna").content);
+  assert.deepEqual(allBody.assets[1].catalog.content, bodyReference("graph-asset.kdna").content);
+
+  // 5. kdna.catalog_all enforces caller budget_bytes fail-closed (no partial result)
+  const smallAll = await s.call("kdna.catalog_all", { budget_bytes: 50 });
+  assert.equal(smallAll.result.isError, true);
+  assert.equal(decoded(smallAll).code, "MCP_BODY_VIEW_BUDGET_EXCEEDED");
+  assert.equal(decoded(smallAll).assets, undefined);
+
+  // 6. kdna.catalog with explicit asset_id routes strictly to that asset; unknown asset_id fails closed
+  const catB = bodyView(await s.call("kdna.catalog", { asset_id: "asset:teaching" }));
+  assert.deepEqual(catB.content, bodyReference("graph-asset.kdna").content);
+  const catUnknown = await s.call("kdna.catalog", { asset_id: "asset:not-bound" });
+  assert.equal(catUnknown.result.isError, true);
+  assert.equal(decoded(catUnknown).code, "MCP_ASSET_NOT_BOUND");
+
+  // 7. kdna.inspect inspects all bound assets when omitted or one bound asset by asset_id
+  const inspectAll = decoded(await s.call("kdna.inspect", {}));
+  assert.equal(inspectAll.status, "accepted");
+  assert.equal(inspectAll.bound_asset_count, 2);
+  assert.equal(inspectAll.assets[0].inspection.asset.asset_id, "asset:bytes");
+  assert.equal(inspectAll.assets[1].inspection.asset.asset_id, "asset:teaching");
+  const inspectB = decoded(await s.call("kdna.inspect", { asset_id: "asset:teaching" }));
+  assert.equal(inspectB.status, "accepted");
+  assert.equal(inspectB.asset.asset_id, "asset:teaching");
+
+  // 8. asset_id-routed kdna.read preserves independent per-asset snapshots and exact CLI parity
+  const selA = { asset_id: "asset:bytes", asset_version: "1.0.0", judgment_ids: [allBody.assets[0].catalog.content.catalog[0].judgment_id] };
+  const selB = { asset_id: "asset:teaching", asset_version: "1.0.0", judgment_ids: [allBody.assets[1].catalog.content.catalog[0].judgment_id] };
+  const readAFull = ready(await s.call("kdna.read", { ...budget, selection: selA, presentation: "full" }));
+  const readBFull = ready(await s.call("kdna.read", { ...budget, selection: selB, presentation: "full" }));
+  assert.equal(readAFull.snapshot_id, allBody.assets[0].catalog.fingerprint.snapshot_id);
+  assert.equal(readBFull.snapshot_id, allBody.assets[1].catalog.fingerprint.snapshot_id);
+  assert.notEqual(readAFull.snapshot_id, readBFull.snapshot_id);
+  const pidA = Number(readAFull.receipt.host_epoch.split(":")[1]);
+  const pidB = Number(readBFull.receipt.host_epoch.split(":")[1]);
+  assert.notEqual(pidA, pidB, "each bound asset must run in its own isolated CLI session");
+
+  // 9. Cross-asset isolation: unknown asset_id fails MCP_ASSET_NOT_BOUND; wrong judgment_id hits only the targeted asset
+  const unboundRead = await s.call("kdna.read", { ...budget, selection: { asset_id: "asset:unbound", asset_version: "1.0.0", judgment_ids: ["j:0"] } });
+  assert.equal(unboundRead.result.isError, true);
+  assert.equal(decoded(unboundRead).code, "MCP_ASSET_NOT_BOUND");
+  const crossJudgment = await s.call("kdna.read", { ...budget, selection: { asset_id: "asset:bytes", asset_version: "1.0.0", judgment_ids: ["j:definitely-not-in-a"] } });
+  assert.equal(crossJudgment.result.isError, true);
+  assert.equal(decoded(crossJudgment).diagnostic.code, "READ_SELECTION_NOT_FOUND");
+
+  // 10. Multi-asset expand (full handle + task handle_ref) and audit route strictly to the owning asset
+  const handleA = readAFull.content.expansion_handles[0];
+  assert.ok(handleA);
+  const expandedA = ready(await s.call("kdna.expand", { ...budget, handle: handleA, presentation: "full" }));
+  assert.equal(expandedA.snapshot_id, readAFull.snapshot_id);
+  const taskB = decoded(await s.call("kdna.read", { ...budget, selection: selB, presentation: "task", view_budget_bytes: 1000000 }));
+  assert.equal(taskB.status, "ready");
+  const auditB = ready(await s.call("kdna.audit", { ...budget, audit_ref: taskB.audit.audit_ref }));
+  assert.equal(auditB.asset.asset_id, "asset:teaching");
+  if (taskB.content.expansion_handles?.[0]) {
+    const expRefB = decoded(await s.call("kdna.expand", { ...budget, handle_ref: taskB.content.expansion_handles[0].handle_ref, presentation: "task", view_budget_bytes: 1000000 }));
+    assert.equal(expRefB.status, "ready");
+    assert.equal(expRefB.snapshot_id, readBFull.snapshot_id);
+  }
+
+  // 11. kdna.cancel revokes every bound asset, kills all CLI child processes, and blocks further reads
+  assert.equal(decoded(await s.call("kdna.cancel")).binding_closed, true);
+  absent(pidA);
+  absent(pidB);
+  for (const [tool, args] of [
+    ["kdna.catalog_all", {}],
+    ["kdna.catalog", { asset_id: "asset:bytes" }],
+    ["kdna.read", { ...budget, selection: selA }],
+    ["kdna.audit", { ...budget, audit_ref: taskB.audit.audit_ref }],
+  ]) {
+    assert.equal(decoded(await s.call(tool, args)).code, "MCP_BINDING_CANCELLED", tool);
+  }
+  await s.close();
+});
+
+test("multi-asset startup and runtime boundaries fail closed on duplicates, >16 assets, invalid paths, corrupt assets, and ambiguous asset_ids", async t => {
+  const tempRoot = makeCanonicalTempRoot("agent-stdio-multi-guards-");
+  t.after(() => fs.rmSync(tempRoot, { recursive: true, force: true }));
+  const assetA = path.join(tempRoot, "a.kdna");
+  const assetB = path.join(tempRoot, "b.kdna");
+  const corrupt = path.join(tempRoot, "corrupt.kdna");
+  const passFile = path.join(tempRoot, "pass.txt");
+  const symlinkAsset = path.join(tempRoot, "link.kdna");
+  fs.copyFileSync(path.join(fixtures, "graph-cross.kdna"), assetA);
+  fs.copyFileSync(path.join(fixtures, "graph-same.kdna"), assetB);
+  fs.copyFileSync(path.join(fixtures, "hostile-native-truncated.kdna"), corrupt);
+  fs.writeFileSync(passFile, "secret-passphrase\n", { mode: 0o600 });
+  fs.symlinkSync(assetA, symlinkAsset);
+
+  // 1. Duplicate --asset, multi-asset + --password-file, and >16 assets fail with exit 2
+  const dup = launch(t, { argv: ["--asset", assetA, "--asset", assetA, "--allow-read"] });
+  await dup.close(2);
+  const multiPass = launch(t, { argv: ["--asset", assetA, "--asset", assetB, "--allow-read", "--password-file", passFile] });
+  await multiPass.close(2);
+  const tooManyArgs = [];
+  for (let i = 0; i < 17; i++) {
+    const p = path.join(tempRoot, `extra-${i}.kdna`);
+    fs.copyFileSync(assetA, p);
+    tooManyArgs.push("--asset", p);
+  }
+  const tooMany = launch(t, { argv: [...tooManyArgs, "--allow-read"] });
+  await tooMany.close(2);
+
+  // 2. Valid asset + symlink/invalid second asset fails atomically with exit 2 and zero temp leftovers
+  const partialBad = launch(t, { argv: ["--asset", assetA, "--asset", symlinkAsset, "--allow-read"] });
+  await partialBad.close(2);
+
+  // 3. Repeatable --asset without --allow-read stays unbound and never opens files
+  const unboundMulti = launch(t, { argv: ["--asset", "/definitely-not-a.kdna", "--asset", "/definitely-not-b.kdna"] });
+  await unboundMulti.initialize();
+  assert.equal(decoded(await unboundMulti.call("kdna.binding-status")).state, "unbound");
+  assert.equal(decoded(await unboundMulti.call("kdna.binding-status")).bound_asset_count, 0);
+  assert.equal(decoded(await unboundMulti.call("kdna.catalog_all", {})).code, "MCP_BINDING_REQUIRED");
+  await unboundMulti.close();
+
+  // 4. Multi-asset with one corrupted asset fails closed on kdna.catalog_all (no partial success)
+  const withCorrupt = launch(t, { argv: ["--asset", assetA, "--asset", corrupt, "--allow-read"] });
+  await withCorrupt.initialize();
+  const corruptAll = await withCorrupt.call("kdna.catalog_all", {});
+  assert.equal(corruptAll.result.isError, true);
+  const corruptVal = decoded(corruptAll);
+  assert.equal(corruptVal.status, "rejected");
+  assert.equal(corruptVal.failed_asset.file_name, "corrupt.kdna");
+  assert.equal(corruptVal.assets, undefined);
+  await withCorrupt.close();
+
+  // 5. Two distinct bound files declaring the exact same asset_id + asset_version fail closed with MCP_ASSET_AMBIGUOUS
+  const ambiguous = launch(t, { argv: ["--asset", assetA, "--asset", assetB, "--allow-read"] });
+  await ambiguous.initialize();
+  const ambigRead = await ambiguous.call("kdna.read", { ...budget, selection: { asset_id: "asset:bytes", asset_version: "1.0.0", judgment_ids: ["j:0"] } });
+  assert.equal(ambigRead.result.isError, true);
+  assert.equal(decoded(ambigRead).code, "MCP_ASSET_AMBIGUOUS");
+  await ambiguous.close();
+});

@@ -50,6 +50,8 @@ const texts = {
 
 // Verify frontmatter, required references, and key native 0.6.0 routing contracts.
 assert.match(texts.skill, /^---\n[\s\S]*?\bname:\s*kdna-creator\b[\s\S]*?\n---/);
+assert.match(texts.skill, /^---\n[\s\S]*?\bversion:\s*0\.46\.0\b[\s\S]*?\n---/);
+assert.match(texts.skill, /^---\n[\s\S]*?\bcli_target:\s*"?@aikdna\/kdna-cli@0\.46\.0"?[\s\S]*?\n---/);
 for (const rel of ACTIVE_REFERENCES) {
   assert.ok(
     texts.skill.includes(`(${rel})`),

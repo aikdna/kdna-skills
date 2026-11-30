@@ -125,3 +125,126 @@ test('install.sh supports all 6 Host flags under isolated HOME, --only filter, a
     fs.rmSync(fakeHome, { recursive: true, force: true });
   }
 });
+
+test('install.sh --check detects legacy 0.42.0-rc.local-agent.1 drift/orphans and --upgrade cleanly prunes them', () => {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'kdna-install-upgrade-'));
+  const targetDir = path.join(tmpRoot, 'skills');
+
+  try {
+    // Seed a realistic legacy 0.42.0-rc.local-agent.1 + Studio 0.5.0 installed skill directory
+    const seedFile = (rel, content) => {
+      const full = path.join(targetDir, rel);
+      fs.mkdirSync(path.dirname(full), { recursive: true });
+      fs.writeFileSync(full, content, 'utf8');
+    };
+
+    seedFile(
+      'kdna-loader/SKILL.md',
+      '---\nname: kdna-loader\ndescription: Legacy RC loader bound to 0.42.0-rc.local-agent.1\n---\n\n# Legacy KDNA Loader\n'
+    );
+    seedFile(
+      'kdna-loader/scripts/verify-cli-installation.mjs',
+      '// legacy 0.42.0-rc.local-agent.1 verification helper\n'
+    );
+    seedFile(
+      'kdna-loader/references/current-cli-binding.json',
+      JSON.stringify({ cli_version: '0.42.0-rc.local-agent.1' }, null, 2) + '\n'
+    );
+    seedFile(
+      'kdna-creator/SKILL.md',
+      '---\nname: kdna-creator\ndescription: Legacy Studio 0.5.0 creator\n---\n\n# Legacy KDNA Creator\n'
+    );
+    seedFile('kdna-creator/references/component-creation-draft.md', '# retired\n');
+    seedFile('kdna-creator/references/current-studio-binding.json', '{"studio":"0.5.0"}\n');
+    seedFile('kdna-creator/references/guide-source-binding.json', '{"legacy":true}\n');
+    seedFile('kdna-creator/references/local-password-and-review.md', '# retired\n');
+    seedFile('kdna-creator/references/terminal-api.md', '# retired\n');
+    seedFile('kdna-creator/references/terminal-session.md', '# retired\n');
+    seedFile('kdna-creator/scripts/verify-studio-installation.mjs', '// retired\n');
+    seedFile('kdna-creator/scripts/fixtures/partial-write-preload.cjs', '// retired\n');
+
+    // 1. --check flags version drift, missing active files, and orphaned legacy files without mutating disk
+    const checkBefore = runInstall(['--dir', targetDir, '--check']);
+    assert.equal(checkBefore.status, 2, checkBefore.stdout + checkBefore.stderr);
+    assert.match(checkBefore.stderr, /kdna-loader: version drift detected/);
+    assert.match(checkBefore.stderr, /kdna-creator: version drift detected/);
+    assert.match(checkBefore.stderr, /kdna-loader\/scripts\/verify-cli-installation\.mjs/);
+    assert.match(checkBefore.stderr, /kdna-loader\/references\/current-cli-binding\.json/);
+    assert.match(checkBefore.stderr, /kdna-creator\/references\/current-studio-binding\.json/);
+    assert.match(checkBefore.stderr, /Re-run with --upgrade/);
+    // Confirm --check was strictly read-only
+    assert.equal(fs.existsSync(path.join(targetDir, 'kdna-loader', 'scripts', 'verify-cli-installation.mjs')), true);
+
+    // 2. --upgrade replaces active skills and cleanly prunes all known legacy orphaned files + empty dirs
+    const upgraded = runInstall(['--dir', targetDir, '--upgrade']);
+    assert.equal(upgraded.status, 0, upgraded.stdout + upgraded.stderr);
+    assert.match(upgraded.stdout, /pruned 10 legacy file\(s\)/);
+
+    for (const rel of [
+      'kdna-loader/scripts/verify-cli-installation.mjs',
+      'kdna-loader/references/current-cli-binding.json',
+      'kdna-creator/references/component-creation-draft.md',
+      'kdna-creator/references/current-studio-binding.json',
+      'kdna-creator/references/guide-source-binding.json',
+      'kdna-creator/references/local-password-and-review.md',
+      'kdna-creator/references/terminal-api.md',
+      'kdna-creator/references/terminal-session.md',
+      'kdna-creator/scripts/verify-studio-installation.mjs',
+      'kdna-creator/scripts/fixtures/partial-write-preload.cjs',
+    ]) {
+      assert.equal(fs.existsSync(path.join(targetDir, rel)), false, `expected orphan pruned: ${rel}`);
+    }
+    assert.equal(fs.existsSync(path.join(targetDir, 'kdna-loader', 'scripts')), false);
+    assert.equal(fs.existsSync(path.join(targetDir, 'kdna-loader', 'references')), false);
+    assert.equal(fs.existsSync(path.join(targetDir, 'kdna-creator', 'scripts', 'fixtures')), false);
+
+    // Upgraded files match upstream checkout byte-for-byte with version & cli_target frontmatter
+    const upgradedLoader = fs.readFileSync(path.join(targetDir, 'kdna-loader', 'SKILL.md'), 'utf8');
+    const sourceLoader = fs.readFileSync(path.join(REPO_ROOT, 'kdna-loader', 'SKILL.md'), 'utf8');
+    assert.equal(upgradedLoader, sourceLoader);
+    assert.match(upgradedLoader, /^---\n[\s\S]*?\bversion:\s*0\.46\.0\b[\s\S]*?\bcli_target:\s*"@aikdna\/kdna-cli@0\.46\.0"[\s\S]*?\n---/);
+
+    const upgradedCreator = fs.readFileSync(path.join(targetDir, 'kdna-creator', 'SKILL.md'), 'utf8');
+    const sourceCreator = fs.readFileSync(path.join(REPO_ROOT, 'kdna-creator', 'SKILL.md'), 'utf8');
+    assert.equal(upgradedCreator, sourceCreator);
+    assert.match(upgradedCreator, /^---\n[\s\S]*?\bversion:\s*0\.46\.0\b[\s\S]*?\bcli_target:\s*"@aikdna\/kdna-cli@0\.46\.0"[\s\S]*?\n---/);
+
+    // 3. Post-upgrade --check exits 0 cleanly
+    const checkAfter = runInstall(['--dir', targetDir, '--check']);
+    assert.equal(checkAfter.status, 0, checkAfter.stdout + checkAfter.stderr);
+    assert.match(checkAfter.stdout, /is up to date/);
+
+    // 4. Re-running --upgrade when already clean exits 0 cleanly
+    const upgradeAgain = runInstall(['--dir', targetDir, '--upgrade']);
+    assert.equal(upgradeAgain.status, 0, upgradeAgain.stdout + upgradeAgain.stderr);
+    assert.match(upgradeAgain.stdout, /already has the exact selected KDNA Skill files/);
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test('install.sh rejects mutually exclusive --check combinations and scopes --only --upgrade cleanly', () => {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'kdna-install-flags-'));
+  const targetDir = path.join(tmpRoot, 'skills');
+
+  try {
+    assert.equal(runInstall(['--dir', targetDir, '--check', '--upgrade']).status, 1);
+    assert.equal(runInstall(['--dir', targetDir, '--check', '--force']).status, 1);
+
+    // Seed orphans in both loader and creator, plus a non-legacy user note
+    fs.mkdirSync(path.join(targetDir, 'kdna-loader', 'scripts'), { recursive: true });
+    fs.mkdirSync(path.join(targetDir, 'kdna-creator', 'references'), { recursive: true });
+    fs.writeFileSync(path.join(targetDir, 'kdna-loader', 'scripts', 'verify-cli-installation.mjs'), '// old\n');
+    fs.writeFileSync(path.join(targetDir, 'kdna-loader', 'scripts', 'custom-note.txt'), 'keep me\n');
+    fs.writeFileSync(path.join(targetDir, 'kdna-creator', 'references', 'current-studio-binding.json'), '{}\n');
+
+    // --only loader --upgrade prunes loader orphan, preserves custom user file, and leaves creator untouched
+    const loaderOnly = runInstall(['--dir', targetDir, '--only', 'loader', '--upgrade']);
+    assert.equal(loaderOnly.status, 0, loaderOnly.stdout + loaderOnly.stderr);
+    assert.equal(fs.existsSync(path.join(targetDir, 'kdna-loader', 'scripts', 'verify-cli-installation.mjs')), false);
+    assert.equal(fs.existsSync(path.join(targetDir, 'kdna-loader', 'scripts', 'custom-note.txt')), true);
+    assert.equal(fs.existsSync(path.join(targetDir, 'kdna-creator', 'references', 'current-studio-binding.json')), true);
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});
