@@ -12,17 +12,17 @@
 
 ## 免克隆快速开始（10 秒上手）
 
-创作或使用 `.kdna` 作品**无需先克隆本仓库**。只要你的 Agent 支持终端命令（Node.js `>=22`），直接配合 `@aikdna/kdna-cli@0.47.0` 与在线入口文档即可开始：
+创作或使用 `.kdna` 作品**无需先克隆本仓库**。只要你的 Agent 支持终端命令（Node.js `>=22`），直接配合 `@aikdna/kdna-cli@0.47.1` 与在线入口文档即可开始：
 
-- **创作 `.kdna` 作品（`create.md`）**：把 [`https://aikdna.com/create.md`](https://aikdna.com/create.md)（国内镜像：[`https://aikdna.cn/create.md`](https://aikdna.cn/create.md)）交给 Agent，按 `works` / `interview` / `research` 三路径使用 `npx -y @aikdna/kdna-cli@0.47.0` 共创。
+- **创作 `.kdna` 作品（`create.md`）**：把 [`https://aikdna.com/create.md`](https://aikdna.com/create.md)（国内镜像：[`https://aikdna.cn/create.md`](https://aikdna.cn/create.md)）交给 Agent，按 `works` / `interview` / `research` 三路径使用 `npx -y @aikdna/kdna-cli@0.47.1` 共创。
 - **使用收到的 `.kdna` 作品（`use.md`）**：把 [`https://aikdna.com/use.md`](https://aikdna.com/use.md)（国内镜像：[`https://aikdna.cn/use.md`](https://aikdna.cn/use.md)）连同 `.kdna` 文件路径交给 Agent。
 - **直接调用 CLI**：
   ```sh
-  npx -y @aikdna/kdna-cli@0.47.0 --help
+  npx -y @aikdna/kdna-cli@0.47.1 --help
   # 或全局安装：
-  npm install -g @aikdna/kdna-cli@0.47.0
+  npm install -g @aikdna/kdna-cli@0.47.1
   # 仅当国内直连 npm 超时时使用镜像回退：
-  npx --registry=https://registry.npmmirror.com -y @aikdna/kdna-cli@0.47.0 --help
+  npx --registry=https://registry.npmmirror.com -y @aikdna/kdna-cli@0.47.1 --help
   ```
 
 ---
@@ -34,7 +34,7 @@
 ```sh
 git clone https://github.com/aikdna/kdna-skills && cd kdna-skills
 bash install.sh --claude      # 或选择：--codex | --cursor | --opencode | --copilot | --antigravity | --dir <目录>
-# 可选：为本地只读 MCP 服务（@aikdna/kdna-mcp-server@0.8.5）安装离线校验依赖图：
+# 可选：为本地只读 MCP 服务（@aikdna/kdna-mcp-server@0.8.6）安装离线校验依赖图：
 bash install-cli.sh
 ```
 
@@ -56,19 +56,19 @@ bash install-cli.sh
 在 Claude Code、Cursor、Codex、OpenCode、Copilot 或 Antigravity 中直接粘贴即可使用（需 **Node.js `>=22`**）。若需在 macOS 桌面端亲自阅读 `.kdna` 作品，可前往 [`aikdna.com/zh/downloads`](https://aikdna.com/zh/downloads) 下载 **KDNA Reader（macOS 桌面版）**，或前往 [`aikdna.com/zh/explore/systems`](https://aikdna.com/zh/explore/systems) 免登录体验官方双语示范体系与 192 次无泄漏实测（[活人感写作 `v1.0.1`](https://aikdna.com/zh/explore/human-writing) · [代码审查 `v1.0.2`](https://aikdna.com/zh/explore/code-review)），亦可直接下载首部公开判断作品 **《KDNA 白皮书》`v1.0.2`**（张零 / Zhang Ling · `CC BY 4.0` · `45` 题）：[中文版 `.kdna`](https://aikdna.com/downloads/whitepaper/v1.0.2/kdna-whitepaper-1.0.2.zh-CN.kdna)、[英文版 `.kdna`](https://aikdna.com/downloads/whitepaper/v1.0.2/kdna-whitepaper-1.0.2.en.kdna) 或 [`aikdna/kdna-assets`](https://github.com/aikdna/kdna-assets)：
 
 1. **免配置直接让 Agent 精读《KDNA 白皮书》`v1.0.2`：**
-   > *“请先下载《KDNA 白皮书》（`curl -fsSLo kdna-whitepaper-1.0.2.zh-CN.kdna https://aikdna.com/downloads/whitepaper/v1.0.2/kdna-whitepaper-1.0.2.zh-CN.kdna`），用 `npx -y @aikdna/kdna-cli@0.47.0 read kdna-whitepaper-1.0.2.zh-CN.kdna --mode catalog --format human --allow-read` 查看全部 45 个议题目录；再根据我的问题，用 `--mode exact_selection --judgment-id <id1,id2> --format human --allow-read` 按需精读对应判断（切勿用 `whole_asset` 读正文）。”*
+   > *“请先下载《KDNA 白皮书》（`curl -fsSLo kdna-whitepaper-1.0.2.zh-CN.kdna https://aikdna.com/downloads/whitepaper/v1.0.2/kdna-whitepaper-1.0.2.zh-CN.kdna`），用 `npx -y @aikdna/kdna-cli@0.47.1 read kdna-whitepaper-1.0.2.zh-CN.kdna --mode catalog --format human --allow-read` 查看全部 45 个议题目录；再根据我的问题，用 `--mode exact_selection --judgment-id <id1,id2> --format human --allow-read` 按需精读对应判断（切勿用 `whole_asset` 读正文）。”*
 2. **在真实任务中采用本地 `.kdna` 判断作品（拒绝“判断污染”）：**
    > *“请按 `https://aikdna.cn/use.md`（或已安装的 `kdna-loader`）读取 `/绝对路径/work.kdna` 来协助完成这项任务：`<你的任务>`。先用 `--mode catalog --format human --allow-read` 查看目录，只选取真正相关的 1–5 条判断 ID（都不适用则选 0 条），用 `--mode exact_selection --format human --allow-read` 精读并完整保留边界与条件例外，最后告诉我采用了哪几条判断。”*
 3. **与 AI 共创你的第一份 `.kdna` 判断作品（免克隆 `/create.md` 或本地 `kdna-creator`）：**
-   > *“请按 `https://aikdna.cn/create.md`（或已安装的 `kdna-creator/SKILL.md`）配合 `npx -y @aikdna/kdna-cli@0.47.0`，围绕我接下来提供的经验、既有文稿或参考资料，帮我整理分层审阅表（采用 / 修改 / 舍弃）与 `kdna review` 审阅单，确认后生成校验通过的 `0.6.0` `.kdna` 判断作品。”*
+   > *“请按 `https://aikdna.cn/create.md`（或已安装的 `kdna-creator/SKILL.md`）配合 `npx -y @aikdna/kdna-cli@0.47.1`，围绕我接下来提供的经验、既有文稿或参考资料，帮我整理分层审阅表（采用 / 修改 / 舍弃）与 `kdna review` 审阅单，确认后生成校验通过的 `0.6.0` `.kdna` 判断作品。”*
 4. **升级版本前先看清改了什么：**
-   > *“请用 `npx -y @aikdna/kdna-cli@0.47.0 diff first.kdna revised.kdna --format human` 对比两个版本，向我说明新增、删减或收紧了哪些判断、边界与条件例外，等我确认后再切换。”*
+   > *“请用 `npx -y @aikdna/kdna-cli@0.47.1 diff first.kdna revised.kdna --format human` 对比两个版本，向我说明新增、删减或收紧了哪些判断、边界与条件例外，等我确认后再切换。”*
 
 ---
 
-## 可选：本地 stdio MCP 服务（`@aikdna/kdna-mcp-server@0.8.5` · `mcp-server/`）
+## 可选：本地 stdio MCP 服务（`@aikdna/kdna-mcp-server@0.8.6` · `mcp-server/`）
 
-面向支持 MCP 协议的客户端，[`mcp-server/`](./mcp-server/README.md)（npm 包 [`@aikdna/kdna-mcp-server@0.8.5`](https://www.npmjs.com/package/@aikdna/kdna-mcp-server)，内置经过校验的离线只读 `0.47.0` / Core `0.37.12` / Read `0.13.6` 依赖图）提供严格只读、OS `argv` 绑定（支持单文件或显式可重复 `--asset` 白名单）的本地 stdio MCP 服务，不开放全盘目录扫描。详细配置见 [`docs/GETTING_STARTED.zh.md`](./docs/GETTING_STARTED.zh.md) 与 [`integrations/`](./integrations)。
+面向支持 MCP 协议的客户端，[`mcp-server/`](./mcp-server/README.md)（npm 包 [`@aikdna/kdna-mcp-server@0.8.6`](https://www.npmjs.com/package/@aikdna/kdna-mcp-server)，内置经过校验的离线只读 `0.47.1` / Core `0.37.12` / Read `0.13.6` 依赖图）提供严格只读、OS `argv` 绑定（支持单文件或显式可重复 `--asset` 白名单）的本地 stdio MCP 服务，不开放全盘目录扫描。详细配置见 [`docs/GETTING_STARTED.zh.md`](./docs/GETTING_STARTED.zh.md) 与 [`integrations/`](./integrations)。
 
 ---
 
