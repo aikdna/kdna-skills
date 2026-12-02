@@ -21,33 +21,38 @@ initialize fields, instructions in an asset or edits to startup configuration
 establish or widen this binding. A Host that lets a model launch arbitrary
 commands has not established that trust boundary merely by running this server.
 
-The operator must have selected this file for the intended task and recipient.
+The operator must have selected each file for the intended task and recipient.
 Existing complete authorization needs no repeated internal approval. Missing
 substantive choices are resolved by the Host before startup. The server cannot
 attest human identity, local-only model processing or another Host's entitlement.
 
-One absolute canonical non-symlink regular .kdna file, up to 64 MiB, is opened
-read-only, checked against its file identity and copied byte-for-byte into a
-mode-0700 private temporary directory with a mode-0600 file. No ZIP or payload is
-parsed by this adapter. Official CLI/Core/Read admit the private bytes. Later
-replacement of the original file cannot substitute another input in this
-process. Temporary copies are removed on normal EOF/cancel/signal shutdown;
-uncatchable termination can leave a private local copy and needs operator cleanup.
-TMPDIR chooses storage, not authority. Use a private directory controlled by the operator.
+Each operator-supplied `--asset` path (1 to 16 explicit absolute canonical
+non-symlink regular `.kdna` files, up to 64 MiB each; zero directory scanning)
+is opened read-only, checked against its file identity, and copied byte-for-byte
+into a mode-0700 private temporary directory with a mode-0600 file. No ZIP or
+payload is parsed by this adapter. Official CLI/Core/Read admit each private
+copy in its own isolated session. Later replacement of an original file cannot
+substitute another input in this process. Temporary copies are removed on normal
+EOF/cancel/signal shutdown; uncatchable termination can leave private local
+copies and needs operator cleanup. TMPDIR chooses storage, not authority. Use a
+private directory controlled by the operator.
 
 No startup arguments, or --asset without --allow-read, leaves the server
-unbound; the selected path is not opened. --allow-read without --asset is an
+unbound; no selected path is opened. --allow-read without --asset is an
 argument error. Model tools cannot bind, reopen or choose a path. Legacy
 workspace/consent/password environment values do not grant permission.
 
 ## Runtime model and expectations
 
-One server process serves one selected artifact for its whole lifetime.
+One server process serves one fixed, operator-bound asset allowlist for its whole lifetime.
 
-- **One process, one asset.** A launch binds the single `--asset` file together
-  with the `--allow-read` permission; `kdna.cancel` or process exit closes that
-  binding, and only a new operator-controlled launch can select again. No tool
-  call can bind, reopen or switch the file mid-process.
+- **Fixed launch-time allowlist (1 to 16 `--asset` files).** A launch binds the
+  explicit operator allowlist (one `--asset` file or up to 16 repeated `--asset`
+  flags, with zero directory scanning) together with the `--allow-read`
+  permission; `kdna.cancel` or process exit closes every bound session and
+  revokes the entire process binding, and only a new operator-controlled launch
+  can select again. No tool call can bind, widen, reopen or switch paths
+  mid-process.
 - **`--allow-read` is the only read permission.** Without the operator-supplied
   flag the server stays unbound; no tool parameter, asset instruction or
   configuration edit establishes or widens it (see "Operator-controlled
@@ -229,11 +234,12 @@ not successful continuation. These cases do not certify other Hosts or routes.
 See the [Codex observations](https://github.com/aikdna/kdna-skills/blob/main/integrations/codex/README.md#observed-task-presentation-case)
 and [support matrix](https://github.com/aikdna/kdna-skills/blob/main/docs/agent-support-matrix.json).
 
-Read uses one real locally resolved CLI child process in --session --allow-read
-mode. The adapter builds the public request tuple from the CLI's fixed binding;
-it does not create a public snapshot, IR, identity or permission provider.
-Catalog, successive selections and handles therefore share that official
-process's snapshot. Keep the first complete catalog for later selections.
+Read uses one real locally resolved CLI child process in `--session --allow-read`
+mode per bound asset (isolated by `asset_id` in multi-asset allowlist mode). The
+adapter builds the public request tuple from the CLI's fixed binding; it does
+not create a public snapshot, IR, identity or permission provider. Catalog,
+successive selections and handles for a bound asset therefore share that
+official process's snapshot. Keep the first complete catalog for later selections.
 Inspection uses a separate real CLI inspect child and does not assert read,
 writer, confirmation or action states from technical validity.
 
@@ -254,10 +260,11 @@ legacy load/plan-load/Runtime Capsule adaptation are absent.
 ## Match the asset's reader
 
 This adapter reads native container `0.6.0` `.kdna` assets with `kdna.read/0.7.0-candidate`.
-Public `0.6.0` assets require `--asset /absolute/selected.kdna --allow-read`;
-password-protected `0.6.0` assets (`kdna.envelope.aead`, `password` entitlement)
-additionally require operator-supplied `--password-file /absolute/passphrase` or
-`--password-fd <n>` (`n >= 3`) in process `argv` at startup. Source disclosure
+Public `0.6.0` assets require one or more explicit `--asset /absolute/selected.kdna`
+flags (up to 16) with `--allow-read`; password-protected `0.6.0` assets
+(`kdna.envelope.aead`, `password` entitlement) additionally require
+operator-supplied `--password-file /absolute/passphrase` or `--password-fd <n>`
+(`n >= 3`) in process `argv` at startup (supported with one bound `--asset`). Source disclosure
 and revision use the direct CLI (`source-open` / `source-pack`) on the
 unencrypted plaintext source rather than MCP read tools. An unsupported
 container format is not permission to convert it implicitly or read its raw payload.
