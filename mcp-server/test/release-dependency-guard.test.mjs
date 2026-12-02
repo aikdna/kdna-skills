@@ -21,7 +21,7 @@ const packageRoot = path.resolve(
   "..",
 );
 const INTEGRITIES = Object.freeze({
-  [CLI]: "sha512-YaBLxBB/8eUW0B7QguwrvNFkr/5UAweQy3NwHb6X1rk0+eit6Ybq24fteu60GN3MFaS9XEQjmFeVdMmZW0gzcg==",
+  [CLI]: "sha512-7IjGzacmd8tAChEBRfvPbUyodXZXTrDi7QLEJJmsYeNx3NKhDTX6eBpx76tbvAHRcgIA3++0T2LnfOaEk6oG7w==",
   [CORE]: "sha512-WlAuuhgQAFViMcAAEGxQq4RZeU5ECd0jI8sxzeDZMjrkQJB/+ulNqn0x+0VsBSlWDmQZBneSN1z15jfS04eaQA==",
   [READ]: "sha512-ES1u4f9sHMnrjy/5WPdjm7JhSxi8buuNECEHEXYVUK0mXnty6pnrYtUtrxFM4EzaWEo3+p1HbSGU6i3lBMD5ww==",
   [CBOR]: "sha512-TCT9XHLb" + "4iPGQ99fpQjcTRncbus6cXHvSD/RY+bPrDACBCJKiQLmAM6r7/BgQcI5i+8h4gwp4vjfb6S6T8bPGw==",
@@ -70,7 +70,7 @@ function metadata(packageName, overrides = {}) {
   };
 }
 
-test("release dependency guard accepts the exact official-registry or packed-vendor 0.8.5 CLI/Core/Read graph when registry metadata matches", () => {
+test("release dependency guard accepts the exact official-registry or packed-vendor 0.8.6 CLI/Core/Read graph when registry metadata matches", () => {
   assert.deepEqual(
     guardReleaseDependency({
       ...formalFacts(),
@@ -109,7 +109,7 @@ test("committed manifest is rejected when companion packages are not yet publish
 
 test("release dependency guard rejects unbundled file candidates, ranges, shadows, and edge drift", async (t) => {
   const cases = [
-    ["dependency range", (facts) => { facts.packageJson.dependencies[CLI] = "^0.47.0"; }],
+    ["dependency range", (facts) => { facts.packageJson.dependencies[CLI] = "^0.47.1"; }],
     ["root lock drift", (facts) => { facts.lock.packages[""].dependencies[CLI] = "0.43.5"; }],
     ["CLI unbundled file resolution", (facts) => { facts.lock.packages[`node_modules/${CLI}`].resolved = "file:test/cli.tgz"; }],
     ["Core unbundled file resolution", (facts) => { facts.lock.packages[`node_modules/${CORE}`].resolved = "file:test/core.tgz"; }],

@@ -11,13 +11,13 @@ not a second public parser, component interpreter, or compiler.
 
 ## Authoring & Compilation Boundary
 
-1. **Direct native CLI (`@aikdna/kdna-cli@0.47.0`)**: Creation, validation,
+1. **Direct native CLI (`@aikdna/kdna-cli@0.47.1`)**: Creation, validation,
    revision, diffing, and permanently account-free offline protection run
    through the official CLI (`init`, `validate-input`, `compile`,
    `create --draft`, `inspect`, `validate --system`, `read`, `review`, `diff`,
    `doctor`, `explain`, `protect`, `unprotect`, and `source-open` /
    `source-pack` for external `.kdna` files without a `draft.json`).
-2. **Read-only MCP stays separate**: `@aikdna/kdna-mcp-server@0.8.5` remains a
+2. **Read-only MCP stays separate**: `@aikdna/kdna-mcp-server@0.8.6` remains a
    strictly read-only OS-`argv`-bound local stdio adapter (supporting single
    `--asset` or explicit repeatable `--asset` allowlists). It does not expose
    compile, create, or write tools.

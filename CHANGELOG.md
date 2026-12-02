@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.8.6 (2026-12-02)
+
+- Release `@aikdna/kdna-mcp-server@0.8.6` pinned to published
+  `@aikdna/kdna-cli@0.47.1` alongside `@aikdna/kdna-core@0.37.12` and
+  `@aikdna/kdna-read@0.13.6` (`kdna.read/0.7.0-candidate`) on native container
+  `0.6.0`:
+  - Inherits `@aikdna/kdna-cli@0.47.1`'s generalized `KDNA_ARGUMENT_CONFLICT`
+    `Next:` remediation guidance across all argument conflict reasons.
+  - Publishes the updated `mcp-server/README.md` matching repeatable OS-`argv`
+    `--asset` allowlists (`MAX_BOUND_ASSETS = 16`, `kdna.catalog_all`, zero
+    directory scanning, no mid-process rebinding) guarded by
+    `mcp-server/test/readme-contract.test.mjs`.
+  - Refreshes the pinned CLI `public-contract-binding.json` SHA-256 to
+    `24fda4a8a3373aa0a301c0bb06b9989e3db6a30299ba6f5a93acf46f0d609d68`.
+- Align `kdna-loader`, `kdna-creator`, `install.sh`, Host integration guides,
+  and `docs/agent-support-matrix.json` with `@aikdna/kdna-cli@0.47.1` and
+  `@aikdna/kdna-mcp-server@0.8.6`.
+
 ## 0.8.5 (2026-11-30)
 
 - Promote `@aikdna/kdna-mcp-server` to stable release coordinate `0.8.5` aligned

@@ -1,7 +1,7 @@
 # KDNA with Antigravity
 
-Current local MCP runtime coordinates: MCP 0.8.5 / vendored CLI 0.47.0 / Core 0.37.12 / Read 0.13.6
-(contract kdna.read/0.7.0-candidate). Direct CLI authoring and reading use `@aikdna/kdna-cli@0.47.0`.
+Current local MCP runtime coordinates: MCP 0.8.6 / vendored CLI 0.47.1 / Core 0.37.12 / Read 0.13.6
+(contract kdna.read/0.7.0-candidate). Direct CLI authoring and reading use `@aikdna/kdna-cli@0.47.1`.
 
 ## 1. Install Both KDNA Skills (`kdna-loader` + `kdna-creator`)
 
@@ -17,21 +17,21 @@ bash install.sh --antigravity
 
 ## 2. Install or Verify the Official KDNA CLI
 
-Requires **Node.js >= 22**. Choose either the npm package (recommended for `0.47.0` authoring & reading) or the checkout's offline vendored graph (powers MCP `0.8.5`):
+Requires **Node.js >= 22**. Choose either the npm package (recommended for `0.47.1` authoring & reading) or the checkout's offline vendored graph (powers MCP `0.8.6`):
 
 ```sh
 # Option A — Run or install from npm (add --registry=https://registry.npmmirror.com only on CN timeout)
-npx -y @aikdna/kdna-cli@0.47.0 --help
+npx -y @aikdna/kdna-cli@0.47.1 --help
 # or install globally:
-npm install -g @aikdna/kdna-cli@0.47.0
+npm install -g @aikdna/kdna-cli@0.47.1
 
-# Option B — Offline verified read-only graph inside this kdna-skills checkout (CLI 0.47.0 for MCP 0.8.5)
+# Option B — Offline verified read-only graph inside this kdna-skills checkout (CLI 0.47.1 for MCP 0.8.6)
 bash install-cli.sh
 ```
 
 ## 3. Direct CLI Workflow (Recommended Default)
 
-When Antigravity has terminal tool access, use `@aikdna/kdna-cli@0.47.0` directly for the exact file the user selected:
+When Antigravity has terminal tool access, use `@aikdna/kdna-cli@0.47.1` directly for the exact file the user selected:
 
 ### Reading a `.kdna` Asset (`kdna-loader`)
 
