@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.7 (2026-12-04)
+
+- Binds CLI `0.47.2`, Core `0.37.13`, and Read `0.13.7`.
+- Supports operator-bound credentials for individual protected files in a mixed allowlist.
+
 ## 0.8.6 (2026-12-02)
 
 - Release `@aikdna/kdna-mcp-server@0.8.6` pinned to published
