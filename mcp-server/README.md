@@ -1,6 +1,6 @@
-# KDNA MCP 0.8.6 — local stdio Read adapter
+# KDNA MCP 0.8.7 — local stdio Read adapter
 
-This local stdio MCP server (`@aikdna/kdna-mcp-server@0.8.6`) delegates native container `0.6.0` admission and scoped Read operations to the exact CLI `0.47.1` / Core `0.37.12` / Read `0.13.6` graph (`kdna.read/0.7.0-candidate`). Historical MCP `0.5.0`–`0.5.1` and CLI `0.36.x` workspace flows are superseded by this operator-bound native `0.6.0` adapter.
+This local stdio MCP server (`@aikdna/kdna-mcp-server@0.8.7`) delegates native container `0.6.0` admission and scoped Read operations to the exact CLI `0.47.2` / Core `0.37.13` / Read `0.13.7` graph (`kdna.read/0.7.0-candidate`). Historical MCP `0.5.0`–`0.5.1` and CLI `0.36.x` workspace flows are superseded by this operator-bound native `0.6.0` adapter.
 
 ## Operator-controlled startup
 
@@ -275,7 +275,7 @@ container format is not permission to convert it implicitly or read its raw payl
 ## Install and test from source
 
 For an Agent-led task, begin with the [getting-started guide](https://github.com/aikdna/kdna-skills/blob/main/docs/GETTING_STARTED.md).
-The installer requires Node.js 22 or later, npm, `bash` and `tar`. The current
+The installer requires Node.js 22 or later, npm, `bash` and `tar`. The earlier
 CLI 0.47.1 / Core 0.37.12 / Read 0.13.6 graph was exercised with Node.js 22.22.3
 and npm 10.9.8. Earlier companion graphs' runtime checks do not verify this
 one on additional Node versions. The CI matrix is a set of required checks,
@@ -321,11 +321,11 @@ package-lock.json are excluded. The companion consumer lock is generated from
 the checked source graph. The packed-consumer test installs with an empty npm
 cache, then runs the same real stdio boundary suite against the installed bin.
 
-Canonical npm publication of `@aikdna/kdna-mcp-server@0.8.6` runs exclusively via the GitHub Release workflow (`kdna-mcp-server-0.8.6`) after companion packages (`@aikdna/kdna-core@0.37.12`, `@aikdna/kdna-read@0.13.6`, `@aikdna/kdna-cli@0.47.1`) are published on the official registry. Source and installed process tests do not
+Canonical npm publication of `@aikdna/kdna-mcp-server@0.8.7` runs exclusively via the GitHub Release workflow (`kdna-mcp-server-0.8.7`) after companion packages (`@aikdna/kdna-core@0.37.13`, `@aikdna/kdna-read@0.13.7`, `@aikdna/kdna-cli@0.47.2`) are published on the official registry. Source and installed process tests do not
 establish named Host adoption, human review, authorship or Creation acceptance.
 
 ## Native section contract boundary
 
-The complete CLI public contract binding is pinned by SHA-256 `24fda4a8a3373aa0a301c0bb06b9989e3db6a30299ba6f5a93acf46f0d609d68`. It identifies the native container `0.6.0` and Read `0.7.0-candidate` tuple, exact Core/Read artifacts and route contracts. CLI and Read must resolve the same fixed Core instance; a nested shadow dependency is refused. The adapter delegates native admission and retained section reads to that runtime. Preserve catalog-only status, mandatory closure, native handle origin, diagnostics, absent declarations and explicit empty states. Technical validity, Read and static declarations do not establish live Creation authority, human confirmation or action permission.
+The complete CLI public contract binding is pinned by SHA-256 `64c081586cfdcacb235576f8c12928fb5cca9c16803ed20faec13a4cf1fb9adb`. It identifies the native container `0.6.0` and Read `0.7.0-candidate` tuple, exact Core/Read artifacts and route contracts. CLI and Read must resolve the same fixed Core instance; a nested shadow dependency is refused. The adapter delegates native admission and retained section reads to that runtime. Preserve catalog-only status, mandatory closure, native handle origin, diagnostics, absent declarations and explicit empty states. Technical validity, Read and static declarations do not establish live Creation authority, human confirmation or action permission.
 
 The public regression corpus is generated from synthetic authored JSON with the fixed CLI. It tests real native containers and one deliberately truncated container; no legacy component-format asset is treated as current native input.

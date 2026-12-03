@@ -1,6 +1,6 @@
 # KDNA with GitHub Copilot-compatible agents
 
-Current local MCP runtime coordinates: MCP 0.8.6 / vendored CLI 0.47.1 / Core 0.37.12 / Read 0.13.6
+Current local MCP runtime coordinates: MCP 0.8.7 / vendored CLI 0.47.2 / Core 0.37.13 / Read 0.13.7
 (contract kdna.read/0.7.0-candidate). Direct CLI authoring and reading use `@aikdna/kdna-cli@0.47.1`.
 
 ## 1. Install Both KDNA Skills (`kdna-loader` + `kdna-creator`)

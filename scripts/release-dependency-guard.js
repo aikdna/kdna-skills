@@ -14,8 +14,8 @@ const READ = "@aikdna/kdna-read";
 const CBOR = "cbor-x";
 const REGISTRY = "https://registry.npmjs.org/";
 const REQUIRED = Object.freeze({
-  [CORE]: "0.37.12",
-  [READ]: "0.13.6",
+  [CORE]: "0.37.13",
+  [READ]: "0.13.7",
   "ajv": "8.20.0",
   "ajv-formats": "3.0.1",
   [CBOR]: "1.6.9",
@@ -25,7 +25,7 @@ const REQUIRED = Object.freeze({
   "@noble/hashes": "1.8.0",
   "pako": "2.1.0",
   "require-from-string": "2.0.2",
-  [CLI]: "0.47.1",
+  [CLI]: "0.47.2",
 });
 
 function officialTarball(packageName, version) {

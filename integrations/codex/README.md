@@ -1,6 +1,6 @@
 # KDNA with Codex
 
-Current local MCP runtime coordinates: MCP 0.8.6 / vendored CLI 0.47.1 / Core 0.37.12 / Read 0.13.6
+Current local MCP runtime coordinates: MCP 0.8.7 / vendored CLI 0.47.2 / Core 0.37.13 / Read 0.13.7
 (contract kdna.read/0.7.0-candidate). Direct CLI authoring and reading use `@aikdna/kdna-cli@0.47.1`. Separate **Codex CLI 0.154.0** model turns
 have used full and task presentations to read a synthetic native public asset
 and apply its judgments. For Agent-led setup and authoring, see the
