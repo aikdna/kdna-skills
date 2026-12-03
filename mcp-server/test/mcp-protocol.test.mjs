@@ -38,7 +38,7 @@ function launch(t, options = {}) {
   const argv = [server, ...(options.argv ?? (options.fixture ? ["--asset", selected, "--allow-read"] : []))];
   const environment = { ...process.env, TMPDIR: tmp, ...(options.env || {}) };
   const started = new Date().toISOString();
-  const child = spawn(process.execPath, argv, { cwd: root, env: environment, stdio: ["pipe", "pipe", "pipe"] });
+  const child = spawn(process.execPath, argv, { cwd: root, env: environment, stdio: ["pipe", "pipe", "pipe", ...(options.extraFds ?? [])] });
   const inputParts = [];
   let stdout = "", stderr = "", pendingText = "", counter = 0, final = null;
   const waiting = new Map(), received = [];
@@ -651,6 +651,69 @@ test("operator-bound --password-file unlocks password-protected .kdna assets acr
     const bad = spawnSync(process.execPath, [server, ...badArgs], { encoding: "utf8" });
     assert.equal(bad.status, 2);
     assert.match(bad.stderr, /MCP_ARGUMENT_INVALID/);
+  }
+});
+
+test("operator credentials stay attached to each asset in a multi-asset binding", async t => {
+  const directory = makeCanonicalTempRoot("agent-stdio-bound-credentials-");
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const materials = ["graph-cross.kdna", "graph-asset.kdna"].map((name, index) => {
+    const plain = path.join(fixtures, name);
+    const locked = path.join(directory, `locked-${index}.kdna`);
+    const passphrase = `synthetic password for fixture ${index}`;
+    const passFile = path.join(directory, `credential-${index}.txt`);
+    fs.writeFileSync(passFile, passphrase, { mode: 0o600 });
+    const result = spawnSync(process.execPath, [cli, "protect", plain, "--output", locked, "--password-file", passFile], { encoding: "utf8" });
+    assert.equal(result.status, 0, result.stderr || result.stdout);
+    return { plain, locked, passFile, passphrase };
+  });
+  const [first, second] = materials;
+  for (const protectedSecond of [false, true]) {
+    const argv = ["--asset", first.locked, "--asset-password-file", first.passFile, "--asset", protectedSecond ? second.locked : second.plain];
+    const extraFds = protectedSecond ? [fs.openSync(second.passFile, "r")] : [];
+    if (protectedSecond) argv.push("--asset-password-fd", "3");
+    let session;
+    try {
+      session = launch(t, { argv: [...argv, "--allow-read"], extraFds });
+    } finally {
+      for (const fd of extraFds) fs.closeSync(fd);
+    }
+    await session.initialize();
+    const catalogs = decoded(await session.call("kdna.catalog_all"));
+    assert.equal(catalogs.status, "catalog_all");
+    assert.deepEqual(catalogs.assets.map(asset => asset.asset_id), ["asset:bytes", "asset:teaching"]);
+    for (const asset of catalogs.assets) {
+      const identity = asset.catalog.fingerprint.asset;
+      const selection = { asset_id: identity.asset_id, asset_version: identity.asset_version, judgment_id: asset.catalog.content.catalog[0].judgment_id };
+      const response = bodyView(await session.call("kdna.read", { ...budget, selection }));
+      assert.equal(response.content.selected.judgment_ids[0], selection.judgment_id);
+      for (const { passFile, passphrase } of materials) {
+        assert.ok(!JSON.stringify(response).includes(passFile));
+        assert.ok(!JSON.stringify(response).includes(passphrase));
+      }
+    }
+    await session.call("kdna.cancel");
+    assert.equal(decoded(await session.call("kdna.catalog_all")).code, "MCP_BINDING_CANCELLED");
+    await session.close();
+  }
+
+  const wrong = launch(t, { argv: ["--asset", second.plain, "--asset", first.locked,
+    "--asset-password-file", second.passFile, "--allow-read"] });
+  await wrong.initialize();
+  const denied = await wrong.call("kdna.catalog_all");
+  assert.equal(denied.result.isError, true);
+  assert.equal(decoded(denied).assets, undefined);
+  await wrong.close();
+
+  for (const argv of [
+    ["--asset-password-file", first.passFile, "--asset", first.locked, "--allow-read"],
+    ["--asset", first.locked, "--asset-password-file", first.passFile],
+    ["--asset", first.locked, "--asset-password-file", first.passFile, "--asset-password-fd", "3", "--allow-read"],
+    ["--asset", first.locked, "--asset-password-file", first.passFile, "--password-file", second.passFile, "--allow-read"],
+  ]) {
+    const result = spawnSync(process.execPath, [server, ...argv], { encoding: "utf8" });
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /MCP_ARGUMENT_INVALID/);
   }
 });
 
