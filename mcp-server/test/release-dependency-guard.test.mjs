@@ -21,9 +21,9 @@ const packageRoot = path.resolve(
   "..",
 );
 const INTEGRITIES = Object.freeze({
-  [CLI]: "sha512-bno3Nzj0Ap14bWnB692gUHyZuO4dqfJuMccrVq8/mOIeqTO6U2GmzjtK/fa706pUIxSB0ypTu6BqQNewoO4e9A==",
-  [CORE]: "sha512-hna1Wmz0WhXIzghSo2TUR7C9yWUsCBhBkBrNy+k6QFUTsMxHSalqLBlINsFR8HPjFEqdLxaqqk0tgntHxBHxUw==",
-  [READ]: "sha512-zDqfG4CkuecXvF980wdgi6iNr3z8Uqqv9gzvReXYIZo1TORddmW2vbvF24xteFKis8oxV+vc7sHrBIxSA8GMeg==",
+  [CLI]: "sha512-/3Lqf6fnHdcIxoy+IZkZZHnvIayWE1S5+T/H39S+f9om1RN96aXhtVfuD9u0gXOOwuAXWO0shQSnF7IJCooQww==",
+  [CORE]: "sha512-xtW+ARdWlmZMGQy4zpI+QG6yoyHkVe6gRp41duGwUqil5EpzDhEmGssIMitnWLrTfhkYWkUehCpZ8vlVE4YXsg==",
+  [READ]: "sha512-1jvnt7q3BBT3yJ+HkG8uZDuNL4yzhNWYY4Z/Ua9gK45fSq0ufCzW6cpnxgltlQdLfdI6DGCveBPkzWix+ly6oQ==",
   [CBOR]: "sha512-TCT9XHLb" + "4iPGQ99fpQjcTRncbus6cXHvSD/RY+bPrDACBCJKiQLmAM6r7/BgQcI5i+8h4gwp4vjfb6S6T8bPGw==",
 });
 const SHASUM = "a".repeat(40);
