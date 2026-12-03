@@ -10,6 +10,7 @@ export class AdapterError extends Error {
 }
 const invalid = () => new AdapterError("MCP_BINDING_INVALID", "The operator-selected local file is unavailable or changed.");
 const invalidPassword = () => new AdapterError("MCP_BINDING_INVALID", "The operator-supplied password source is unavailable or invalid.");
+const invalidArguments = () => new AdapterError("MCP_ARGUMENT_INVALID", "Use --asset /absolute/selected.kdna [--asset-password-file /absolute/passphrase | --asset-password-fd <fd>=3..] [--asset ...] --allow-read, or start without a binding.");
 const sameFile = (a, b) => a.isFile() && b.isFile() && a.dev === b.dev && a.ino === b.ino && a.size === b.size && a.mtimeMs === b.mtimeMs && a.ctimeMs === b.ctimeMs;
 
 function stripTrailingNewline(bytes) {
@@ -104,23 +105,41 @@ function copyAssetFile(selectedPath, destinationPath) {
 // Only the local operator/trusted launcher supplies argv, never MCP input.
 export function bindOperatorInput(argv) {
   const selected = [];
-  let allowed = false, passwordFile, passwordFd;
+  let allowed = false, sharedCredential;
   for (let i = 0; i < argv.length; i++) {
-    if (argv[i] === "--asset" && typeof argv[i + 1] === "string" && argv[i + 1].length > 0) {
+    const flag = argv[i], value = argv[i + 1];
+    if (flag === "--asset" && typeof value === "string" && value.length > 0) {
       if (selected.length >= MAX_BOUND_ASSETS) throw new AdapterError("MCP_ARGUMENT_INVALID", "At most " + MAX_BOUND_ASSETS + " --asset files may be bound in one process.");
-      const next = argv[++i];
-      if (selected.includes(next)) throw new AdapterError("MCP_ARGUMENT_INVALID", "Duplicate --asset path in operator startup arguments.");
-      selected.push(next);
+      if (selected.some(asset => asset.path === value)) throw new AdapterError("MCP_ARGUMENT_INVALID", "Duplicate --asset path in operator startup arguments.");
+      selected.push({ path: value });
+      i++;
+    } else if (flag === "--allow-read" && !allowed) {
+      allowed = true;
+    } else if (["--password-file", "--password-fd", "--asset-password-file", "--asset-password-fd"].includes(flag)) {
+      const forAsset = flag.startsWith("--asset-"), asset = selected.at(-1);
+      if (forAsset ? !asset || asset.credential : sharedCredential) throw invalidArguments();
+      if (typeof value !== "string" || value.length === 0) throw invalidArguments();
+      const fd = flag.endsWith("-fd") ? Number(value) : null;
+      if (fd !== null && (!/^[1-9][0-9]*$/.test(value) || !Number.isSafeInteger(fd) || fd < 3)) throw invalidArguments();
+      const credential = fd === null ? { path: value } : { fd };
+      if (forAsset) asset.credential = credential;
+      else sharedCredential = credential;
+      i++;
+    } else {
+      throw invalidArguments();
     }
-    else if (argv[i] === "--allow-read" && !allowed) allowed = true;
-    else if (argv[i] === "--password-file" && passwordFile === undefined && passwordFd === undefined && typeof argv[i + 1] === "string" && argv[i + 1].length > 0) passwordFile = argv[++i];
-    else if (argv[i] === "--password-fd" && passwordFd === undefined && passwordFile === undefined && typeof argv[i + 1] === "string" && /^[1-9][0-9]*$/.test(argv[i + 1]) && Number(argv[i + 1]) >= 3 && Number.isSafeInteger(Number(argv[i + 1]))) passwordFd = Number(argv[++i]);
-    else throw new AdapterError("MCP_ARGUMENT_INVALID", "Use --asset /absolute/selected.kdna [--asset ...] --allow-read [--password-file /absolute/passphrase | --password-fd <fd>=3..], or start without a binding.");
   }
   if (allowed && selected.length === 0) throw new AdapterError("MCP_ARGUMENT_INVALID", "An operator-selected file is required.");
-  if ((passwordFile !== undefined || passwordFd !== undefined) && (!allowed || selected.length !== 1)) {
-    throw new AdapterError("MCP_ARGUMENT_INVALID", "Password options require exactly one --asset /absolute/selected.kdna with --allow-read.");
+  const boundCredentials = selected.filter(asset => asset.credential);
+  if (sharedCredential) {
+    if (selected.length !== 1 || boundCredentials.length !== 0) throw invalidArguments();
+    selected[0].credential = sharedCredential;
   }
+  if (!allowed && (sharedCredential || boundCredentials.length)) throw invalidArguments();
+  const descriptors = selected.map(asset => asset.credential?.fd).filter(fd => fd !== undefined);
+  if (new Set(descriptors).size !== descriptors.length) throw invalidArguments();
+
+  const passwordCopies = new Set();
   let directory = null, identity = null, closed = false;
   const binding = {
     state: "unbound", file: null, passwordFile: null, name: null, digest: null, assets: [],
@@ -132,40 +151,46 @@ export function bindOperatorInput(argv) {
       closed = true; this.state = "cancelled"; this.file = null;
       for (const entry of this.assets) { entry.file = null; entry.passwordFile = null; }
       this.assets = [];
-      if (this.passwordFile !== null) {
-        try {
-          const stat = fs.lstatSync(this.passwordFile);
-          if (stat.isFile() && !stat.isSymbolicLink()) fs.writeFileSync(this.passwordFile, Buffer.alloc(stat.size, 0));
-        } catch { /* cleaned up with directory below */ }
-        this.passwordFile = null;
-      }
+      this.passwordFile = null;
       if (directory !== null) {
         const current = fs.lstatSync(directory);
         if (!current.isDirectory() || current.isSymbolicLink() || current.dev !== identity.dev || current.ino !== identity.ino) throw new AdapterError("MCP_CLEANUP_FAILED", "The private binding directory changed.");
+        for (const passwordCopy of passwordCopies) {
+          try {
+            const stat = fs.lstatSync(passwordCopy);
+            if (stat.isFile() && !stat.isSymbolicLink()) fs.writeFileSync(passwordCopy, Buffer.alloc(stat.size, 0));
+          } catch { /* removed with the private directory */ }
+        }
         fs.rmSync(directory, { recursive: true }); directory = null;
+        passwordCopies.clear();
       }
     },
   };
   if (!allowed) return binding;
   try {
-    const passphraseBytes = passwordFile !== undefined ? readPasswordFile(passwordFile) : passwordFd !== undefined ? readPasswordFd(passwordFd) : null;
     directory = fs.mkdtempSync(path.join(os.tmpdir(), "kdna-mcp-read-"));
-    fs.chmodSync(directory, 0o700); identity = fs.lstatSync(directory);
-    let passCopy = null;
-    if (passphraseBytes !== null) {
-      passCopy = path.join(directory, "passphrase");
-      fs.writeFileSync(passCopy, passphraseBytes, { flag: "wx", mode: 0o600 });
-      passphraseBytes.fill(0);
-      binding.passwordFile = passCopy;
-    }
+    identity = fs.lstatSync(directory);
+    fs.chmodSync(directory, 0o700);
     const boundAssets = [];
-    for (let index = 0; index < selected.length; index++) {
+    for (const [index, selectedAsset] of selected.entries()) {
       const copy = path.join(directory, selected.length === 1 ? "selected.kdna" : `asset-${index}.kdna`);
-      const copied = copyAssetFile(selected[index], copy);
+      const copied = copyAssetFile(selectedAsset.path, copy);
+      const credential = selectedAsset.credential;
+      let passwordCopy = null;
+      if (credential) {
+        const passphrase = credential.fd === undefined ? readPasswordFile(credential.path) : readPasswordFd(credential.fd);
+        try {
+          passwordCopy = path.join(directory, `passphrase-${index}`);
+          passwordCopies.add(passwordCopy);
+          fs.writeFileSync(passwordCopy, passphrase, { flag: "wx", mode: 0o600 });
+        } finally {
+          passphrase.fill(0);
+        }
+      }
       const assetBinding = {
         index,
         file: copy,
-        passwordFile: passCopy,
+        passwordFile: passwordCopy,
         name: copied.name,
         digest: copied.digest,
         assertReadable() {
@@ -178,6 +203,7 @@ export function bindOperatorInput(argv) {
     binding.assets = boundAssets;
     if (boundAssets.length === 1) {
       binding.file = boundAssets[0].file;
+      binding.passwordFile = boundAssets[0].passwordFile;
       binding.name = boundAssets[0].name;
       binding.digest = boundAssets[0].digest;
     } else {

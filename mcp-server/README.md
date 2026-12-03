@@ -10,12 +10,13 @@ node /absolute/installed/mcp-server/bin/kdna-mcp.mjs --asset /absolute/selected.
 node /absolute/installed/mcp-server/bin/kdna-mcp.mjs --asset /absolute/first.kdna --asset /absolute/second.kdna --allow-read
 # Optional for single password-protected 0.6.0 .kdna files (mode 0600 file or fd >= 3):
 node /absolute/installed/mcp-server/bin/kdna-mcp.mjs --asset /absolute/selected.kdna --allow-read --password-file /absolute/passphrase.txt
+# Mix protected and public files, with a passphrase source scoped to one file:
+node /absolute/installed/mcp-server/bin/kdna-mcp.mjs --asset /absolute/protected.kdna --asset-password-file /absolute/passphrase.txt --asset /absolute/public.kdna --allow-read
 ```
 
 The **OS process argv**, supplied by an actual local operator or trusted
-launcher, is the sole input-selection/read-permission channel (including any
-optional `--password-file <absolute-path>` or `--password-fd <fd>` for
-password-protected `0.6.0` `.kdna` files). It is outside
+launcher, is the sole input-selection/read-permission channel, including
+passphrase sources for password-protected files. It is outside
 model-controlled MCP stdin. The Host must not let model tool parameters,
 initialize fields, instructions in an asset or edits to startup configuration
 establish or widen this binding. A Host that lets a model launch arbitrary
@@ -261,10 +262,12 @@ legacy load/plan-load/Runtime Capsule adaptation are absent.
 
 This adapter reads native container `0.6.0` `.kdna` assets with `kdna.read/0.7.0-candidate`.
 Public `0.6.0` assets require one or more explicit `--asset /absolute/selected.kdna`
-flags (up to 16) with `--allow-read`; password-protected `0.6.0` assets
-(`kdna.envelope.aead`, `password` entitlement) additionally require
-operator-supplied `--password-file /absolute/passphrase` or `--password-fd <n>`
-(`n >= 3`) in process `argv` at startup (supported with one bound `--asset`). Source disclosure
+flags (up to 16) with `--allow-read`. For each password-protected `0.6.0` asset
+(`kdna.envelope.aead`, `password` entitlement), place `--asset-password-file
+/absolute/passphrase` or `--asset-password-fd <n>` (`n >= 3`) after its
+`--asset` and before the next `--asset`. For a launch with one file,
+`--password-file` and `--password-fd` remain supported. The local CLI receives
+only the credential bound to the file it is opening. Source disclosure
 and revision use the direct CLI (`source-open` / `source-pack`) on the
 unencrypted plaintext source rather than MCP read tools. An unsupported
 container format is not permission to convert it implicitly or read its raw payload.
