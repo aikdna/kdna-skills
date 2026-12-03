@@ -86,6 +86,7 @@ export function runReleaseLifecycleFixture({ wrongTag }) {
       env: {
         ...env,
         GITHUB_EVENT_NAME: "release",
+        GITHUB_REPOSITORY: "aikdna/kdna-skills",
         RELEASE_EVENT_ACTION: "published",
         RELEASE_TAG_NAME: tag,
         RELEASE_IS_DRAFT: "false",

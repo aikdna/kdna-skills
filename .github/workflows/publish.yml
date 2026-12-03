@@ -11,6 +11,7 @@ concurrency:
 jobs:
   publish:
     if: >-
+      github.repository == 'aikdna/kdna-skills' &&
       github.event.action == 'published' &&
       github.event.release.draft == false &&
       github.event.release.prerelease == false &&
@@ -33,6 +34,7 @@ jobs:
         with:
           fetch-depth: 0
           fetch-tags: true
+          persist-credentials: false
           ref: ${{ github.event.release.tag_name }}
       - name: Fetch the canonical release tag
         working-directory: .
@@ -45,8 +47,18 @@ jobs:
       - run: node --version | grep -Fx v22.23.1
       - name: Pin the audited npm release client
         run: |
-          npm install --global npm@11.17.0 --ignore-scripts --registry=https://registry.npmjs.org/
-          npm --version | grep -Fx 11.17.0
+          npm_dir=$(mktemp -d "$RUNNER_TEMP/kdna-npm.XXXXXX")
+          npm_archive="$npm_dir/npm-11.17.0.tgz"
+          curl --fail --silent --show-error --retry 3 --proto '=https' \
+            https://registry.npmjs.org/npm/-/npm-11.17.0.tgz --output "$npm_archive"
+          printf '%s  %s\n' b290bbb35b9e72c3ef84edbe041f28c4479c4d9ee79f555817b8caafe7ce4bba "$npm_archive" \
+            | sha256sum --check --status
+          tar -xzf "$npm_archive" -C "$npm_dir"
+          node "$npm_dir/package/bin/npm-cli.js" --version | grep -Fx 11.17.0
+          mkdir "$npm_dir/bin"
+          ln -s "$npm_dir/package/bin/npm-cli.js" "$npm_dir/bin/npm"
+          echo "KDNA_RELEASE_NPM_ROOT=$npm_dir/package" >> "$GITHUB_ENV"
+          echo "$npm_dir/bin" >> "$GITHUB_PATH"
       - run: npm ci --ignore-scripts
       - name: Verify release event, tag, commit, package, and changelog
         run: npm run release:check
@@ -73,6 +85,12 @@ jobs:
           --artifact "$RUNNER_TEMP/kdna-mcp-release.tgz"
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Confirm the public commit and artifact digests
+        run: >-
+          node ../scripts/registry-duplicate-guard.js
+          --evidence "$RUNNER_TEMP/kdna-mcp-release-evidence.json"
+          --artifact "$RUNNER_TEMP/kdna-mcp-release.tgz"
+          --require-published
       - name: Remove transient release artifacts
         if: always()
         working-directory: .

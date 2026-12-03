@@ -1,6 +1,7 @@
 'use strict';
 
 const EXPECTED_PACKAGE_NAME = '@aikdna/kdna-mcp-server';
+const EXPECTED_REPOSITORY = 'aikdna/kdna-skills';
 const COMMIT_RE = /^[0-9a-f]{40}$/;
 const STABLE_VERSION_RE = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 
@@ -24,6 +25,7 @@ function validateReleaseContext({ pkg, changelog, env, git }) {
 
   const version = pkg.version;
   assert(env.GITHUB_EVENT_NAME === 'release', 'GITHUB_EVENT_NAME must be release');
+  assert(env.GITHUB_REPOSITORY === EXPECTED_REPOSITORY, `GITHUB_REPOSITORY must be ${EXPECTED_REPOSITORY}`);
   assert(env.RELEASE_EVENT_ACTION === 'published', 'release action must be published');
   assert(isAcceptedReleaseTag(env.RELEASE_TAG_NAME, version), `release tag must be exactly ${version}`);
   const tag = env.RELEASE_TAG_NAME;

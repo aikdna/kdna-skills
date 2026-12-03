@@ -75,7 +75,7 @@ function packagePathFromTar(name) {
   return packagePath;
 }
 
-function parseTarFiles(tarball) {
+function parseTarFiles(tarball, captureManifest) {
   assert(Buffer.isBuffer(tarball) && tarball.length > 0, 'packed tarball is empty');
   let archive;
   try {
@@ -131,7 +131,9 @@ function parseTarFiles(tarball) {
       assert(Number.isSafeInteger(effectiveSize) && effectiveSize >= 0, 'invalid PAX file size');
       assert(effectiveSize === size, 'PAX file size does not match the tar entry');
       if (type === '0' || type === '\0') {
-        files.push({ path: packagePathFromTar(effectiveName), size: effectiveSize });
+        const file = { path: packagePathFromTar(effectiveName), size: effectiveSize };
+        files.push(file);
+        if (file.path === 'package.json') captureManifest?.(data);
       } else if (type === '5') {
         assert(size === 0, 'tar directory entry must be empty');
         packagePathFromTar(effectiveName.replace(/\/$/, ''));
@@ -247,7 +249,7 @@ function validateReleaseEvidence(evidence) {
   return evidence;
 }
 
-function validateEvidenceArtifact(rawEvidence, tarball) {
+function validateEvidenceArtifact(rawEvidence, tarball, captureManifest) {
   const evidence = validateReleaseEvidence(rawEvidence);
   assert(Buffer.isBuffer(tarball) && tarball.length > 0, 'verified release artifact is empty');
   const shasum = crypto.createHash('sha1').update(tarball).digest('hex');
@@ -255,7 +257,7 @@ function validateEvidenceArtifact(rawEvidence, tarball) {
   assert(tarball.length === evidence.artifact.packed_size, 'verified artifact packed size mismatch');
   assert(shasum === evidence.artifact.shasum, 'verified artifact shasum mismatch');
   assert(integrity === evidence.artifact.integrity, 'verified artifact integrity mismatch');
-  const files = parseTarFiles(tarball);
+  const files = parseTarFiles(tarball, captureManifest);
   const evidenceFiles = validateFiles(evidence.artifact.files);
   assert(JSON.stringify(files) === JSON.stringify(evidenceFiles), 'verified artifact files mismatch');
   assert(files.length === evidence.artifact.file_count, 'verified artifact file count mismatch');
