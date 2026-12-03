@@ -23,10 +23,7 @@ const {
   validateEvidenceArtifact,
   validatePackReport,
 } = require("../../scripts/release-evidence");
-const {
-  publishArguments,
-  publishCandidate,
-} = require("../../scripts/publish-verified-artifact");
+const { publishCandidate } = require("../../scripts/publish-verified-artifact");
 const { guardCandidate } = require("../../scripts/registry-duplicate-guard");
 const {
   evaluateRegistryResult,
@@ -95,9 +92,9 @@ function paxRecord(key, value) {
   }
 }
 
-function releaseTarball() {
+function releaseTarball(manifest = { name: "@aikdna/kdna-mcp-server", version: "1.2.3" }) {
   return tarGzip([
-    { name: "package/package.json", content: '{"name":"mcp-release"}\n' },
+    { name: "package/package.json", content: JSON.stringify(manifest) },
   ]);
 }
 
@@ -139,6 +136,7 @@ function releaseInput(overrides = {}) {
       overrides.changelog ?? `# Changelog\n\n## ${version} (2026-07-15)\n`,
     env: {
       GITHUB_EVENT_NAME: "release",
+      GITHUB_REPOSITORY: "aikdna/kdna-skills",
       RELEASE_EVENT_ACTION: "published",
       RELEASE_TAG_NAME: version,
       RELEASE_IS_DRAFT: "false",
@@ -189,6 +187,7 @@ function registryMetadata(candidate = evidence(), overrides = {}) {
   return JSON.stringify({
     name: candidate.package.name,
     version: candidate.package.version,
+    gitHead: candidate.source.commit,
     "dist.integrity": candidate.artifact.integrity,
     "dist.shasum": candidate.artifact.shasum,
     ...overrides,
@@ -233,14 +232,19 @@ test("publish workflow is stable release-only and publishes only the verified ta
     workflow,
     new RegExp(`actions/setup-node@${SETUP_NODE_ACTION_SHA}`),
   );
-  assert.match(workflow, /npm@11\.17\.0/);
+  assert.match(workflow, /https:\/\/registry\.npmjs\.org\/npm\/-\/npm-11\.17\.0\.tgz/);
+  assert.match(workflow, /b290bbb35b9e72c3ef84edbe041f28c4479c4d9ee79f555817b8caafe7ce4bba/);
+  assert.match(workflow, /sha256sum --check --status/);
+  assert.match(workflow, /id-token: write/);
+  assert.equal((workflow.match(/secrets\.NPM_TOKEN/gu) || []).length, 1);
   assert.match(workflow, /release:dependency-guard/);
   assert.match(workflow, /registry-duplicate-guard\.js/);
   assert.match(workflow, /publish-verified-artifact\.js/);
   assert.match(workflow, /--artifact "\$RUNNER_TEMP\/kdna-mcp-release\.tgz"/);
+  assert.match(workflow, /--require-published/);
   assert.doesNotMatch(workflow, /npm publish --provenance/);
   // The job-level guard chain is the whole trigger surface of this workflow.
-  // Pin the exact four conditions and evaluate them against rehearsal release
+  // Pin the conditions and evaluate them against rehearsal release
   // events: a non-MCP coordinate (the 0.5.1 badge release) must be skipped
   // before any step runs, the rc pre-releases stay skipped, and the intended
   // future stable MCP release still enters the job.
@@ -251,13 +255,15 @@ test("publish workflow is stable release-only and publishes only the verified ta
     .split(/\n\s*/u)
     .map((line) => line.replace(/\s*&&\s*$/u, "").trim());
   assert.deepEqual(conditions, [
+    "github.repository == 'aikdna/kdna-skills'",
     "github.event.action == 'published'",
     "github.event.release.draft == false",
     "github.event.release.prerelease == false",
     "startsWith(github.event.release.tag_name, 'kdna-mcp-server-')",
   ]);
-  const enters = (event) =>
+  const enters = (event, repository = "aikdna/kdna-skills") =>
     conditions.every((condition) => {
+      if (condition === "github.repository == 'aikdna/kdna-skills'") return repository === "aikdna/kdna-skills";
       if (condition === "github.event.action == 'published'") return event.action === "published";
       if (condition === "github.event.release.draft == false") return event.release.draft === false;
       if (condition === "github.event.release.prerelease == false") return event.release.prerelease === false;
@@ -269,6 +275,7 @@ test("publish workflow is stable release-only and publishes only the verified ta
   assert.equal(enters(release("0.5.1", false)), false, "a non-MCP release must not enter the publish job");
   assert.equal(enters(release("kdna-mcp-server-0.8.0-rc.native-sections.3", true)), false);
   assert.equal(enters(release("kdna-mcp-server-0.9.0", false)), true, "the intended stable MCP release must still enter");
+  assert.equal(enters(release("kdna-mcp-server-0.9.0", false), "fork/kdna-skills"), false);
   assert.equal(enters(release("kdna-mcp-server-0.9.0", false, true)), false);
   assert.equal(enters({ action: "edited", release: { tag_name: "kdna-mcp-server-0.9.0", draft: false, prerelease: false } }), false);
 });
@@ -279,6 +286,7 @@ test("release context binds event, stable package, tag, ref, SHA, HEAD, clean tr
     releaseInput({ pkg: { name: "@other/name" } }),
     releaseInput({ pkg: { version: "1.2.3-rc.1" } }),
     releaseInput({ env: { GITHUB_EVENT_NAME: "workflow_dispatch" } }),
+    releaseInput({ env: { GITHUB_REPOSITORY: "fork/kdna-skills" } }),
     releaseInput({ env: { RELEASE_IS_DRAFT: "true" } }),
     releaseInput({ env: { RELEASE_IS_PRERELEASE: "true" } }),
     releaseInput({
@@ -464,7 +472,7 @@ test("npm report and retained evidence must exactly match the parsed tar manifes
   );
 });
 
-test("non-tar bytes cannot reach registry lookup or npm publication with matching outer hashes", () => {
+test("non-tar bytes cannot reach registry lookup or npm publication with matching outer hashes", async () => {
   const bytes = Buffer.from("ordinary strings are not npm tarballs");
   const candidate = evidenceForBytes(bytes);
   let lookupCalls = 0;
@@ -481,13 +489,15 @@ test("non-tar bytes cannot reach registry lookup or npm publication with matchin
       }),
     /gzip/,
   );
-  assert.throws(
+  await assert.rejects(
     () =>
       publishCandidate({
         evidence: candidate,
         tarball: bytes,
-        artifactPath: "/tmp/not-reached.tgz",
         bindCurrent: () => candidate,
+        lookup: () => {
+          lookupCalls += 1;
+        },
         publish: () => {
           publishCalls += 1;
         },
@@ -530,7 +540,7 @@ test("npm dry-run reaches the unchanged dependency gate only after a matching re
   t.diagnostic(result.output);
 });
 
-test("stale release evidence blocks lookup and publish before either side effect", () => {
+test("stale release evidence blocks lookup and publish before either side effect", async () => {
   let calls = 0;
   const stale = () => {
     throw new Error("stale binding");
@@ -545,11 +555,10 @@ test("stale release evidence blocks lookup and publish before either side effect
       },
     }),
   );
-  assert.throws(() =>
+  await assert.rejects(() =>
     publishCandidate({
       evidence: evidence(),
       tarball: Buffer.from("x"),
-      artifactPath: "/tmp/x.tgz",
       bindCurrent: stale,
       publish: () => {
         calls += 1;
@@ -586,7 +595,7 @@ test("only an exact target-bound registry E404 permits new publication", async (
     );
 });
 
-test("existing version skips only for exact identity and artifact hashes", async (t) => {
+test("existing version skips only for exact identity, commit and artifact hashes", async (t) => {
   const candidate = evidence();
   assert.deepEqual(
     evaluateRegistryResult(
@@ -598,6 +607,8 @@ test("existing version skips only for exact identity and artifact hashes", async
   for (const changes of [
     { name: "@other/name" },
     { version: "1.2.4" },
+    { gitHead: undefined },
+    { gitHead: "c".repeat(40) },
     { "dist.integrity": `sha512-${Buffer.alloc(64, 1).toString("base64")}` },
     { "dist.shasum": "c".repeat(40) },
   ]) {
@@ -616,14 +627,73 @@ test("existing version skips only for exact identity and artifact hashes", async
   }
 });
 
-test("publisher is fixed to the exact tarball, official registry, scripts off, and provenance on", () => {
-  assert.deepEqual(publishArguments("/tmp/exact.tgz"), [
-    "publish",
-    "/tmp/exact.tgz",
-    "--ignore-scripts",
-    "--provenance",
-    "--access",
-    "public",
-    "--registry=https://registry.npmjs.org/",
-  ]);
+test("publisher binds the verified manifest to the release commit and submits the original buffer with provenance", async () => {
+  const tarball = releaseTarball();
+  const candidate = validatePackReport({
+    reportText: JSON.stringify(packReport(tarball)),
+    tarball,
+    pkg: evidence().package,
+    source: evidence().source,
+  });
+  const calls = [];
+  const request = {
+    evidence: candidate,
+    tarball,
+    bindCurrent: (item) => assert.equal(item, candidate),
+    lookup: (spec) => {
+      assert.equal(spec, "@aikdna/kdna-mcp-server@1.2.3");
+      calls.push("lookup");
+      return e404Result(candidate);
+    },
+    publish: (manifest, bytes, options) => {
+      calls.push("publish");
+      assert.deepEqual(manifest, { ...candidate.package, gitHead: candidate.source.commit });
+      assert.equal(bytes, tarball);
+      assert.deepEqual(options, {
+        "//registry.npmjs.org/:_authToken": "local-fixture",
+        access: "public",
+        algorithms: ["sha512"],
+        defaultTag: "latest",
+        npmVersion: "11.17.0",
+        provenance: true,
+        registry: "https://registry.npmjs.org/",
+      });
+    },
+    token: "local-fixture",
+  };
+  assert.equal((await publishCandidate(request)).decision, "publish");
+  assert.deepEqual(calls, ["lookup", "publish"]);
+
+  const publish = () => assert.fail("a published coordinate cannot be overwritten");
+  const lookup = (overrides) => () => ({
+    status: 0, stdout: registryMetadata(candidate, overrides), stderr: "",
+  });
+  assert.equal((await publishCandidate({ ...request, lookup: lookup(), publish })).decision, "skip-identical");
+  await assert.rejects(
+    () => publishCandidate({ ...request, lookup: lookup({ gitHead: "c".repeat(40) }), publish }),
+    /gitHead collides/,
+  );
+  await assert.rejects(() => publishCandidate({ ...request, token: "", publish }), /credential/);
+
+  for (const packedManifest of [
+    { name: "@other/name", version: candidate.package.version },
+    { ...candidate.package, gitHead: "c".repeat(40) },
+    { ...candidate.package, publishConfig: { registry: "https://example.invalid/" } },
+  ]) {
+    const bytes = releaseTarball(packedManifest);
+    const artifact = validatePackReport({
+      reportText: JSON.stringify(packReport(bytes)),
+      tarball: bytes,
+      pkg: candidate.package,
+      source: candidate.source,
+    });
+    await assert.rejects(
+      () => publishCandidate({
+        ...request, evidence: artifact, tarball: bytes, bindCurrent: () => {},
+        lookup: () => assert.fail("malformed package must be rejected before lookup"),
+        publish,
+      }),
+      /packed manifest/,
+    );
+  }
 });

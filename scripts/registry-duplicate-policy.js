@@ -78,9 +78,10 @@ function evaluateRegistryResult(result, rawEvidence) {
   assert(result.status === 0, `registry lookup exited ${result.status}; refusing to publish`);
   assert(stderr === '', 'successful registry lookup wrote unexpected stderr');
   const metadata = parseExactJson(stdout, 'registry metadata stdout');
-  exactKeys(metadata, ['name', 'version', 'dist.integrity', 'dist.shasum'], 'registry metadata');
+  exactKeys(metadata, ['name', 'version', 'gitHead', 'dist.integrity', 'dist.shasum'], 'registry metadata');
   assert(metadata.name === evidence.package.name, 'published package name mismatch');
   assert(metadata.version === evidence.package.version, 'published package version mismatch');
+  assert(metadata.gitHead === evidence.source.commit, 'published gitHead collides with this release');
   assert(metadata['dist.integrity'] === evidence.artifact.integrity, 'published integrity collides with this release');
   assert(metadata['dist.shasum'] === evidence.artifact.shasum, 'published shasum collides with this release');
   return Object.freeze({ decision: 'skip-identical', shouldPublish: false });
