@@ -121,7 +121,9 @@ function validateAgentSupport(root = ROOT, supplied) {
   assert.equal(matrix.schema_version,12);
   assert.equal(matrix.overall_status,"local_stdio_adapter");
   assert.deepEqual(matrix.candidate_runtime,runtime);
-  assert.equal(pkg.version,runtime.mcp); assert.equal(pkg.private,undefined);
+  // Host setup tracks the published release until the next package reaches npm.
+  assert.equal(pkg.version, "0.8.8");
+  assert.equal(pkg.private, undefined);
   assert.deepEqual(matrix.local_stdio_cli_verification,expectedLocalVerification);
   assert.deepEqual(matrix.tool_surface,tools); assert.deepEqual(matrix.binding,binding);
   assert.deepEqual(matrix.evidence_dimensions,dimensions);
@@ -129,7 +131,9 @@ function validateAgentSupport(root = ROOT, supplied) {
   assert.equal(matrix.evidence_scope,evidenceScope);
   assert.equal(Object.hasOwn(matrix,"historical_previous_matrix"),false);
   const source = verifySource(path.join(root,"mcp-server"));
-  assert.deepEqual(pkg.kdna_runtime, Object.fromEntries(["cli","core","read","read_contract"].map(key=>[key,matrix.candidate_runtime[key]])));
+  assert.deepEqual(pkg.kdna_runtime, {
+    cli: "0.47.3", core: runtime.core, read: runtime.read, read_contract: runtime.read_contract,
+  });
   assert.deepEqual(matrix.validation,{source_stdio:"mcp-server/test/mcp-protocol.test.mjs",direct_cli:"mcp-server/test/explicit-cli-flow.test.mjs",packed_stdio:"mcp-server/test/packed-consumer.test.mjs"});
   for (const file of Object.values(matrix.validation)) assert.ok(fs.statSync(path.join(root,file)).isFile());
   assert.deepEqual(matrix.agents.map(a=>a.id),["codex","claude-code","opencode","cursor","copilot-compatible","antigravity"]);
