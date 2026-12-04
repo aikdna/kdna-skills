@@ -9,7 +9,7 @@ description: Co-create, review, revise, and locally protect native 0.6.0 KDNA as
 
 Use `@aikdna/kdna-cli@0.47.2` (npm primary; `--registry=https://registry.npmmirror.com` only on CN timeout) for native `0.6.0` authoring. Load references **on demand only**:
 
-- [co-creation-craft.md](references/co-creation-craft.md): 3-path craft, 5 empirical lessons, `.kdna-work/` staging, cross-domain examples.
+- [co-creation-craft.md](references/co-creation-craft.md): three paths, staging, author review, and linked Read examples.
 - [draft-schema-and-methods.md](references/draft-schema-and-methods.md): extended `kdna.draft/1`, 16-method roles, `KDNA Reader v0.3.4` notes.
 - [authoring-and-protection.md](references/authoring-and-protection.md): CLI `0.47.2` commands (`doctor`/`explain`), `draft.json` revision, `diff`, protection.
 - [native-asset-authoring.md](references/native-asset-authoring.md): raw `{manifest, payload, members}` attachments, `native-asset-review.mjs`, diagnostics.
@@ -46,13 +46,13 @@ Reuse prior choices; ask at most one plain question for missing route/output pat
 
 ## Stage 4: Scoped Layered Review
 
-Confirm layer-by-layer (spine -> live conflicts -> optional extensions) in a plain **`Adopt / Revise / Reject`** table (broad praise never confirms wording or citations). After compiling, run `kdna review <file.kdna> --allow-read` for a one-page proof sheet.
+Review the spine, conflicts, then extensions with **`Adopt / Revise / Reject`**. Verify linked reads. Confirm the exact title, first answer, decisive condition, and sources with the author. General approval leaves wording and citations pending. Run `kdna review <file.kdna> --allow-read` after compiling.
 
 ## Stage 5: Compile, Verification & Protection
 
 - **Single-source `kdna.draft/1`**: Run `validate-input draft.json --format human`, fix errors, review advisories, then `create --draft draft.json --output <new.kdna> --allow-create`. Keep `draft.json` as the **sole canonical source** for revisions (edit `draft.json` -> bump `asset.version` -> `create --draft` -> `kdna diff <old> <new> --format human`). Use `source-open`/`source-pack` only for external `.kdna` without `draft.json` (or with `members[]`).
 - **Honest 2-Tier Verification** (after cold-reopen `inspect` + `validate --system`):
-  - *Tier 1 -- Closure & Brake Smoke Check (all Hosts; never call "blind")*: Run `kdna read <file.kdna> --mode exact_selection --judgment-id <id> --format human --allow-read` on 1 real task + 1 edge case; verify CLI stdout delivers paired brakes (`conflict`/`qualify`), boundaries, and exceptions.
+  - *Tier 1 -- Closure & Brake Smoke Check (all Hosts; never call "blind")*: Run `kdna read <file.kdna> --mode exact_selection --judgment-id <id> --format human --allow-read` on 1 real task + 1 edge case; check which paired brakes (`conflict`/`qualify`), boundaries, and exceptions arrive.
   - *Tier 2 -- Fresh-Context Blind Test (only with isolated zero-history subagents)*: Fresh subagent gets only `catalog` stdout + case -> picks IDs -> CLI runs `exact_selection` -> fresh turn gets only `exact_selection` stdout + case. Label single-thread runs as non-blind walkthroughs.
 - **Offline protection**: Run `kdna protect` via `--password-prompt`, `--password-env <VAR>`, `--password-file <0600-path>`, or `--password-fd <n>` -- never passphrases in `argv`/chat. Warn that **outer `manifest` stays plaintext** while `payload.kdnab` is AEAD-encrypted; keep plaintext `draft.json` + `.kdna` privately.
 - **Frozen `KDNA Reader v0.3.4`**: CLI `0.47.2` supports `form: "rule"` and `answer_kind: "other"`, while Reader `v0.3.4` shows an incomplete banner on both; default to `form: "conclusion"` + `method` for zero-banner display until Reader's next release (never fabricate answers for undecided questions).
