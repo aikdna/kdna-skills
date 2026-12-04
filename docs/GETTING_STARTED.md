@@ -6,7 +6,7 @@ limits, and improve the judgments after use. You can maintain separate assets
 for different domains; there is no required number of questions or assets.
 
 For the fastest zero-clone start, point any tool-capable Agent (Node.js `>=22`)
-at `npx -y @aikdna/kdna-cli@0.47.2` together with [`https://aikdna.com/create.md`](https://aikdna.com/create.md)
+at `npx -y @aikdna/kdna-cli@0.47.3` together with [`https://aikdna.com/create.md`](https://aikdna.com/create.md)
 (authoring) or [`https://aikdna.com/use.md`](https://aikdna.com/use.md)
 (consuming a `.kdna` file). Give this guide and the [repository](../README.md)
 to your Agent when installing persistent Skills or configuring the optional
@@ -28,17 +28,17 @@ become permission to revise, publish, call another provider or act on advice.
 ## Agent setup checklist
 
 1. **Direct CLI (primary route, zero clone required)**: Requires Node.js `>=22`.
-   Run `npx -y @aikdna/kdna-cli@0.47.2 --help` (or install globally via
-   `npm install -g @aikdna/kdna-cli@0.47.2`; add
+   Run `npx -y @aikdna/kdna-cli@0.47.3 --help` (or install globally via
+   `npm install -g @aikdna/kdna-cli@0.47.3`; add
    `--registry=https://registry.npmmirror.com` only on Mainland China timeout).
 2. **Optional persistent Skills or local MCP checkout**: Confirm the
    [official repository](https://github.com/aikdna/kdna-skills) at an explicit
    Git revision with `mcp-server/package-lock.json` and all bundled `vendor/`
    archives. Checksums inside a checkout do not independently authenticate its
    origin. Do not mix files from different revisions or replace the vendored
-   MCP graph with an unrelated global CLI. `@aikdna/kdna-mcp-server@0.8.7` is
+   MCP graph with an unrelated global CLI. `@aikdna/kdna-mcp-server@0.8.8` is
    the read-only local MCP package for an explicit OS-`argv` file allowlist.
-   It pins CLI `0.47.2`, Core `0.37.13`, and Read `0.13.7`.
+   It pins CLI `0.47.3`, Core `0.37.13`, and Read `0.13.7`.
 3. **Offline MCP graph installation (`bash install-cli.sh`)**: Requires `bash`,
    `tar`, Node.js `>=22` and npm (exercised with Node.js 22.23.1 and npm
    11.17.0). Run `bash install-cli.sh` from the checkout to verify manifest,
@@ -70,10 +70,10 @@ passphrase channel:
 
 | Saved asset & route | Matching reader | Permission and credentials |
 | --- | --- | --- |
-| Public native container `0.6.0` | Direct official CLI (`@aikdna/kdna-cli@0.47.2`, primary), or optional local MCP (`@aikdna/kdna-mcp-server@0.8.7`), Read `0.7.0-candidate` | Selected file and explicit Read permission (`--allow-read`) |
-| Password-protected `0.6.0` via direct CLI (one-shot) | `@aikdna/kdna-cli@0.47.2` | Selected file, `--allow-read`, and `--password-env <VAR>` (preferred for Agent shells), `--password-prompt` (interactive TTY), `--password-file <0600-path>`, or `--password-fd <n>` (`n >= 3`) |
-| Password-protected `0.6.0` via direct CLI `--session` | `@aikdna/kdna-cli@0.47.2` (or `0.45.2`) | Selected file, `--allow-read`, and `--password-env <VAR>` (`0.46.0`+), `--password-file <0600-path>`, or `--password-fd <n>` (`n >= 3`) — **NEVER `--password-file /dev/stdin`** (`stdin` carries JSONL requests) |
-| Password-protected `0.6.0` via local MCP (`kdna-mcp.mjs`) | `@aikdna/kdna-mcp-server@0.8.7` (vendored read-only `0.47.2` graph) | Operator startup `argv` with explicit `--asset` and `--allow-read`. Attach credentials per file below. Single-file launches also accept `--password-file <0600-path>` or `--password-fd <n>` (`n >= 3`). Reserve `stdin` for MCP JSON-RPC. |
+| Public native container `0.6.0` | Direct official CLI (`@aikdna/kdna-cli@0.47.3`, primary), or optional local MCP (`@aikdna/kdna-mcp-server@0.8.8`), Read `0.7.0-candidate` | Selected file and explicit Read permission (`--allow-read`) |
+| Password-protected `0.6.0` via direct CLI (one-shot) | `@aikdna/kdna-cli@0.47.3` | Selected file, `--allow-read`, and `--password-env <VAR>` (preferred for Agent shells), `--password-prompt` (interactive TTY), `--password-file <0600-path>`, or `--password-fd <n>` (`n >= 3`) |
+| Password-protected `0.6.0` via direct CLI `--session` | `@aikdna/kdna-cli@0.47.3` (or `0.45.2`) | Selected file, `--allow-read`, and `--password-env <VAR>` (`0.46.0`+), `--password-file <0600-path>`, or `--password-fd <n>` (`n >= 3`) — **NEVER `--password-file /dev/stdin`** (`stdin` carries JSONL requests) |
+| Password-protected `0.6.0` via local MCP (`kdna-mcp.mjs`) | `@aikdna/kdna-mcp-server@0.8.8` (vendored read-only `0.47.3` graph) | Operator startup `argv` with explicit `--asset` and `--allow-read`. Attach credentials per file below. Single-file launches also accept `--password-file <0600-path>` or `--password-fd <n>` (`n >= 3`). Reserve `stdin` for MCP JSON-RPC. |
 
 For a multi-file MCP launch, put each protected file's credential option
 immediately after its own `--asset` and before the next file:
@@ -101,7 +101,7 @@ Calibrate Tier 1 (1–15 judgments) vs. Tier 2/3 systems, route across `works` /
 `research`), stage large inputs (`>= 5` files or `> 30 KB`) in private
 `.kdna-work/`, confirm via layered `Adopt / Revise / Reject` review plus a
 one-page `kdna review` proof sheet, run `validate-input` and `create --draft`
-with `@aikdna/kdna-cli@0.47.2`, cold-reopen, and run Tier 1 Closure & Brake
+with `@aikdna/kdna-cli@0.47.3`, cold-reopen, and run Tier 1 Closure & Brake
 Smoke Check (or Tier 2 Fresh-Context Blind Test when isolated subagents exist).
 
 When creation fails, show the [complete diagnostic paths](../kdna-creator/references/native-asset-authoring.md#3-reading-complete-cli--core-diagnostics).
@@ -192,10 +192,11 @@ that a package combination is published.
 
 Let your application's users select a file, purpose and permitted processing
 recipient in ordinary language. Your application can hide installation and
-machine fields while keeping asset use visible. The native local MCP adapter
-accepts one operator-bound input per process; it stays strictly read-only and
-does not discover assets, manage accounts, compile drafts, or provide a cloud
-asset store.
+machine fields while keeping asset use visible. Start the native local MCP
+adapter with an explicit file allowlist. Repeat `--asset` to bind multiple
+files and attach each protected file's credential to its own entry. The adapter
+stays strictly read-only and does not discover assets, manage accounts,
+compile drafts, or provide a cloud asset store.
 
 Use the exact official CLI/Core/Read bytes and the
 [Loader contract](KDNA_LOADER_CONTRACT.md). Keep the trusted launcher separate

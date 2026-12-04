@@ -202,12 +202,12 @@ test('install.sh --check detects legacy 0.42.0-rc.local-agent.1 drift/orphans an
     const upgradedLoader = fs.readFileSync(path.join(targetDir, 'kdna-loader', 'SKILL.md'), 'utf8');
     const sourceLoader = fs.readFileSync(path.join(REPO_ROOT, 'kdna-loader', 'SKILL.md'), 'utf8');
     assert.equal(upgradedLoader, sourceLoader);
-    assert.match(upgradedLoader, /^---\n[\s\S]*?\bversion:\s*0\.47\.2\b[\s\S]*?\bcli_target:\s*"@aikdna\/kdna-cli@0\.47\.2"[\s\S]*?\n---/);
+    assert.match(upgradedLoader, /^---\n[\s\S]*?\bversion:\s*0\.47\.3\b[\s\S]*?\bcli_target:\s*"@aikdna\/kdna-cli@0\.47\.3"[\s\S]*?\n---/);
 
     const upgradedCreator = fs.readFileSync(path.join(targetDir, 'kdna-creator', 'SKILL.md'), 'utf8');
     const sourceCreator = fs.readFileSync(path.join(REPO_ROOT, 'kdna-creator', 'SKILL.md'), 'utf8');
     assert.equal(upgradedCreator, sourceCreator);
-    assert.match(upgradedCreator, /^---\n[\s\S]*?\bversion:\s*0\.47\.2\b[\s\S]*?\bcli_target:\s*"@aikdna\/kdna-cli@0\.47\.2"[\s\S]*?\n---/);
+    assert.match(upgradedCreator, /^---\n[\s\S]*?\bversion:\s*0\.47\.3\b[\s\S]*?\bcli_target:\s*"@aikdna\/kdna-cli@0\.47\.3"[\s\S]*?\n---/);
 
     // 3. Post-upgrade --check exits 0 cleanly
     const checkAfter = runInstall(['--dir', targetDir, '--check']);
