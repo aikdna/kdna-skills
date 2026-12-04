@@ -4,7 +4,7 @@
 问题，说明判断的理由、条件例外和停手限制，并在使用后持续改进。不同领域可以
 分别保存，不要求凑够多少问题或多少份资产。
 
-最快免克隆上手：只需把 [`https://aikdna.com/create.md`](https://aikdna.com/create.md)（国内：[`https://aikdna.cn/create.md`](https://aikdna.cn/create.md)）或 [`https://aikdna.com/use.md`](https://aikdna.com/use.md)（国内：[`https://aikdna.cn/use.md`](https://aikdna.cn/use.md)）配合 `npx -y @aikdna/kdna-cli@0.47.1` 交给具备终端工具能力的 Agent（Node.js `>=22`）。如需持久化安装 Skills 或配置可选的本地只读 MCP 服务，请把这份指南和[本仓库](../README.zh.md)交给 Agent。
+最快免克隆上手：只需把 [`https://aikdna.com/create.md`](https://aikdna.com/create.md)（国内：[`https://aikdna.cn/create.md`](https://aikdna.cn/create.md)）或 [`https://aikdna.com/use.md`](https://aikdna.com/use.md)（国内：[`https://aikdna.cn/use.md`](https://aikdna.cn/use.md)）配合 `npx -y @aikdna/kdna-cli@0.47.2` 交给具备终端工具能力的 Agent（Node.js `>=22`）。如需持久化安装 Skills 或配置可选的本地只读 MCP 服务，请把这份指南和[本仓库](../README.zh.md)交给 Agent。
 
 ## 你需要提供什么
 
@@ -19,14 +19,14 @@ Agent 应复用对话中已经明确的选择，只在缺少实质信息时用�
 ## Agent 安装核查步骤
 
 1. **直接 CLI（默认推荐，免克隆）**：需要 Node.js `>=22`。直接运行
-   `npx -y @aikdna/kdna-cli@0.47.1 --help`（或全局安装
-   `npm install -g @aikdna/kdna-cli@0.47.1`；仅当国内直连 npm 超时时附加
+   `npx -y @aikdna/kdna-cli@0.47.2 --help`（或全局安装
+   `npm install -g @aikdna/kdna-cli@0.47.2`；仅当国内直连 npm 超时时附加
    `--registry=https://registry.npmmirror.com`）。
 2. **可选本地持久化 Skills 或离线 MCP 检出**：确认[官方仓库](https://github.com/aikdna/kdna-skills)
    的明确 Git revision，包含 `mcp-server/package-lock.json` 和全部 `vendor/`
    依赖归档。检出目录自带的摘要不能独立认证来源；不要混用不同 revision 的文件。
-   `@aikdna/kdna-mcp-server@0.8.6` 是严格只读、单文件 OS `argv` 绑定的本地 MCP
-   服务，内置经离线校验的 `0.47.1` / Core `0.37.12` / Read `0.13.6` 只读依赖图。
+   `@aikdna/kdna-mcp-server@0.8.7` 是本地只读 MCP 服务，读取操作者通过 OS
+   `argv` 显式绑定的文件白名单，固定依赖 CLI `0.47.2`、Core `0.37.13` 和 Read `0.13.7`。
 3. **离线安装 MCP 依赖图（`bash install-cli.sh`）**：需要 `bash`、`tar`、
    Node.js `>=22` 与 npm（已在 Node.js 22.23.1、npm 11.17.0 下核验）。从检出目录
    运行 `bash install-cli.sh`，核对 manifest、lock 和归档字节并离线安装十二个本地
@@ -51,15 +51,26 @@ Agent 应复用对话中已经明确的选择，只在缺少实质信息时用�
 
 | 已保存资产与入口 | 匹配读取端 | 权限与口令通道 |
 | --- | --- | --- |
-| 原生公开容器 `0.6.0` | 官方原生 CLI（`@aikdna/kdna-cli@0.47.1`，优先），或可选本地 MCP（`@aikdna/kdna-mcp-server@0.8.6`），Read `0.7.0-candidate` | 选定文件及明确读取许可（`--allow-read`） |
-| 原生口令保护容器 `0.6.0` · 直接 CLI 单次命令 | `@aikdna/kdna-cli@0.47.1` | 选定文件、`--allow-read`，以及 `--password-env <VAR>`（Agent 终端首选）、`--password-prompt`（人工交互终端）、`--password-file <0600路径>` 或 `--password-fd <n>`（`n >= 3`） |
-| 原生口令保护容器 `0.6.0` · 直接 CLI `--session` | `@aikdna/kdna-cli@0.47.1`（或 `0.45.2`） | 选定文件、`--allow-read`，以及 `--password-env <VAR>`（`0.46.0`+）、`--password-file <0600路径>` 或 `--password-fd <n>`（`n >= 3`）——**严禁使用 `--password-file /dev/stdin`**（`stdin` 用于传输 JSONL 请求） |
-| 原生口令保护容器 `0.6.0` · 本地 MCP（`kdna-mcp.mjs`） | `@aikdna/kdna-mcp-server@0.8.6`（内置只读 `0.47.1` 依赖图） | 由操作者在启动 `argv` 中提供 `--asset <绝对路径> --allow-read` 及 `--password-file <0600路径>` 或 `--password-fd <n>`（`n >= 3`）——**严禁使用 `--password-file /dev/stdin`**（`stdin` 是 MCP JSON-RPC 传输通道） |
+| 原生公开容器 `0.6.0` | 官方原生 CLI（`@aikdna/kdna-cli@0.47.2`，优先），或可选本地 MCP（`@aikdna/kdna-mcp-server@0.8.7`），Read `0.7.0-candidate` | 选定文件及明确读取许可（`--allow-read`） |
+| 原生口令保护容器 `0.6.0` · 直接 CLI 单次命令 | `@aikdna/kdna-cli@0.47.2` | 选定文件、`--allow-read`，以及 `--password-env <VAR>`（Agent 终端首选）、`--password-prompt`（人工交互终端）、`--password-file <0600路径>` 或 `--password-fd <n>`（`n >= 3`） |
+| 原生口令保护容器 `0.6.0` · 直接 CLI `--session` | `@aikdna/kdna-cli@0.47.2`（或 `0.45.2`） | 选定文件、`--allow-read`，以及 `--password-env <VAR>`（`0.46.0`+）、`--password-file <0600路径>` 或 `--password-fd <n>`（`n >= 3`）——**严禁使用 `--password-file /dev/stdin`**（`stdin` 用于传输 JSONL 请求） |
+| 原生口令保护容器 `0.6.0` · 本地 MCP（`kdna-mcp.mjs`） | `@aikdna/kdna-mcp-server@0.8.7`（内置只读 `0.47.2` 依赖图） | 由操作者在启动 `argv` 中提供 `--asset` 与 `--allow-read`。多文件按下方示例逐文件绑定凭据。单文件也可用 `--password-file <0600路径>` 或 `--password-fd <n>`（`n >= 3`）。`stdin` 用于 MCP JSON-RPC。 |
 
 不要从 `.kdna` 后缀推断格式；输入不支持或缺少口令时，绝不能自动转码或解压
 读取原始 payload。严禁把口令写进命令行参数（`argv`）、shell 历史或聊天记录。
 
-创建时，按 [`kdna-creator`](../kdna-creator/SKILL.md) 及四份按需参考文档（[人机共创工艺](../kdna-creator/references/co-creation-craft.md)、[扩展 `kdna.draft/1` 与 16 方法角色表](../kdna-creator/references/draft-schema-and-methods.md)、[命令行创作与本地加密](../kdna-creator/references/authoring-and-protection.md)、[原生结构与诊断](../kdna-creator/references/native-asset-authoring.md)）执行：先做扩旧/新建分流与轻量/体系分级，按 `works` / `interview` / `research` 三路径分流（`research` 路径确认材料范围与采用边界，绝不让非专业用户认证领域真理），大语料（`>= 5` 文件或 `> 30 KB`）启用私有 `.kdna-work/` 暂存，经分层“采用 / 修改 / 舍弃”审阅表与 `kdna review` 审阅单确认后，用 `@aikdna/kdna-cli@0.47.1` 执行 `validate-input` 与 `create --draft`，冷重开并执行两层诚实校验（所有宿主执行 Tier 1 闭包与刹车冒烟检查；仅当宿主支持零历史隔离子 Agent 时执行 Tier 2 真盲测）。
+同时绑定多个文件时，把每个保护文件的凭据选项放在该文件的 `--asset` 之后、下一个文件之前：
+
+```sh
+node mcp-server/bin/kdna-mcp.mjs \
+  --asset /absolute/first.kdna --asset-password-file /absolute/first-passphrase.txt \
+  --asset /absolute/second.kdna --asset-password-file /absolute/second-passphrase.txt \
+  --allow-read
+```
+
+使用继承的文件描述符时，传入 `--asset-password-fd <n>`（`n >= 3`）。
+
+创建时，按 [`kdna-creator`](../kdna-creator/SKILL.md) 及四份按需参考文档（[人机共创工艺](../kdna-creator/references/co-creation-craft.md)、[扩展 `kdna.draft/1` 与 16 方法角色表](../kdna-creator/references/draft-schema-and-methods.md)、[命令行创作与本地加密](../kdna-creator/references/authoring-and-protection.md)、[原生结构与诊断](../kdna-creator/references/native-asset-authoring.md)）执行：先做扩旧/新建分流与轻量/体系分级，按 `works` / `interview` / `research` 三路径分流（`research` 路径确认材料范围与采用边界，绝不让非专业用户认证领域真理），大语料（`>= 5` 文件或 `> 30 KB`）启用私有 `.kdna-work/` 暂存，经分层“采用 / 修改 / 舍弃”审阅表与 `kdna review` 审阅单确认后，用 `@aikdna/kdna-cli@0.47.2` 执行 `validate-input` 与 `create --draft`，冷重开并执行两层诚实校验（所有宿主执行 Tier 1 闭包与刹车冒烟检查；仅当宿主支持零历史隔离子 Agent 时执行 Tier 2 真盲测）。
 
 创建失败时，按[完整诊断路径](../kdna-creator/references/native-asset-authoring.md#3-reading-complete-cli--core-diagnostics)
 完整呈现全部错误码、字段指针及缺失/`null` 区分，不要只用一句简短状态掩盖原因。
