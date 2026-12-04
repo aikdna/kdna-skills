@@ -1,7 +1,7 @@
 # KDNA with Codex
 
-Current local MCP runtime coordinates: MCP 0.8.7 / vendored CLI 0.47.2 / Core 0.37.13 / Read 0.13.7
-(contract kdna.read/0.7.0-candidate). Direct CLI authoring and reading use `@aikdna/kdna-cli@0.47.1`. Separate **Codex CLI 0.154.0** model turns
+Current local MCP runtime coordinates: MCP 0.8.8 / vendored CLI 0.47.3 / Core 0.37.13 / Read 0.13.7
+(contract kdna.read/0.7.0-candidate). Direct CLI authoring and reading use `@aikdna/kdna-cli@0.47.3`. Separate **Codex CLI 0.154.0** model turns
 have used full and task presentations to read a synthetic native public asset
 and apply its judgments. For Agent-led setup and authoring, see the
 [getting-started guide](../../docs/GETTING_STARTED.md).
@@ -20,21 +20,21 @@ bash install.sh --codex
 
 ## 2. Install or Verify the Official KDNA CLI
 
-Requires **Node.js >= 22**. Choose either the npm package (recommended for `0.47.1` authoring & reading) or the checkout's offline vendored graph (powers MCP `0.8.6`):
+Requires **Node.js >= 22**. Choose either the npm package (recommended for `0.47.3` authoring & reading) or the checkout's offline vendored graph (powers MCP `0.8.8`):
 
 ```sh
 # Option A — Run or install from npm (add --registry=https://registry.npmmirror.com only on CN timeout)
-npx -y @aikdna/kdna-cli@0.47.1 --help
+npx -y @aikdna/kdna-cli@0.47.3 --help
 # or install globally:
-npm install -g @aikdna/kdna-cli@0.47.1
+npm install -g @aikdna/kdna-cli@0.47.3
 
-# Option B — Offline verified read-only graph inside this kdna-skills checkout (CLI 0.47.1 for MCP 0.8.6)
+# Option B — Offline verified read-only graph inside this kdna-skills checkout (CLI 0.47.3 for MCP 0.8.8)
 bash install-cli.sh
 ```
 
 ## 3. Direct CLI Workflow (Recommended Default)
 
-When Codex has shell tool access, use `@aikdna/kdna-cli@0.47.1` directly for the exact file the user selected:
+When Codex has shell tool access, use `@aikdna/kdna-cli@0.47.3` directly for the exact file the user selected:
 
 ### Reading a `.kdna` Asset (`kdna-loader`)
 
@@ -86,7 +86,7 @@ args = ["/abs/path/mcp-server/bin/kdna-mcp.mjs", "--asset", "/abs/path/selected.
 required = true
 ```
 
-`--asset` must be an absolute canonical path. The binding is per process, so switching assets or opening a revised file requires a new session.
+`--asset` must be an absolute canonical path. Repeat it at startup for a finite allowlist. To read a file outside that allowlist or a revised file, start a new operator-authorized process.
 
 ### MCP Boundaries and Presentation Modes
 

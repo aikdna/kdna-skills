@@ -45,31 +45,38 @@ test("support guide validator rejects authority or delivery escalation",async t=
   });
 });
 
-test("source verification rejects actual manifest, lock and archive tampering", async t=>{
+test("source verification rejects MCP input tampering and stale Host commands", async t=>{
  const changes = [
   ["manifest", r=>{const p=path.join(r,"mcp-server/package.json");const v=JSON.parse(fs.readFileSync(p));v.dependencies["@aikdna/kdna-cli"]="0.38.0-rc.component-semantics.1";fs.writeFileSync(p,JSON.stringify(v));}],
   ["lock",r=>{const p=path.join(r,"mcp-server/package-lock.json");const v=JSON.parse(fs.readFileSync(p));v.packages["node_modules/@aikdna/kdna-read"].integrity="sha512-invalid";fs.writeFileSync(p,JSON.stringify(v));}],
-  ["archive",r=>{const p=path.join(r,"mcp-server/vendor/fast-uri-3.1.9.tgz");const v=fs.readFileSync(p);v[30]^=1;fs.writeFileSync(p,v);}]
+  ["archive",r=>{const p=path.join(r,"mcp-server/vendor/fast-uri-3.1.9.tgz");const v=fs.readFileSync(p);v[30]^=1;fs.writeFileSync(p,v);}],
+  ["stale command under a current runtime heading", r=>{
+   const guidePath = path.join(r, original.agents[0].guide);
+   const guide = fs.readFileSync(guidePath, "utf8");
+   const command = `npx -y @aikdna/kdna-cli@${original.candidate_runtime.cli} --help`;
+   assert.ok(guide.includes(command));
+   fs.writeFileSync(guidePath, guide.replace(command, "npx -y @aikdna/kdna-cli@0.47.2 --help"));
+  }, /stale installation example/]
  ];
- for(const [name,change] of changes) await t.test(name,()=>{
+ for(const [name,change,expected] of changes) await t.test(name,()=>{
   const scratch=fs.mkdtempSync(path.join(os.tmpdir(),"agent-source-drift-"));
   try {
    for(const dir of ["docs","integrations","kdna-loader","mcp-server"]) fs.cpSync(path.join(root,dir),path.join(scratch,dir),{recursive:true,filter:p=>!p.split(path.sep).includes("node_modules")});
-   change(scratch);assert.throws(()=>validation.validateAgentSupport(scratch));
+   change(scratch);assert.throws(()=>validation.validateAgentSupport(scratch),expected);
   } finally {fs.rmSync(scratch,{recursive:true,force:true});}
  });
 });
 
-test("creator and loader document 0.47.2 authoring/protection/closure-safe compact commands while preserving MCP 0.8.7 and older 0.43.2 separation",()=>{
+test("creator and loader document 0.47.3 authoring/protection/closure-safe compact commands while preserving MCP 0.8.8 and older 0.43.2 separation",()=>{
   const ref=fs.readFileSync(path.join(root,"kdna-creator/references/authoring-and-protection.md"),"utf8");
   const loader=fs.readFileSync(path.join(root,"kdna-loader/SKILL.md"),"utf8");
   const creator=fs.readFileSync(path.join(root,"kdna-creator/SKILL.md"),"utf8");
   const gettingStarted=fs.readFileSync(path.join(root,"docs/GETTING_STARTED.md"),"utf8");
   const gettingStartedZh=fs.readFileSync(path.join(root,"docs/GETTING_STARTED.zh.md"),"utf8");
   assert.ok(creator.includes("authoring-and-protection.md"));
-  for (const t of ["@aikdna/kdna-cli@0.47.2","not in 0.43.2","--password-env","--password-prompt","--password-fd","--password-file","Never put a password in argv","validate-input","--compact","--format human","diff","judgment_ids","doctor","explain","--section"]) assert.ok(ref.includes(t)||loader.includes(t),t);
-  assert.ok(loader.includes("@aikdna/kdna-cli@0.47.2"));
-  assert.ok(loader.includes("@aikdna/kdna-mcp-server@0.8.7"));
+  for (const t of ["@aikdna/kdna-cli@0.47.3","not in 0.43.2","--password-env","--password-prompt","--password-fd","--password-file","Never put a password in argv","validate-input","--compact","--format human","diff","judgment_ids","doctor","explain","--section"]) assert.ok(ref.includes(t)||loader.includes(t),t);
+  assert.ok(loader.includes("@aikdna/kdna-cli@0.47.3"));
+  assert.ok(loader.includes("@aikdna/kdna-mcp-server@0.8.8"));
   assert.doesNotMatch(ref+loader,/--password[ =]\S/);
   assert.match(gettingStarted,/NEVER `--password-file \/dev\/stdin`/);
   assert.match(gettingStartedZh,/严禁使用 `--password-file \/dev\/stdin`/);

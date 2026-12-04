@@ -1,6 +1,6 @@
-# Extended `kdna.draft/1` Schema & 16-Method Role Reference (`@aikdna/kdna-cli@0.47.2`)
+# Extended `kdna.draft/1` Schema & 16-Method Role Reference (`@aikdna/kdna-cli@0.47.3`)
 
-Use this reference when authoring or validating `kdna.draft/1` JSON with `@aikdna/kdna-cli@0.47.2`. All extensions below are **100% optional and backward-compatible** — a minimal 1–15 judgment Tier 1 draft needs only `format`, `asset`, `scope`, `actors`, `highest_question`, `boundaries`, and `judgments[]`.
+Use this reference when authoring or validating `kdna.draft/1` JSON with `@aikdna/kdna-cli@0.47.3`. All extensions below are **100% optional and backward-compatible** — a minimal 1–15 judgment Tier 1 draft needs only `format`, `asset`, `scope`, `actors`, `highest_question`, `boundaries`, and `judgments[]`.
 
 The compiler owns all synthetic Core IDs, `{term}` / `{state, value}` wrappers, `owner_ref` wiring, bidirectional `boundary_ref` ↔ `exception_refs` links, and dynamic `asset_capability`. Never hand-code raw Core IR envelopes when `kdna.draft/1` expresses the work cleanly.
 
@@ -8,7 +8,7 @@ The compiler owns all synthetic Core IDs, `{term}` / `{state, value}` wrappers, 
 
 ## 1. Top-Level `kdna.draft/1` Fields
 
-| Field | Required | Shape & Compiler Behavior (`0.47.2`) |
+| Field | Required | Shape & Compiler Behavior (`0.47.3`) |
 | --- | --- | --- |
 | `format` | Yes | Exact string `"kdna.draft/1"`. |
 | `asset` | Yes | `{ id, type, title, summary, description?, keywords?, language, version, license? }`. `asset.type` must be one of `"domain"`, `"cluster"`, `"tool"`, `"sample"`, `"fixture"`, `"bundle"`. Bump `asset.version` on every revision. |
@@ -30,7 +30,7 @@ The compiler owns all synthetic Core IDs, `{term}` / `{state, value}` wrappers, 
 
 ## 2. Per-Judgment `judgments[]` Fields
 
-| Field | Required | Shape & Compiler Behavior (`0.47.2`) |
+| Field | Required | Shape & Compiler Behavior (`0.47.3`) |
 | --- | --- | --- |
 | `id` | Yes | Unique stable identifier (e.g., `"edit:lead-claim"`). |
 | `focus` | Yes | Specific, catalog-blind-readable decision question (embed key scope cues; no vague topic labels or unexplained private jargon). |
@@ -52,9 +52,9 @@ The compiler owns all synthetic Core IDs, `{term}` / `{state, value}` wrappers, 
 
 ## 3. Frozen `KDNA Reader v0.3.4` Compatibility Notes
 
-CLI `0.47.2` targets Core `0.37.13` / Container `0.6.0`. When an asset will also be opened in frozen desktop **`KDNA Reader v0.3.4`**, note these exact rendering behaviors:
+CLI `0.47.3` targets Core `0.37.13` / Container `0.6.0`. When an asset will also be opened in frozen desktop **`KDNA Reader v0.3.4`**, note these exact rendering behaviors:
 
-| Extended Feature | CLI `0.47.2` (`read --format human` / `review`) | Frozen `KDNA Reader v0.3.4` |
+| Extended Feature | CLI `0.47.3` (`read --format human` / `review`) | Frozen `KDNA Reader v0.3.4` |
 | --- | --- | --- |
 | `creator` (`payload.attributions` + `manifest.creator`) | Full display | Clean display in header & File tab (zero banner) |
 | `worldview`, `value_order`, `sources`, `source_refs`, `misuse` | Full display | Clean display (zero banner) |
@@ -65,7 +65,9 @@ CLI `0.47.2` targets Core `0.37.13` / Container `0.6.0`. When an asset will also
 | `answer_kind: "other"` (`answer_other`) | Full explicit open-question rendering | Shows an incomplete-rendering banner (`当前界面尚未完整呈现`) |
 | `method: "other"` (or omitted `method`) | Full clean display (`draft.js` compiles omitted `method` to `method.term: "other"` + `method.other`) | Shows an incomplete-mechanism banner (`本题还包含当前界面尚未完整呈现的机制内容。`) |
 
-**Guidance**: Whenever clean zero-banner display in frozen `KDNA Reader v0.3.4` is a priority, default to `form: "conclusion"` with an explicitly grounded named `method` (for example, `feeling` when a Tier 1 taste judgment genuinely reflects personal preference) until Reader's next release. Never fabricate an answer for a truly undecided domain question or invent a method term when the author genuinely has not stated one — surface the Reader display trade-off honestly instead.
+For Reader v0.3.4, an authored conclusion with an explicitly grounded method displays cleanly where those choices reflect the author's judgment. Keep the actual method and any unresolved answer.
+
+**KDNA Reader v0.3.7 (build 33)**: Its read and rendering path was checked with a fixed rule and a fixed open answer. Both showed the author's statement and flagged the incompletely presented declaration. For those declarations, read the full form through the CLI.
 
 ---
 

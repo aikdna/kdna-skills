@@ -5,7 +5,7 @@ const path = require("node:path");
 const assert = require("node:assert/strict");
 const ROOT = path.resolve(__dirname, "..");
 const tools = ["kdna.binding-status", "kdna.inspect", "kdna.catalog", "kdna.catalog_all", "kdna.read", "kdna.expand", "kdna.audit", "kdna.cancel"];
-const runtime = {"mcp":"0.8.7","cli":"0.47.2","core":"0.37.13","read":"0.13.7","read_contract":"kdna.read/0.7.0-candidate","private":false,"publication":"published","publication_scope":"MCP 0.8.7 is published on npm latest with exact CLI 0.47.2, Core 0.37.13, and Read 0.13.7 dependencies. All four public archives were verified from the official registry."};
+const runtime = {"mcp":"0.8.8","cli":"0.47.3","core":"0.37.13","read":"0.13.7","read_contract":"kdna.read/0.7.0-candidate","private":false,"publication":"published","publication_scope":"MCP 0.8.8 is published on npm latest with exact CLI 0.47.3, Core 0.37.13, and Read 0.13.7 dependencies. All four public archives were verified from the official registry."};
 const expectedLocalVerification = {"date":"2026-12-02","node_version":"22.22.3","mcp_version":"0.8.6","cli_version":"0.47.1","assets_exercised":["kdna-whitepaper-1.0.2.en.kdna","kdna-whitepaper-1.0.2.zh-CN.kdna"],"stdio_tools_verified":["kdna.binding-status","kdna.inspect","kdna.catalog","kdna.catalog_all","kdna.read","kdna.cancel"],"skill_installer_verified":true,"scope":"Local stdio MCP server, direct CLI 0.47.1 read/inspect/validate, and install.sh skill placement verified; named interactive Host UI behavior remains governed by separate Host observations."};
 const binding = {control_channel:"operator_or_trusted_launcher_OS_argv",model_tools_can_bind:false,initialize_can_bind:false,finite_assets:"bounded_explicit_argv_allowlist",max_finite_assets:16,directory_scanning:false,persistent_permission:false,transport:"local_stdio_only"};
 const dimensions = {"named_host_delivery":"observed_codex_cli_full_and_task_cases_only","semantic_adoption":"observed_codex_cli_full_and_task_cases_only","task_presentation_named_host_delivery":"observed_codex_cli_task_case_only","task_presentation_semantic_adoption":"observed_codex_cli_task_case_only","audit_named_model_use":"not_run","real_human_acceptance":"not_run"};
@@ -132,7 +132,7 @@ function validateAgentSupport(root = ROOT, supplied) {
   assert.equal(Object.hasOwn(matrix,"historical_previous_matrix"),false);
   const source = verifySource(path.join(root,"mcp-server"));
   assert.deepEqual(pkg.kdna_runtime, {
-    cli: "0.47.3", core: runtime.core, read: runtime.read, read_contract: runtime.read_contract,
+    cli: runtime.cli, core: runtime.core, read: runtime.read, read_contract: runtime.read_contract,
   });
   assert.deepEqual(matrix.validation,{source_stdio:"mcp-server/test/mcp-protocol.test.mjs",direct_cli:"mcp-server/test/explicit-cli-flow.test.mjs",packed_stdio:"mcp-server/test/packed-consumer.test.mjs"});
   for (const file of Object.values(matrix.validation)) assert.ok(fs.statSync(path.join(root,file)).isFile());
@@ -157,12 +157,18 @@ function validateAgentSupport(root = ROOT, supplied) {
     const vector = JSON.parse(blocks[0][1]);
     assert.deepEqual(vector,{command:"/absolute/path/to/node",args:["/absolute/installed/mcp-server/bin/kdna-mcp.mjs","--asset","/absolute/selected.kdna","--allow-read"]});
     for (const key of ["mcp","cli","core","read","read_contract"]) assert.ok(guide.includes(runtime[key]), agent.guide + ": stale " + key + " coordinate");
+    const cliCoordinate = `@aikdna/kdna-cli@${runtime.cli}`;
+    for (const example of [
+      `npx -y ${cliCoordinate} --help`,
+      `npm install -g ${cliCoordinate}`,
+      `CLI ${runtime.cli} for MCP ${runtime.mcp}`,
+    ]) assert.ok(guide.includes(example), agent.guide + ": stale installation example " + example);
     for (const token of ["presentation", "view_budget_bytes", "content_aliases", "handle_ref", "kdna.audit", "audit_ref"]) assert.ok(guide.includes(token),agent.guide + ": missing " + token);
     assert.doesNotMatch(guide,/NOT_RUN/); return {id:agent.id,guide:agent.guide,vector};
   });
   const loader=fs.readFileSync(path.join(root,"kdna-loader/SKILL.md"),"utf8");
-  assert.match(loader, /^---\n[\s\S]*?\bname:\s*kdna-loader\b[\s\S]*?\bversion:\s*0\.47\.2\b[\s\S]*?\bcli_target:\s*"?@aikdna\/kdna-cli@0\.47\.2"?[\s\S]*?\n---/);
-  for (const token of ["argv","mandatory","not_evaluated","kdna.cancel","--session --allow-read"]) assert.ok(loader.includes(token),token);
+  assert.match(loader, /^---\n[\s\S]*?\bname:\s*kdna-loader\b[\s\S]*?\bversion:\s*0\.47\.3\b[\s\S]*?\bcli_target:\s*"?@aikdna\/kdna-cli@0\.47\.3"?[\s\S]*?\n---/);
+  for (const token of ["argv","mandatory","not_evaluated","kdna.cancel","--session --allow-read","--asset-password-file"]) assert.ok(loader.includes(token),token);
   const contract=fs.readFileSync(path.join(root,"docs/KDNA_LOADER_CONTRACT.md"),"utf8");
   assert.match(contract,/not a second public/);
   return {status:"SOURCE_AND_GUIDE_STRUCTURE_VALID",runtime,tools,source,guide_vectors:vectors,proof_limit:"Source archives, graph and guide structure only; actual process tests run separately. Separate bounded Codex CLI full and task cases are recorded; forced truncation establishes stopping only. Named-model audit use, other Hosts, routes and human acceptance remain unassessed."};

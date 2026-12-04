@@ -4,14 +4,14 @@
   "mcp_server": "mcp-server/",
   "overall_status": "local_stdio_adapter",
   "candidate_runtime": {
-    "mcp": "0.8.7",
-    "cli": "0.47.2",
+    "mcp": "0.8.8",
+    "cli": "0.47.3",
     "core": "0.37.13",
     "read": "0.13.7",
     "read_contract": "kdna.read/0.7.0-candidate",
     "private": false,
     "publication": "published",
-    "publication_scope": "MCP 0.8.7 is published on npm latest with exact CLI 0.47.2, Core 0.37.13, and Read 0.13.7 dependencies. All four public archives were verified from the official registry."
+    "publication_scope": "MCP 0.8.8 is published on npm latest with exact CLI 0.47.3, Core 0.37.13, and Read 0.13.7 dependencies. All four public archives were verified from the official registry."
   },
   "tool_surface": [
     "kdna.binding-status",
