@@ -129,13 +129,59 @@ Present judgments in natural language — never dump raw JSON for human approval
 
 After `create --draft`, run `kdna review <file.kdna> --allow-read` so the author inspects one clean plain-prose proof sheet covering all boundaries, conditional exceptions, misuse warnings, and relations.
 
+### Review the question, answer, and linked reads
+
+Use the same review table for `works`, `interview`, and `research`. Show the question beside nearby catalog entries and ask the author to choose the one that answers the task. Read the proposed answer first, then change one decision-making fact and check that the answer changes for the stated reason. Record the source of that condition under **Applies When / Stops When**. Give each wording its own disposition in **Adopt / Revise / Reject**. Bind the author’s confirmation to the exact question, answer, and sources they reviewed.
+
+For Chinese drafts, try a question of about 20 visible characters and a first answer of 45–70 characters. Keep the decision and its decisive condition visible together. Check a six-line preview in the client at its actual width and text size.
+
+**Worked review · Code Review System 1.0.2**
+
+The published judgment by KDNA 开源研究组 is `judgment:approve-on-net-code-health-improvement`. Compare it in the catalog with the adjacent question about classifying review comments and the separate question about emergency hotfixes. [Published asset](https://github.com/aikdna/kdna-assets/releases/tag/kdna-code-review-system-1.0.2)
+
+| Review item | Text for the author |
+| --- | --- |
+| Published `focus` (69 characters) | 当一个 PR 并非十全十美、还能挑出进一步重构或美化的空间时，审查者应当要求改到完美才放行，还是只要系统整体代码健康度有确定净提升就批准合入？ |
+| Proposed `focus` (18 characters), pending author review | 代码健康度净提升的 PR，何时能合入？ |
+| Proposed first answer, pending author review | 常规 PR 明确提升整体代码健康度且无功能缺陷、架构退化或安全漏洞，可批准合入。新增行为分支须有有效测试。命名润色列为非阻塞建议。 |
+
+Published `statement` from the same judgment
+
+> 代码审查的核心准则是促进系统整体代码健康度（Code Health）持续向好，而非追求不存在的“完美代码”；只要当前变更确定改善了系统的可维护性、正确性或可读性，且不存在功能缺陷、架构退化或安全漏洞，审查者就应当批准（LGTM），严禁以完美主义反复卡死正常工程交付。
+
+Ask the author whether the 18-character question leads to the merge decision when read beside the comment-classification question. Then ask whether the short answer gives the routine decision up front and keeps the condition about effective tests visible. Use these cases in the same review row.
+
+| Case for review | Decision and owning judgment |
+| --- | --- |
+| A routine PR improves code health, covers the changed behavior with effective tests, and leaves only a naming preference. | Approve under #01. Classify the naming comment as optional under #02. |
+| The same PR has no effective test for the new behavior. | Hold for a test. #01's boundary excludes an uncovered new branch, and #02 classifies missing effective tests as blocking. |
+| The author reports passing tests and the review needs the final commit's actual run. | Request fresh run evidence under #19. Read it alongside #01 when deciding whether to approve. |
+| A real production incident needs immediate containment. | Use #22's incident scope and floors for that case. |
+
+With CLI `0.47.2`, save the published Chinese asset locally and run the following reads. In raw JSON, check the original words in judgment entries under `envelope.content.closure` and the roles of the delivered relationship entries. [Download the published asset](https://github.com/aikdna/kdna-assets/releases/download/kdna-code-review-system-1.0.2/kdna-code-review-system-1.0.2.zh-CN.kdna)
+
+```sh
+asset=./kdna-code-review-system-1.0.2.zh-CN.kdna
+approval=judgment:approve-on-net-code-health-improvement
+triage=judgment:hard-triage-blocking-defects-vs-nit-polish
+evidence=judgment:fresh-verification-evidence-before-completion-claims
+
+kdna read "$asset" --mode catalog --view raw --allow-read
+kdna read "$asset" --mode exact_selection --judgment-id "$approval" --view raw --allow-read
+kdna read "$asset" --mode exact_selection --judgment-id "$triage" --view raw --allow-read
+kdna read "$asset" --mode exact_selection --judgment-id "$evidence" --view raw --allow-read
+kdna read "$asset" --mode exact_selection --judgment-id "$approval" --judgment-id "$evidence" --view raw --allow-read
+```
+
+In this archive, selecting #01 brings in #02 through the incoming `qualify` relation. Selecting #02 brings in #01 through the separate incoming `support` relation. Both selections also carry #22 through `conflict`. Selecting #19 alone delivers #18 and #19. When the review calls for both approval and fresh verification, select #01 and #19 explicitly and check that both published statements arrive.
+
 ### Honest 2-Tier Verification (Never Fake Blindness)
 Running `read --mode catalog` → picking IDs → `exact_selection` inside the **same conversation that just authored `draft.json`** is **contaminated by live context** and must NEVER be called a "blind test" or "zero-leakage test":
 
 - **Tier 1 — Deterministic Closure & Brake Smoke Check (all Hosts; label as smoke check / non-blind walkthrough)**:
   1. Ask the human for 1 real task + 1 edge/counter-case.
   2. Run `kdna read <file.kdna> --mode exact_selection --judgment-id <primary_throttle_id> --format human --allow-read`.
-  3. Inspect CLI stdout deterministically: confirm that the expected `boundaries`, conditional `exceptions` (including trigger `When:` and `replace_limit`/`waive`), `misuse`, and paired brake judgments (`conflict`/`qualify`) actually appeared in the returned closure.
+  3. Inspect the returned closure for the expected `boundaries`, conditional `exceptions` (including trigger `When:` and `replace_limit`/`waive`), `misuse`, and paired brake judgments (`conflict`/`qualify`). If the task needs an additional judgment, explicitly select its ID with the first and check that both author statements arrive.
 - **Tier 2 — True Fresh-Context Blind Test (ONLY when the Host supports isolated zero-history subagents)**:
   1. Subagent A (zero prior history) receives strictly `catalog` stdout + the user's real case → emits selected IDs only.
   2. CLI runs `exact_selection` on strictly those emitted IDs.
