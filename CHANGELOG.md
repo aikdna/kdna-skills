@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.8 (2026-12-04)
+
+- Pin CLI `0.47.3` so protected reads honor an explicit zero-byte budget.
+- Keep Core `0.37.13` and Read `0.13.7` bound to their published archives.
+
 ## 0.8.7 (2026-12-04)
 
 - Binds CLI `0.47.2`, Core `0.37.13`, and Read `0.13.7`.
