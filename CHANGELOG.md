@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.9 (2026-12-06)
+
+- Fix Day-0 `MCP_RUNTIME_INVALID` on global co-installs (`npm install -g @aikdna/kdna-cli @aikdna/kdna-mcp-server`) by resolving `@aikdna/kdna-core` and `@aikdna/kdna-read` through `@aikdna/kdna-cli`'s own `createRequire` graph, loading `model-view` from that same CLI-resolved Read installation, and verifying same-minor minimum compatible versions (`>=0.47.4`, `>=0.37.14`, `>=0.13.8`) plus identical Core `realpathSync` between CLI and Read instead of a brittle single-commit `bindingBytes` SHA-256 lockstep.
+- Remove duplicated transitive dependency pins and `overrides` from the published `mcp-server/package.json` (keeping `@aikdna/kdna-cli@0.47.4` as the sole direct runtime dependency while retaining the exact 12-archive offline lockfile graph for hermetic CI).
+- Add `artifact_digest` pass-through across `kdna.inspect`, `kdna.catalog`, `kdna.catalog_all`, `kdna.read`, and `kdna.expand` (`handle_ref` and full `handle`) to disambiguate bilingual editions sharing `(asset_id, asset_version)` and fail closed with `MCP_ARTIFACT_DIGEST_MISMATCH` on digest mismatch.
+- Bind CLI `0.47.4` candidate alongside published `@aikdna/kdna-core@0.37.14` and `@aikdna/kdna-read@0.13.8`; align skills and docs to canonical *AIKDNA Whitepaper* `v2.1.0` (`40` judgments).
+
 ## 0.8.8 (2026-12-04)
 
 - Pin CLI `0.47.3` so protected reads honor an explicit zero-byte budget.

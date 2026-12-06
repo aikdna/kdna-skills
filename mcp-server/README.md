@@ -1,6 +1,6 @@
-# KDNA MCP 0.8.8 — local stdio Read adapter
+# KDNA MCP 0.8.9 — local stdio Read adapter
 
-This local stdio MCP server (`@aikdna/kdna-mcp-server@0.8.8`) delegates native container `0.6.0` admission and scoped Read operations to the exact CLI `0.47.3` / Core `0.37.13` / Read `0.13.7` graph (`kdna.read/0.7.0-candidate`). Historical MCP `0.5.0`–`0.5.1` and CLI `0.36.x` workspace flows are superseded by this operator-bound native `0.6.0` adapter.
+This local stdio MCP server (`@aikdna/kdna-mcp-server@0.8.9`) delegates native container `0.6.0` admission and scoped Read operations to the locally resolved CLI `0.47.4`+ / Core `0.37.14`+ / Read `0.13.8`+ graph (`kdna.read/0.7.0-candidate`). Historical MCP `0.5.0`–`0.5.1` and CLI `0.36.x` workspace flows are superseded by this operator-bound native `0.6.0` adapter.
 
 ## Operator-controlled startup
 
@@ -100,11 +100,11 @@ argument or method parameter beyond request-level `_meta`.
 | Tool | Arguments | Result |
 | --- | --- | --- |
 | kdna.binding-status | {} | Local binding state (including `bound_asset_count` and `bound_assets`), not a public authority receipt |
-| kdna.inspect | optional `asset_id` | Official CLI technical admission/metadata (all bound assets when omitted in multi-asset mode) |
-| kdna.catalog | optional `asset_id`, optional `budget_bytes` (default 1000000); optional `presentation` | Complete public catalog within the budget (projected body budget in default body mode; official envelope budget in full/task mode) |
-| kdna.catalog_all | optional `budget_bytes` (default 1000000); optional `presentation` | Aggregated public catalogs across all operator-bound assets in one call (fail-closed if any bound asset fails admission or exceeds budget) |
-| kdna.read | `selection`, `budget_bytes`; optional `presentation` | Exact selection and mandatory closure (`selection.asset_id` + `selection.asset_version` routes strictly to the matching bound asset's isolated CLI session in multi-asset mode) |
-| kdna.expand | exactly one of `handle` or `handle_ref`, `budget_bytes`; optional `presentation` | Original issued handle passed to the same official session |
+| kdna.inspect | optional `asset_id`, optional `artifact_digest` | Official CLI technical admission/metadata (all bound assets when omitted in multi-asset mode) |
+| kdna.catalog | optional `asset_id`, optional `artifact_digest`, optional `budget_bytes` (default 1000000); optional `presentation` | Complete public catalog within the budget (projected body budget in default body mode; official envelope budget in full/task mode) |
+| kdna.catalog_all | optional `budget_bytes` (default 1000000); optional `presentation` | Aggregated public catalogs across all operator-bound assets (including each asset's `artifact_digest`) in one call (fail-closed if any bound asset fails admission or exceeds budget) |
+| kdna.read | `selection` (optional `selection.artifact_digest`), `budget_bytes`; optional `presentation` | Exact selection and mandatory closure (`selection.asset_id` + `selection.asset_version` + optional `selection.artifact_digest` routes strictly to the matching bound asset's isolated CLI session in multi-asset mode) |
+| kdna.expand | exactly one of `handle` or `handle_ref`, optional `artifact_digest`, `budget_bytes`; optional `presentation` | Original issued handle passed to the same official session (fails closed with `MCP_ARTIFACT_DIGEST_MISMATCH` if `artifact_digest` disagrees) |
 | kdna.audit | `audit_ref`, `budget_bytes` | Exact original full result of an earlier task delivery |
 | kdna.cancel | {} | Closes every bound asset's session and revokes the entire process binding |
 
@@ -321,11 +321,11 @@ package-lock.json are excluded. The companion consumer lock is generated from
 the checked source graph. The packed-consumer test installs with an empty npm
 cache, then runs the same real stdio boundary suite against the installed bin.
 
-Canonical npm publication of `@aikdna/kdna-mcp-server@0.8.8` runs exclusively via the GitHub Release workflow (`kdna-mcp-server-0.8.8`) after companion packages (`@aikdna/kdna-core@0.37.13`, `@aikdna/kdna-read@0.13.7`, `@aikdna/kdna-cli@0.47.3`) are published on the official registry. Source and installed process tests do not
+Canonical npm publication of `@aikdna/kdna-mcp-server@0.8.9` runs exclusively via the GitHub Release workflow (`kdna-mcp-server-0.8.9`) after companion packages (`@aikdna/kdna-core@0.37.14`, `@aikdna/kdna-read@0.13.8`, `@aikdna/kdna-cli@0.47.4`) are published on the official registry. Source and installed process tests do not
 establish named Host adoption, human review, authorship or Creation acceptance.
 
 ## Native section contract boundary
 
-The complete CLI public contract binding is pinned by SHA-256 `f21e8de43f8ab1ca31ec4b8e9dde1ae94d88722a04689b7be9356a0e731c0882`. It identifies the native container `0.6.0` and Read `0.7.0-candidate` tuple, exact Core/Read artifacts and route contracts. CLI and Read must resolve the same fixed Core instance; a nested shadow dependency is refused. The adapter delegates native admission and retained section reads to that runtime. Preserve catalog-only status, mandatory closure, native handle origin, diagnostics, absent declarations and explicit empty states. Technical validity, Read and static declarations do not establish live Creation authority, human confirmation or action permission.
+At runtime, the adapter resolves `@aikdna/kdna-core` and `@aikdna/kdna-read` through `@aikdna/kdna-cli`'s own module graph (so isolated global co-installs work cleanly while real diamond Core splits between CLI and Read and untrusted symlinks fail closed with `MCP_RUNTIME_INVALID`), enforces same-minor minimum compatible versions (`>=0.47.4`, `>=0.37.14`, `>=0.13.8`), and verifies the CLI `public-contract-binding.json` native container `0.6.0` and Read `0.7.0-candidate` tuple. In this source checkout, the offline verification harness additionally pins the exact CLI `0.47.4` binding SHA-256 `c8a92aaec0d71df8d0d04404509043bad8d473fc8fd25b4165a8c667111b96bd` and twelve vendored archives. The adapter delegates native admission and retained section reads to that runtime. Preserve catalog-only status, mandatory closure, native handle origin, diagnostics, absent declarations and explicit empty states. Technical validity, Read and static declarations do not establish live Creation authority, human confirmation or action permission.
 
 The public regression corpus is generated from synthetic authored JSON with the fixed CLI. It tests real native containers and one deliberately truncated container; no legacy component-format asset is treated as current native input.

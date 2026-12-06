@@ -1,7 +1,7 @@
 # KDNA with GitHub Copilot-compatible agents
 
-Current local MCP runtime coordinates: MCP 0.8.8 / vendored CLI 0.47.3 / Core 0.37.13 / Read 0.13.7
-(contract kdna.read/0.7.0-candidate). Direct CLI authoring and reading use `@aikdna/kdna-cli@0.47.3`.
+Current local MCP runtime coordinates: MCP 0.8.9 / vendored CLI 0.47.4 / Core 0.37.14 / Read 0.13.8
+(contract kdna.read/0.7.0-candidate). Direct CLI authoring and reading use `@aikdna/kdna-cli@0.47.4`.
 
 ## 1. Install Both KDNA Skills (`kdna-loader` + `kdna-creator`)
 
@@ -17,21 +17,21 @@ bash install.sh --copilot
 
 ## 2. Install or Verify the Official KDNA CLI
 
-Requires **Node.js >= 22**. Choose either the npm package (recommended for `0.47.3` authoring & reading) or the checkout's offline vendored graph (powers MCP `0.8.8`):
+Requires **Node.js >= 22**. Choose either the npm package (recommended for `0.47.4` authoring & reading) or the checkout's offline vendored graph (powers MCP `0.8.9`):
 
 ```sh
 # Option A — Run or install from npm (add --registry=https://registry.npmmirror.com only on CN timeout)
-npx -y @aikdna/kdna-cli@0.47.3 --help
+npx -y @aikdna/kdna-cli@0.47.4 --help
 # or install globally:
-npm install -g @aikdna/kdna-cli@0.47.3
+npm install -g @aikdna/kdna-cli@0.47.4
 
-# Option B — Offline verified read-only graph inside this kdna-skills checkout (CLI 0.47.3 for MCP 0.8.8)
+# Option B — Offline verified read-only graph inside this kdna-skills checkout (CLI 0.47.4 for MCP 0.8.9)
 bash install-cli.sh
 ```
 
 ## 3. Direct CLI Workflow (Recommended Default)
 
-When the Copilot-compatible Agent has terminal access, use `@aikdna/kdna-cli@0.47.3` directly for the exact file the user selected:
+When the Copilot-compatible Agent has terminal access, use `@aikdna/kdna-cli@0.47.4` directly for the exact file the user selected:
 
 ### Reading a `.kdna` Asset (`kdna-loader`)
 

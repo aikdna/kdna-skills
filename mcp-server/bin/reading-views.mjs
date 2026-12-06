@@ -111,7 +111,8 @@ export class ReadingViews {
         if (!exact(h, handleKeys) || h.binding_kind !== "retained_section_snapshot" || h.origin?.snapshot_id !== e.snapshot_id || h.host_id !== e.receipt.host_id || h.host_epoch !== e.receipt.host_epoch || encode(h.asset) !== encode(e.asset) || encode(h.tuple) !== encode(e.tuple) || !Array.isArray(h.scope) || !Number.isSafeInteger(h.expires_at) || !Number.isSafeInteger(h.issued_at)) unavailable();
         const ref = "handle:" + randomUUID(), remaining = Math.max(0, Math.min(this.ttl, h.expires_at - this.wallNow())), until = this.now() + remaining;
         const handle = structuredClone(h), size = bytes(handle);
-        handleRecords.push([ref, { handle, expires: until, size, scope: this.scope }]); ids.set(h.handle_id, ref);
+        const artifact_digest = typeof e.digests?.A?.observed === "string" ? e.digests.A.observed : null;
+        handleRecords.push([ref, { handle, expires: until, size, scope: this.scope, ...(artifact_digest ? { artifact_digest } : {}) }]); ids.set(h.handle_id, ref);
         return { handle_ref: ref, target: h.target, anchor: h.anchor, scope: h.scope, scope_digest: digest(h.scope), expires_at: this.wallNow() + remaining, availability: remaining > 0 ? "current" : "expired", body_delivery: "unread", permission: "Reference only; the original official Read validates any expansion." };
       });
     }
@@ -168,10 +169,16 @@ export class ReadingViews {
     if (record.size > budget) fail("MCP_AUDIT_BUDGET_EXCEEDED", "The exact past result requires " + record.size + " UTF-8 bytes; no partial audit was delivered.");
     return JSON.parse(record.fullText);
   }
-  expand(ref) {
+  expand(ref, artifactDigest = null) {
     this.assertLive(); this.prune();
     const record = this.handles.get(ref);
     if (!record || record.scope !== this.scope) stale();
+    if (artifactDigest !== null && artifactDigest !== undefined) {
+      const expectedDigest = record.artifact_digest ?? this.binding?.digest ?? null;
+      if (!expectedDigest || expectedDigest !== artifactDigest) {
+        fail("MCP_ARTIFACT_DIGEST_MISMATCH", "The requested artifact_digest does not match the handle's observed container digest.");
+      }
+    }
     return structuredClone(record.handle);
   }
 }
