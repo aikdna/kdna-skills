@@ -248,3 +248,55 @@ test('install.sh rejects mutually exclusive --check combinations and scopes --on
     fs.rmSync(tmpRoot, { recursive: true, force: true });
   }
 });
+
+test('install.sh fails closed on file, dangling, and directory symlinks without writing through them', () => {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'kdna-install-symlink-'));
+  const outsideDir = path.join(tmpRoot, 'outside');
+  fs.mkdirSync(outsideDir, { recursive: true });
+
+  try {
+    // 1. Pre-existing symlink pointing to an outside regular file
+    const fileTargetDir = path.join(tmpRoot, 'skills-file-link');
+    const victimFile = path.join(outsideDir, 'victim.txt');
+    const sentinel = 'ORIGINAL_SENTINEL_DO_NOT_OVERWRITE\n';
+    fs.writeFileSync(victimFile, sentinel, 'utf8');
+    fs.mkdirSync(path.join(fileTargetDir, 'kdna-loader'), { recursive: true });
+    fs.symlinkSync(victimFile, path.join(fileTargetDir, 'kdna-loader', 'SKILL.md'));
+
+    for (const extraArgs of [[], ['--force'], ['--upgrade'], ['--check']]) {
+      const res = runInstall(['--dir', fileTargetDir, '--only', 'loader', ...extraArgs]);
+      assert.equal(res.status, 2, `file symlink (${extraArgs.join(' ')}): ${res.stdout}${res.stderr}`);
+      assert.match(res.stderr, /symlink \(refused\)/);
+      assert.equal(fs.readFileSync(victimFile, 'utf8'), sentinel);
+    }
+
+    // 2. Pre-existing dangling symlink pointing to a non-existent outside path
+    const danglingTargetDir = path.join(tmpRoot, 'skills-dangling-link');
+    const nonExistentOutside = path.join(outsideDir, 'must-not-be-created.txt');
+    fs.mkdirSync(path.join(danglingTargetDir, 'kdna-loader'), { recursive: true });
+    fs.symlinkSync(nonExistentOutside, path.join(danglingTargetDir, 'kdna-loader', 'SKILL.md'));
+
+    for (const extraArgs of [[], ['--force'], ['--upgrade'], ['--check']]) {
+      const res = runInstall(['--dir', danglingTargetDir, '--only', 'loader', ...extraArgs]);
+      assert.equal(res.status, 2, `dangling symlink (${extraArgs.join(' ')}): ${res.stdout}${res.stderr}`);
+      assert.match(res.stderr, /symlink \(refused\)/);
+      assert.equal(fs.existsSync(nonExistentOutside), false);
+    }
+
+    // 3. Pre-existing directory symlink for a skill folder
+    const dirLinkTargetDir = path.join(tmpRoot, 'skills-dir-link');
+    const outsideSkillDir = path.join(outsideDir, 'redirected-loader');
+    fs.mkdirSync(outsideSkillDir, { recursive: true });
+    fs.mkdirSync(dirLinkTargetDir, { recursive: true });
+    fs.symlinkSync(outsideSkillDir, path.join(dirLinkTargetDir, 'kdna-loader'));
+
+    for (const extraArgs of [[], ['--force'], ['--upgrade'], ['--check']]) {
+      const res = runInstall(['--dir', dirLinkTargetDir, '--only', 'loader', ...extraArgs]);
+      assert.equal(res.status, 2, `dir symlink (${extraArgs.join(' ')}): ${res.stdout}${res.stderr}`);
+      assert.match(res.stderr, /symlink \(refused\)/);
+      assert.equal(fs.existsSync(path.join(outsideSkillDir, 'SKILL.md')), false);
+    }
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});

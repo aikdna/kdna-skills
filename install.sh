@@ -198,6 +198,28 @@ case "$ONLY_WHICH" in
   both) collect_loader_files; collect_creator_files ;;
 esac
 
+reject_symlink_path() {
+  local target_rel="$1"
+  local cur="$SKILL_BASE"
+  local part
+  local -a parts
+
+  if [ -L "$cur" ]; then
+    err "Destination skills root is a symlink (refused): $cur"
+    exit 2
+  fi
+
+  IFS='/' read -r -a parts <<< "$target_rel"
+  for part in "${parts[@]}"; do
+    [ -z "$part" ] && continue
+    cur="$cur/$part"
+    if [ -L "$cur" ]; then
+      err "Destination path is a symlink (refused): $cur"
+      exit 2
+    fi
+  done
+}
+
 ORPHANED_FILES=()
 if [ "${#LEGACY_FILES[@]}" -gt 0 ]; then
   for rel in "${LEGACY_FILES[@]}"; do
@@ -216,6 +238,7 @@ if [ "$CHECK" -eq 1 ]; then
   for skill in "${SELECTED_SKILLS[@]}"; do
     src_skill="$SCRIPT_DIR/$skill/SKILL.md"
     dst_skill="$SKILL_BASE/$skill/SKILL.md"
+    reject_symlink_path "$skill/SKILL.md"
     src_ver="$(extract_frontmatter_field "$src_skill" "version")"
     src_cli="$(extract_frontmatter_field "$src_skill" "cli_target")"
     dst_ver="$(extract_frontmatter_field "$dst_skill" "version")"
@@ -233,7 +256,11 @@ if [ "$CHECK" -eq 1 ]; then
   for rel in "${REL_FILES[@]}"; do
     src="$SCRIPT_DIR/$rel"
     dst="$SKILL_BASE/$rel"
-    if [ ! -e "$dst" ]; then
+    reject_symlink_path "$rel"
+    if [ -L "$dst" ]; then
+      err "Destination path is a symlink (refused): $dst"
+      exit 2
+    elif [ ! -e "$dst" ]; then
       MISSING_FILES+=("$rel")
     elif [ ! -f "$dst" ] || ! cmp -s "$src" "$dst"; then
       DRIFTED_FILES+=("$rel")
@@ -273,6 +300,11 @@ NEED_WRITE=0
 for rel in "${REL_FILES[@]}"; do
   src="$SCRIPT_DIR/$rel"
   dst="$SKILL_BASE/$rel"
+  reject_symlink_path "$rel"
+  if [ -L "$dst" ]; then
+    err "Destination path is a symlink (refused): $dst"
+    exit 2
+  fi
   if [ -e "$dst" ]; then
     if [ ! -f "$dst" ]; then
       err "Destination path exists and is not a regular file: $dst"
@@ -315,7 +347,12 @@ PRUNED_COUNT=0
 for rel in "${REL_FILES[@]}"; do
   src="$SCRIPT_DIR/$rel"
   dst="$SKILL_BASE/$rel"
+  reject_symlink_path "$rel"
   mkdir -p "$(dirname "$dst")"
+  if [ -L "$dst" ]; then
+    err "Destination path is a symlink (refused): $dst"
+    exit 2
+  fi
   if [ -f "$dst" ]; then
     if cmp -s "$src" "$dst"; then
       continue
@@ -358,6 +395,6 @@ fi
 cat <<'EOF'
 
 Skill placement does not activate the Host or grant permission to read or create
-an asset. Use `@aikdna/kdna-cli@0.47.4` as the primary direct CLI route (or run
+an asset. Use `@aikdna/kdna-cli@0.47.5` as the primary direct CLI route (or run
 `bash install-cli.sh` in this checkout for the offline local MCP read-only graph).
 EOF

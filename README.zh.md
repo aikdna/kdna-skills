@@ -12,17 +12,17 @@
 
 ## 免克隆快速开始（10 秒上手）
 
-创作或使用 `.kdna` 作品**无需先克隆本仓库**。只要你的 Agent 支持终端命令（Node.js `>=22`），直接配合 `@aikdna/kdna-cli@0.47.4` 与在线入口文档即可开始：
+创作或使用 `.kdna` 作品**无需先克隆本仓库**。只要你的 Agent 支持终端命令（Node.js `>=22`），直接配合 `@aikdna/kdna-cli@0.47.5` 与在线入口文档即可开始：
 
-- **创作 `.kdna` 作品（`create.md`）**：把 [`https://aikdna.com/create.md`](https://aikdna.com/create.md)（国内镜像：[`https://aikdna.cn/create.md`](https://aikdna.cn/create.md)）交给 Agent，按 `works` / `interview` / `research` 三路径使用 `npx -y @aikdna/kdna-cli@0.47.4` 共创。
+- **创作 `.kdna` 作品（`create.md`）**：把 [`https://aikdna.com/create.md`](https://aikdna.com/create.md)（国内镜像：[`https://aikdna.cn/create.md`](https://aikdna.cn/create.md)）交给 Agent，按 `works` / `interview` / `research` 三路径使用 `npx -y @aikdna/kdna-cli@0.47.5` 共创。
 - **使用收到的 `.kdna` 作品（`use.md`）**：把 [`https://aikdna.com/use.md`](https://aikdna.com/use.md)（国内镜像：[`https://aikdna.cn/use.md`](https://aikdna.cn/use.md)）连同 `.kdna` 文件路径交给 Agent。
 - **直接调用 CLI**：
   ```sh
-  npx -y @aikdna/kdna-cli@0.47.4 --help
+  npx -y @aikdna/kdna-cli@0.47.5 --help
   # 或全局安装：
-  npm install -g @aikdna/kdna-cli@0.47.4
+  npm install -g @aikdna/kdna-cli@0.47.5
   # 仅当国内直连 npm 超时时使用镜像回退：
-  npx --registry=https://registry.npmmirror.com -y @aikdna/kdna-cli@0.47.4 --help
+  npx --registry=https://registry.npmmirror.com -y @aikdna/kdna-cli@0.47.5 --help
   ```
 
 ---
@@ -56,13 +56,13 @@ bash install-cli.sh
 在 Claude Code、Cursor、Codex、OpenCode、Copilot 或 Antigravity 中直接粘贴即可使用（需 **Node.js `>=22`**）。若需在 macOS 桌面端亲自阅读 `.kdna` 作品，可前往 [`aikdna.com/zh/downloads`](https://aikdna.com/zh/downloads) 下载 **KDNA Reader（macOS 桌面版）**，或前往 [`aikdna.com/zh/explore/systems`](https://aikdna.com/zh/explore/systems) 免登录体验官方双语示范体系与 192 次无泄漏实测（[活人感写作 `v1.0.1`](https://aikdna.com/zh/explore/human-writing) · [代码审查 `v1.0.2`](https://aikdna.com/zh/explore/code-review)），亦可前往 [`aikdna/kdna-assets`](https://github.com/aikdna/kdna-assets) 获取官方示范判断作品 **《AIKDNA白皮书》`v2.1.0`**（张零 / Zhang Ling · `CC BY 4.0` · `40` 题，中英双语版）：
 
 1. **免配置直接让 Agent 精读《AIKDNA白皮书》`v2.1.0`：**
-   > *“请读取本地的 `kdna-whitepaper-2.1.0.zh-CN.kdna`（来自 `aikdna/kdna-assets`），用 `npx -y @aikdna/kdna-cli@0.47.4 read kdna-whitepaper-2.1.0.zh-CN.kdna --mode catalog --format human --allow-read` 查看全部 40 个议题目录；再根据我的问题，用 `--mode exact_selection --judgment-id <id1,id2> --format human --allow-read` 按需精读对应判断（切勿用 `whole_asset` 读正文）。”*
+   > *“请读取本地的 `kdna-whitepaper-2.1.0.zh-CN.kdna`（来自 `aikdna/kdna-assets`），用 `npx -y @aikdna/kdna-cli@0.47.5 read kdna-whitepaper-2.1.0.zh-CN.kdna --mode catalog --format human --allow-read` 查看全部 40 个议题目录；再根据我的问题，用 `--mode exact_selection --judgment-id <id1,id2> --format human --allow-read` 按需精读对应判断（切勿用 `whole_asset` 读正文）。”*
 2. **在真实任务中采用本地 `.kdna` 判断作品（拒绝“判断污染”）：**
    > *“请按 `https://aikdna.cn/use.md`（或已安装的 `kdna-loader`）读取 `/绝对路径/work.kdna` 来协助完成这项任务：`<你的任务>`。先用 `--mode catalog --format human --allow-read` 查看目录，只选取真正相关的 1–5 条判断 ID（都不适用则选 0 条），用 `--mode exact_selection --format human --allow-read` 精读并完整保留边界与条件例外，最后告诉我采用了哪几条判断。”*
 3. **与 AI 共创你的第一份 `.kdna` 判断作品（免克隆 `/create.md` 或本地 `kdna-creator`）：**
-   > *“请按 `https://aikdna.cn/create.md`（或已安装的 `kdna-creator/SKILL.md`）配合 `npx -y @aikdna/kdna-cli@0.47.4`，围绕我接下来提供的经验、既有文稿或参考资料，帮我整理分层审阅表（采用 / 修改 / 舍弃）与 `kdna review` 审阅单，确认后生成校验通过的 `0.6.0` `.kdna` 判断作品。”*
+   > *“请按 `https://aikdna.cn/create.md`（或已安装的 `kdna-creator/SKILL.md`）配合 `npx -y @aikdna/kdna-cli@0.47.5`，围绕我接下来提供的经验、既有文稿或参考资料，帮我整理分层审阅表（采用 / 修改 / 舍弃）与 `kdna review` 审阅单，确认后生成校验通过的 `0.6.0` `.kdna` 判断作品。”*
 4. **升级版本前先看清改了什么：**
-   > *“请用 `npx -y @aikdna/kdna-cli@0.47.4 diff first.kdna revised.kdna --format human` 对比两个版本，向我说明新增、删减或收紧了哪些判断、边界与条件例外，等我确认后再切换。”*
+   > *“请用 `npx -y @aikdna/kdna-cli@0.47.5 diff first.kdna revised.kdna --format human` 对比两个版本，向我说明新增、删减或收紧了哪些判断、边界与条件例外，等我确认后再切换。”*
 
 ---
 
