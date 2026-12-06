@@ -38,7 +38,12 @@ become permission to revise, publish, call another provider or act on advice.
    origin. Do not mix files from different revisions or replace the vendored
    MCP graph with an unrelated global CLI. `@aikdna/kdna-mcp-server@0.8.9` is
    the read-only local MCP package for an explicit OS-`argv` file allowlist.
-   It pins CLI `0.47.4`, Core `0.37.14`, and Read `0.13.8`.
+   Its published manifest depends directly on `@aikdna/kdna-cli@0.47.4` (which
+   moves in 3-package exact-pin atomic lockstep with Core `0.37.14` and Read
+   `0.13.8` until `1.0` ABI stabilization); at runtime it resolves Core and
+   Read strictly through CLI with same-minor forward compatibility (`>=0.47.4`,
+   `>=0.37.14`, `>=0.13.8`) while failing closed on diamond Core splits,
+   downgrades, tuple drift, and symlink escapes.
 3. **Offline MCP graph installation (`bash install-cli.sh`)**: Requires `bash`,
    `tar`, Node.js `>=22` and npm (exercised with Node.js 22.23.1 and npm
    11.17.0). Run `bash install-cli.sh` from the checkout to verify manifest,

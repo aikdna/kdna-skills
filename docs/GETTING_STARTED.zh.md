@@ -26,7 +26,11 @@ Agent 应复用对话中已经明确的选择，只在缺少实质信息时用�
    的明确 Git revision，包含 `mcp-server/package-lock.json` 和全部 `vendor/`
    依赖归档。检出目录自带的摘要不能独立认证来源；不要混用不同 revision 的文件。
    `@aikdna/kdna-mcp-server@0.8.9` 是本地只读 MCP 服务，读取操作者通过 OS
-   `argv` 显式绑定的文件白名单，固定依赖 CLI `0.47.4`、Core `0.37.14` 和 Read `0.13.8`。
+   `argv` 显式绑定的文件白名单。发布清单仅直接依赖 `@aikdna/kdna-cli@0.47.4`
+   （`Core`/`Read`/`CLI` 在 `1.0` ABI 稳定前采用三包精确原子锁步发布）；运行时
+   严格经由 CLI 解析 Core 与 Read 并保持同次版本向前兼容（`>=0.47.4` /
+   `>=0.37.14` / `>=0.13.8`），同时对菱形 Core 冲突、降级、元组漂移与符号链接逃逸
+   保持 fail-closed 拒绝。
 3. **离线安装 MCP 依赖图（`bash install-cli.sh`）**：需要 `bash`、`tar`、
    Node.js `>=22` 与 npm（已在 Node.js 22.23.1、npm 11.17.0 下核验）。从检出目录
    运行 `bash install-cli.sh`，核对 manifest、lock 和归档字节并离线安装十二个本地
