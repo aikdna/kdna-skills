@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { randomUUID } from "node:crypto";
 import { bindOperatorInput, AdapterError } from "./operator-binding.mjs";
-import { ReadSession, inspectBoundFile, packageInfo, publicBinding } from "./read-session.mjs";
+import { ReadSession, inspectBoundFile, packageInfo, publicBinding, resolvedRuntime } from "./read-session.mjs";
 import { ReadingViews } from "./reading-views.mjs";
 import { loadModelView, projectBody } from "./model-view.mjs";
 
@@ -10,30 +10,32 @@ const keys = (value, expected) => object(value) && Object.keys(value).length ===
 const DEFAULT_CATALOG_BUDGET_BYTES = 1000000;
 const CATALOG_BODY_ENVELOPE_BUDGET_BYTES = 4000000;
 const budgetSchema = { type: "integer", minimum: 0, maximum: 1000000 };
-const catalogBudgetSchema = { type: "integer", minimum: 0, maximum: 1000000, default: DEFAULT_CATALOG_BUDGET_BYTES, description: "Optional UTF-8 byte budget (0..1000000, default 1000000). For the default body presentation, bounds the projected body response (recommended >= 32768; large 45-judgment catalogs are ~8-12 KiB projected vs >200 KiB raw). For presentation:\"full\" or \"task\", bounds the complete official Read envelope (recommended >= 1000000)." };
+const catalogBudgetSchema = { type: "integer", minimum: 0, maximum: 1000000, default: DEFAULT_CATALOG_BUDGET_BYTES, description: "Optional UTF-8 byte budget (0..1000000, default 1000000). For the default body presentation, bounds the projected body response (recommended >= 32768; large 40-judgment catalogs are ~8-12 KiB projected vs >200 KiB raw). For presentation:\"full\" or \"task\", bounds the complete official Read envelope (recommended >= 1000000)." };
 const presentationProperties = { presentation: { type: "string", enum: ["body", "full", "task"] }, view_budget_bytes: budgetSchema };
 const presentationRules = [{ if: { required: ["presentation"], properties: { presentation: { const: "task" } } }, then: { required: ["view_budget_bytes"] }, else: { not: { required: ["view_budget_bytes"] } } }];
 const emptySchema = { type: "object", properties: {}, additionalProperties: false };
 // One or several exact judgments, selected by the operator-provided binding. Both
 // forms map to the same official Read `exact_selection` call: `judgment_id` stays
 // accepted for compatibility, and `judgment_ids` lets one call carry the whole
-// selection set instead of repeating the full envelope per judgment.
+// selection set instead of repeating the full envelope per judgment. Optional
+// `artifact_digest` disambiguates same-(asset_id, asset_version) bilingual editions.
 const selectionKey = { type: "string", minLength: 1, maxLength: 4096 };
 // Exactly one of the two forms is accepted, judged by key presence first and
 // value second, so the declared schema and the runtime check below agree: a
 // caller that skips schema validation gets the same refusals as one that does
 // not. `oneOf` (not `anyOf`) is what makes "both keys present" invalid in both.
-const selectionSchema = { type: "object", required: ["asset_id", "asset_version"], additionalProperties: false, oneOf: [{ required: ["judgment_id"] }, { required: ["judgment_ids"] }], properties: { asset_id: selectionKey, asset_version: selectionKey, judgment_id: selectionKey, judgment_ids: { type: "array", minItems: 1, maxItems: 64, uniqueItems: true, items: selectionKey } } };
+const selectionSchema = { type: "object", required: ["asset_id", "asset_version"], additionalProperties: false, oneOf: [{ required: ["judgment_id"] }, { required: ["judgment_ids"] }], properties: { asset_id: selectionKey, asset_version: selectionKey, artifact_digest: selectionKey, judgment_id: selectionKey, judgment_ids: { type: "array", minItems: 1, maxItems: 64, uniqueItems: true, items: selectionKey } } };
 const validId = value => typeof value === "string" && value.length > 0 && value.length <= 4096;
 // Exactly one of the two keys must be PRESENT: the compatibility singular field,
 // or the plural set that one call can carry. Presence is checked before the
 // value, so `judgment_id: null` alongside a valid `judgment_ids` is refused
 // rather than silently ignored.
-const selectionKeys = ["asset_id", "asset_version", "judgment_id", "judgment_ids"];
+const selectionKeys = ["asset_id", "asset_version", "artifact_digest", "judgment_id", "judgment_ids"];
 function validReadSelection(selection) {
   if (!selection || typeof selection !== "object" || Array.isArray(selection)) return false;
   if (Object.keys(selection).some(key => !selectionKeys.includes(key))) return false;
   if (!validId(selection.asset_id) || !validId(selection.asset_version)) return false;
+  if (Object.hasOwn(selection, "artifact_digest") && !validId(selection.artifact_digest)) return false;
   const hasSingular = Object.hasOwn(selection, "judgment_id"), hasPlural = Object.hasOwn(selection, "judgment_ids");
   if (hasSingular === hasPlural) return false;
   if (!hasPlural) return validId(selection.judgment_id);
@@ -45,11 +47,11 @@ function selectionIds(selection) {
 }
 const tools = [
   { name: "kdna.binding-status", description: "Report only this process's operator-established local binding. It grants no new permission.", inputSchema: emptySchema },
-  { name: "kdna.inspect", description: "Inspect the bound file(s) through the official CLI; technical facts do not authorize actions or establish authorship. Optional asset_id selects one asset when multiple assets are operator-bound.", inputSchema: { type: "object", additionalProperties: false, properties: { asset_id: selectionKey } } },
-  { name: "kdna.catalog", description: "Read the complete public catalog once. On a multi-asset operator binding, pass asset_id or use kdna.catalog_all. budget_bytes is optional (0..1000000, default 1000000): in the default body presentation it bounds the projected body view (recommended >= 32768; e.g. a 45-judgment catalog is ~8-12 KiB projected vs >200 KiB raw); in presentation:\"full\" or \"task\" it bounds the complete official Read envelope (recommended >= 1000000). The default presentation is the installed Read body view (authored content plus one fingerprint); presentation:\"full\" returns the complete official envelope and an explicit body request is refused when that package cannot project; optional task presentation requires an independent view_budget_bytes.", inputSchema: { type: "object", additionalProperties: false, allOf: presentationRules, properties: { asset_id: selectionKey, budget_bytes: catalogBudgetSchema, ...presentationProperties } } },
+  { name: "kdna.inspect", description: "Inspect the bound file(s) through the official CLI; technical facts do not authorize actions or establish authorship. Optional asset_id and/or artifact_digest select one asset when multiple assets are operator-bound (including bilingual editions sharing asset_id and asset_version).", inputSchema: { type: "object", additionalProperties: false, properties: { asset_id: selectionKey, artifact_digest: selectionKey } } },
+  { name: "kdna.catalog", description: "Read the complete public catalog once. On a multi-asset operator binding, pass asset_id (and optional artifact_digest to disambiguate same-(asset_id, asset_version) editions) or use kdna.catalog_all. budget_bytes is optional (0..1000000, default 1000000): in the default body presentation it bounds the projected body view (recommended >= 32768; e.g. a 40-judgment catalog is ~8-12 KiB projected vs >200 KiB raw); in presentation:\"full\" or \"task\" it bounds the complete official Read envelope (recommended >= 1000000). The default presentation is the installed Read body view (authored content plus one fingerprint); presentation:\"full\" returns the complete official envelope and an explicit body request is refused when that package cannot project; optional task presentation requires an independent view_budget_bytes.", inputSchema: { type: "object", additionalProperties: false, allOf: presentationRules, properties: { asset_id: selectionKey, artifact_digest: selectionKey, budget_bytes: catalogBudgetSchema, ...presentationProperties } } },
   { name: "kdna.catalog_all", description: "Read the complete public catalog across all operator-bound assets in one call (explicit OS argv allowlist only; zero directory scanning). budget_bytes is optional (0..1000000, default 1000000) and bounds the complete aggregated projected body response (or each official envelope in full/task presentation).", inputSchema: { type: "object", additionalProperties: false, allOf: presentationRules, properties: { budget_bytes: catalogBudgetSchema, ...presentationProperties } } },
-  { name: "kdna.read", description: "Batch the exact judgments needed for this task with mandatory closure in one snapshot. On multi-asset operator bindings, selection.asset_id and selection.asset_version route strictly to that bound asset's isolated CLI session. The default presentation is the installed Read body view; presentation:\"full\" returns the complete official envelope. Keep the complete result; repeat only for a new need. Optional task is a lossless adapter view, not an official Read envelope.", inputSchema: { type: "object", required: ["selection", "budget_bytes"], additionalProperties: false, allOf: presentationRules, properties: { selection: selectionSchema, budget_bytes: budgetSchema, ...presentationProperties } } },
-  { name: "kdna.expand", description: "Return an original handle or this process's short handle_ref to the same official CLI. The default presentation is the installed Read body view; presentation:\"full\" returns the complete official envelope. A reference grants no permission; Read still validates scope, snapshot, epoch and expiry.", inputSchema: { type: "object", required: ["budget_bytes"], additionalProperties: false, oneOf: [{ required: ["handle"] }, { required: ["handle_ref"] }], allOf: presentationRules, properties: { handle: { type: "object" }, handle_ref: selectionKey, budget_bytes: budgetSchema, ...presentationProperties } } },
+  { name: "kdna.read", description: "Batch the exact judgments needed for this task with mandatory closure in one snapshot. On multi-asset operator bindings, selection.asset_id, selection.asset_version, and optional selection.artifact_digest route strictly to that bound asset's isolated CLI session. The default presentation is the installed Read body view; presentation:\"full\" returns the complete official envelope. Keep the complete result; repeat only for a new need. Optional task is a lossless adapter view, not an official Read envelope.", inputSchema: { type: "object", required: ["selection", "budget_bytes"], additionalProperties: false, allOf: presentationRules, properties: { selection: selectionSchema, budget_bytes: budgetSchema, ...presentationProperties } } },
+  { name: "kdna.expand", description: "Return an original handle or this process's short handle_ref to the same official CLI. Optional artifact_digest disambiguates bilingual editions and verifies container digest alignment. The default presentation is the installed Read body view; presentation:\"full\" returns the complete official envelope. A reference grants no permission; Read still validates scope, snapshot, epoch and expiry.", inputSchema: { type: "object", required: ["budget_bytes"], additionalProperties: false, oneOf: [{ required: ["handle"] }, { required: ["handle_ref"] }], allOf: presentationRules, properties: { handle: { type: "object" }, handle_ref: selectionKey, artifact_digest: selectionKey, budget_bytes: budgetSchema, ...presentationProperties } } },
   { name: "kdna.audit", description: "Retrieve the exact past full result for a delivered task audit_ref, within an explicit budget and the same live operator binding. This performs no new verification, reading or authorization.", inputSchema: { type: "object", required: ["audit_ref", "budget_bytes"], additionalProperties: false, properties: { audit_ref: selectionKey, budget_bytes: budgetSchema } } },
   { name: "kdna.cancel", description: "Cancel local presentation and revoke this process binding. Only a new operator-controlled launch can select again.", inputSchema: emptySchema },
 ];
@@ -67,10 +69,11 @@ if (binding) {
       views: new ReadingViews(assetBinding, session),
       asset_id: null,
       asset_version: null,
+      artifact_digest: assetBinding.digest ?? null,
       identityChecked: false,
     };
   });
-  const modelView = loadModelView();
+  const modelView = loadModelView(resolvedRuntime.read.directory);
   const defaultPresentation = modelView ? "body" : "full";
   // What the model receives is the official Read projection of the complete
   // result this process already validated; the full result stays available to
@@ -84,10 +87,28 @@ if (binding) {
   }
   function observeIdentity(slot, value) {
     const asset = value?.channel === "read_envelope" ? value.envelope?.asset : value?.status === "accepted" ? value.asset : null;
+    const observedDigest = value?.channel === "read_envelope"
+      ? value.envelope?.digests?.A?.observed
+      : value?.status === "accepted"
+        ? value.digests?.A?.observed
+        : null;
+    if (typeof observedDigest === "string" && observedDigest.length > 0) {
+      slot.artifact_digest = observedDigest;
+    }
     if (asset && typeof asset.asset_id === "string" && asset.asset_id.length > 0) {
       slot.asset_id = asset.asset_id;
       slot.asset_version = typeof asset.asset_version === "string" ? asset.asset_version : slot.asset_version;
       slot.identityChecked = true;
+    }
+  }
+  function slotDigest(slot) {
+    return slot.artifact_digest ?? slot.binding.digest ?? null;
+  }
+  function assertSlotDigestMatches(slot, expectedDigest) {
+    if (!expectedDigest) return;
+    const actual = slotDigest(slot);
+    if (!actual || actual !== expectedDigest) {
+      throw new AdapterError("MCP_ARTIFACT_DIGEST_MISMATCH", "The requested artifact_digest does not match the bound asset's container digest.");
     }
   }
   async function ensureSlotIdentities(signal) {
@@ -98,17 +119,37 @@ if (binding) {
       observeIdentity(slot, inspected);
     }
   }
-  async function resolveSlotByAsset(assetId, assetVersion, signal) {
+  async function resolveSlotByAsset(assetId, assetVersion, artifactDigest, signal) {
     binding.assertReadable();
     await ensureSlotIdentities(signal);
+    if (artifactDigest) {
+      let candidates = slots.filter(slot => slotDigest(slot) === artifactDigest);
+      if (candidates.length === 0) {
+        const hasAssetMatch = assetId ? slots.some(slot => slot.asset_id === assetId) : false;
+        if (hasAssetMatch || slots.length === 1) {
+          throw new AdapterError("MCP_ARTIFACT_DIGEST_MISMATCH", "The requested artifact_digest does not match any bound asset for that identity.");
+        }
+        throw new AdapterError("MCP_ASSET_NOT_BOUND", "The requested artifact_digest is not in this process's operator-bound allowlist.");
+      }
+      if (assetId) {
+        candidates = candidates.filter(slot => slot.asset_id === assetId);
+        if (candidates.length === 0) throw new AdapterError("MCP_ARTIFACT_DIGEST_MISMATCH", "The requested artifact_digest belongs to a different asset_id.");
+      }
+      if (assetVersion) {
+        candidates = candidates.filter(slot => slot.asset_version === assetVersion);
+        if (candidates.length === 0) throw new AdapterError("MCP_ARTIFACT_DIGEST_MISMATCH", "The requested artifact_digest belongs to a different asset_version.");
+      }
+      if (candidates.length === 1) return candidates[0];
+      throw new AdapterError("MCP_ASSET_AMBIGUOUS", "Multiple bound files match the requested identity and artifact_digest.");
+    }
     if (assetVersion) {
       const exactMatches = slots.filter(slot => slot.asset_id === assetId && slot.asset_version === assetVersion);
       if (exactMatches.length === 1) return exactMatches[0];
-      if (exactMatches.length > 1) throw new AdapterError("MCP_ASSET_AMBIGUOUS", "Multiple bound files declare the same asset_id and asset_version.");
+      if (exactMatches.length > 1) throw new AdapterError("MCP_ASSET_AMBIGUOUS", "Multiple bound files declare the same asset_id and asset_version; specify artifact_digest to disambiguate.");
     }
     const idMatches = slots.filter(slot => slot.asset_id === assetId);
     if (idMatches.length === 1) return idMatches[0];
-    if (idMatches.length > 1) throw new AdapterError("MCP_ASSET_AMBIGUOUS", "Multiple bound files declare the same asset_id; specify an unambiguous asset_version or bind distinct assets.");
+    if (idMatches.length > 1) throw new AdapterError("MCP_ASSET_AMBIGUOUS", "Multiple bound files declare the same asset_id; specify an unambiguous asset_version or artifact_digest.");
     throw new AdapterError("MCP_ASSET_NOT_BOUND", "The requested asset_id is not in this process's operator-bound allowlist.");
   }
   let initialized = false, ready = false, active = null, shuttingDown = false, shutdownWork = null, outputFailed = false, writing = Promise.resolve();
@@ -160,14 +201,14 @@ if (binding) {
   }
   function validCall(name, args) {
     if (["kdna.binding-status", "kdna.cancel"].includes(name)) return keys(args, []);
-    if (name === "kdna.inspect") return object(args) && Object.keys(args).every(key => key === "asset_id") && (!Object.hasOwn(args, "asset_id") || validId(args.asset_id));
-    if (name === "kdna.catalog") return validPresentation(args, [], ["asset_id", "budget_bytes"]) && (!Object.hasOwn(args, "budget_bytes") || validBudget(args.budget_bytes)) && (!Object.hasOwn(args, "asset_id") || validId(args.asset_id));
+    if (name === "kdna.inspect") return object(args) && Object.keys(args).every(key => key === "asset_id" || key === "artifact_digest") && (!Object.hasOwn(args, "asset_id") || validId(args.asset_id)) && (!Object.hasOwn(args, "artifact_digest") || validId(args.artifact_digest));
+    if (name === "kdna.catalog") return validPresentation(args, [], ["asset_id", "artifact_digest", "budget_bytes"]) && (!Object.hasOwn(args, "budget_bytes") || validBudget(args.budget_bytes)) && (!Object.hasOwn(args, "asset_id") || validId(args.asset_id)) && (!Object.hasOwn(args, "artifact_digest") || validId(args.artifact_digest));
     if (name === "kdna.catalog_all") return validPresentation(args, [], ["budget_bytes"]) && (!Object.hasOwn(args, "budget_bytes") || validBudget(args.budget_bytes));
     if (name === "kdna.read") return validPresentation(args, ["selection", "budget_bytes"]) && validBudget(args.budget_bytes) && validReadSelection(args.selection);
     if (name === "kdna.expand") {
       if (!object(args) || Object.hasOwn(args, "handle") === Object.hasOwn(args, "handle_ref")) return false;
       const key = Object.hasOwn(args, "handle") ? "handle" : "handle_ref";
-      return validPresentation(args, [key, "budget_bytes"]) && validBudget(args.budget_bytes) && (key === "handle" ? object(args.handle) : validId(args.handle_ref));
+      return validPresentation(args, [key, "budget_bytes"], ["artifact_digest"]) && validBudget(args.budget_bytes) && (key === "handle" ? object(args.handle) : validId(args.handle_ref)) && (!Object.hasOwn(args, "artifact_digest") || validId(args.artifact_digest));
     }
     if (name === "kdna.audit") return keys(args, ["audit_ref", "budget_bytes"]) && validId(args.audit_ref) && validBudget(args.budget_bytes);
     return false;
@@ -199,6 +240,7 @@ if (binding) {
               index: slot.binding.index,
               file_name: slot.binding.name,
               local_binding_digest: slot.binding.digest,
+              artifact_digest: slotDigest(slot),
               asset_id: slot.asset_id,
               asset_version: slot.asset_version,
               catalog: presented,
@@ -227,7 +269,7 @@ if (binding) {
           await result(id, text(aggregated));
           return;
         }
-        if (name === "kdna.inspect" && slots.length > 1 && !Object.hasOwn(args, "asset_id")) {
+        if (name === "kdna.inspect" && slots.length > 1 && !Object.hasOwn(args, "asset_id") && !Object.hasOwn(args, "artifact_digest")) {
           const assets = [];
           let allAccepted = true;
           for (const slot of slots) {
@@ -236,35 +278,53 @@ if (binding) {
             slot.identityChecked = true;
             observeIdentity(slot, inspected);
             if (inspected.status !== "accepted") allAccepted = false;
-            assets.push({ index: slot.binding.index, file_name: slot.binding.name, local_binding_digest: slot.binding.digest, inspection: inspected });
+            assets.push({ index: slot.binding.index, file_name: slot.binding.name, local_binding_digest: slot.binding.digest, artifact_digest: slotDigest(slot), inspection: inspected });
           }
           await result(id, { ...text({ status: allAccepted ? "accepted" : "rejected", bound_asset_count: slots.length, action_authorized: false, assets }), ...(allAccepted ? {} : { isError: true }) });
           return;
         }
         let slot;
+        const requestedDigest = name === "kdna.read"
+          ? (Object.hasOwn(args.selection, "artifact_digest") ? args.selection.artifact_digest : null)
+          : (Object.hasOwn(args, "artifact_digest") ? args.artifact_digest : null);
         if (name === "kdna.audit") {
           slot = slots.length === 1 ? slots[0] : slots.find(candidate => candidate.views.hasAudit(args.audit_ref));
           if (!slot) throw new AdapterError("MCP_REFERENCE_UNAVAILABLE", "The reference is absent, expired or outside this live operator-bound session. A reference grants no permission.");
         } else if (name === "kdna.expand") {
-          if (slots.length === 1) slot = slots[0];
-          else if (Object.hasOwn(args, "handle_ref")) {
+          if (slots.length === 1) {
+            slot = slots[0];
+            if (requestedDigest && !Object.hasOwn(args, "handle_ref")) assertSlotDigestMatches(slot, requestedDigest);
+          } else if (Object.hasOwn(args, "handle_ref")) {
             slot = slots.find(candidate => candidate.views.hasHandle(args.handle_ref));
             if (!slot) throw new AdapterError("MCP_REFERENCE_UNAVAILABLE", "The reference is absent, expired or outside this live operator-bound session. A reference grants no permission.");
           } else {
             const handleAsset = args.handle?.asset;
             if (!handleAsset || !validId(handleAsset.asset_id)) throw new AdapterError("MCP_ASSET_NOT_BOUND", "The expansion handle does not identify a bound asset.");
-            slot = await resolveSlotByAsset(handleAsset.asset_id, validId(handleAsset.asset_version) ? handleAsset.asset_version : null, operation.controller.signal);
+            slot = await resolveSlotByAsset(handleAsset.asset_id, validId(handleAsset.asset_version) ? handleAsset.asset_version : null, requestedDigest, operation.controller.signal);
           }
         } else if (name === "kdna.read") {
-          slot = slots.length === 1 ? slots[0] : await resolveSlotByAsset(args.selection.asset_id, args.selection.asset_version, operation.controller.signal);
+          if (slots.length === 1) {
+            slot = slots[0];
+            if (requestedDigest) assertSlotDigestMatches(slot, requestedDigest);
+          } else {
+            slot = await resolveSlotByAsset(args.selection.asset_id, args.selection.asset_version, requestedDigest, operation.controller.signal);
+          }
         } else if (name === "kdna.catalog") {
-          if (Object.hasOwn(args, "asset_id")) slot = await resolveSlotByAsset(args.asset_id, null, operation.controller.signal);
-          else if (slots.length === 1) slot = slots[0];
-          else throw new AdapterError("MCP_ASSET_SELECTION_REQUIRED", "Multiple assets are bound; call kdna.catalog_all or specify asset_id on kdna.catalog.");
+          if (Object.hasOwn(args, "asset_id") || Object.hasOwn(args, "artifact_digest")) {
+            slot = await resolveSlotByAsset(args.asset_id ?? null, null, requestedDigest, operation.controller.signal);
+          } else if (slots.length === 1) {
+            slot = slots[0];
+          } else {
+            throw new AdapterError("MCP_ASSET_SELECTION_REQUIRED", "Multiple assets are bound; call kdna.catalog_all or specify asset_id (and optional artifact_digest) on kdna.catalog.");
+          }
         } else if (name === "kdna.inspect") {
-          slot = Object.hasOwn(args, "asset_id") ? await resolveSlotByAsset(args.asset_id, null, operation.controller.signal) : slots[0];
+          if (Object.hasOwn(args, "asset_id") || Object.hasOwn(args, "artifact_digest")) {
+            slot = await resolveSlotByAsset(args.asset_id ?? null, null, requestedDigest, operation.controller.signal);
+          } else {
+            slot = slots[0];
+          }
         }
-        const handle = Object.hasOwn(args, "handle_ref") ? slot.views.expand(args.handle_ref) : args.handle ?? null;
+        const handle = Object.hasOwn(args, "handle_ref") ? slot.views.expand(args.handle_ref, requestedDigest) : args.handle ?? null;
         const callerBudget = name === "kdna.catalog" && !Object.hasOwn(args, "budget_bytes") ? DEFAULT_CATALOG_BUDGET_BYTES : args.budget_bytes;
         const isCatalogBody = name === "kdna.catalog" && selectedPresentation === "body" && modelView !== null;
         const officialBudget = isCatalogBody && callerBudget > 0 ? Math.max(callerBudget, CATALOG_BODY_ENVELOPE_BUDGET_BYTES) : callerBudget;

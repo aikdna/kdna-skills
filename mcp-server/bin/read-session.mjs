@@ -2,36 +2,174 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
-import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { AdapterError } from "./operator-binding.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-export const packageInfo = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
-const versions = { cli: "0.47.3", core: "0.37.13", read: "0.13.7" };
-function localPackage(name) {
-  const roots = [path.join(root, "node_modules")];
-  if (path.basename(path.dirname(root)) === "@aikdna" && path.basename(path.dirname(path.dirname(root))) === "node_modules") roots.push(path.dirname(path.dirname(root)));
-  for (const base of roots) {
-    const directory = path.join(base, "@aikdna", "kdna-" + name);
-    if (!fs.existsSync(path.join(directory, "package.json"))) continue;
-    if (fs.realpathSync(directory) !== directory) break;
-    const value = JSON.parse(fs.readFileSync(path.join(directory, "package.json"), "utf8"));
-    if (value.name !== "@aikdna/kdna-" + name || value.version !== versions[name]) break;
-    return { directory, value };
+
+// Minimum compatible versions within the same minor line (blocks downgrades and
+// major/minor drift while allowing patch updates without single-commit SHA lockstep).
+export const MIN_RUNTIME_VERSIONS = Object.freeze({
+  cli: "0.47.4",
+  core: "0.37.14",
+  read: "0.13.8",
+  container: "0.6.0",
+  read_contract: "kdna.read/0.7.0-candidate",
+});
+
+const SEMVER_STABLE = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/u;
+
+export function isCompatibleSameMinor(actual, minimum) {
+  if (typeof actual !== "string" || typeof minimum !== "string") return false;
+  const a = SEMVER_STABLE.exec(actual);
+  const m = SEMVER_STABLE.exec(minimum);
+  if (!a || !m) return false;
+  return Number(a[1]) === Number(m[1]) && Number(a[2]) === Number(m[2]) && Number(a[3]) >= Number(m[3]);
+}
+
+function runtimeError(message) {
+  return new AdapterError("MCP_RUNTIME_INVALID", message);
+}
+
+function assertRealPackageFile(filePath, message) {
+  let stat;
+  try { stat = fs.lstatSync(filePath); }
+  catch { throw runtimeError(message); }
+  if (!stat.isFile() || stat.isSymbolicLink()) throw runtimeError(message);
+  let real;
+  try { real = fs.realpathSync(filePath); }
+  catch { throw runtimeError(message); }
+  if (real !== filePath) throw runtimeError(message);
+  return real;
+}
+
+function assertRealPackageDir(directory, message) {
+  let stat;
+  try { stat = fs.lstatSync(directory); }
+  catch { throw runtimeError(message); }
+  if (!stat.isDirectory() || stat.isSymbolicLink()) throw runtimeError(message);
+  let real;
+  try { real = fs.realpathSync(directory); }
+  catch { throw runtimeError(message); }
+  if (real !== directory) throw runtimeError(message);
+  return real;
+}
+
+function readJsonStrict(filePath, message) {
+  try { return JSON.parse(fs.readFileSync(filePath, "utf8")); }
+  catch { throw runtimeError(message); }
+}
+
+function resolveCliPackage(realRoot) {
+  const roots = [path.join(realRoot, "node_modules")];
+  if (path.basename(path.dirname(realRoot)) === "@aikdna" && path.basename(path.dirname(path.dirname(realRoot))) === "node_modules") {
+    roots.push(path.dirname(path.dirname(realRoot)));
   }
-  throw new AdapterError("MCP_RUNTIME_INVALID", "The fixed local CLI/Core/Read installation is unavailable.");
+  for (const base of roots) {
+    const directory = path.join(base, "@aikdna", "kdna-cli");
+    const pkgPath = path.join(directory, "package.json");
+    if (!fs.existsSync(pkgPath)) continue;
+    assertRealPackageDir(directory, "The local KDNA CLI installation is unavailable or symlinked.");
+    assertRealPackageFile(pkgPath, "The local KDNA CLI manifest is unavailable or symlinked.");
+    const value = readJsonStrict(pkgPath, "The local KDNA CLI manifest is invalid.");
+    if (value.name !== "@aikdna/kdna-cli" || !isCompatibleSameMinor(value.version, MIN_RUNTIME_VERSIONS.cli)) {
+      throw runtimeError("The local KDNA CLI installation does not meet the minimum compatible runtime version.");
+    }
+    return { directory, base, pkgPath, value, searchRoots: roots };
+  }
+  throw runtimeError("The local CLI/Core/Read installation is unavailable.");
 }
-const cli = localPackage("cli"), core = localPackage("core"), read = localPackage("read");
-const cliEntry = path.resolve(cli.directory, cli.value.bin?.kdna || "");
-const bindingBytes = fs.readFileSync(path.join(cli.directory, "public-contract-binding.json"));
-export const publicBinding = JSON.parse(bindingBytes);
-if (packageInfo.kdna_runtime?.cli !== versions.cli || packageInfo.kdna_runtime?.core !== versions.core || packageInfo.kdna_runtime?.read !== versions.read || createHash("sha256").update(bindingBytes).digest("hex") !== "f21e8de43f8ab1ca31ec4b8e9dde1ae94d88722a04689b7be9356a0e731c0882" || publicBinding.implementation?.version !== versions.cli || publicBinding.tuple?.container !== "0.6.0" || publicBinding.tuple?.read !== "kdna.read/0.7.0-candidate" || publicBinding.accepted_core?.version !== versions.core || publicBinding.accepted_read?.version !== versions.read || packageInfo.kdna_runtime?.read_contract !== "kdna.read/0.7.0-candidate" || !cliEntry.startsWith(cli.directory + path.sep) || !fs.statSync(cliEntry).isFile()) throw new AdapterError("MCP_RUNTIME_INVALID", "The fixed native runtime contract binding is invalid.");
-// Every consumer resolves the same fixed Core/Read instance; nested shadow copies are refused.
-for (const [consumer, dependency] of [[cli, core], [cli, read], [read, core]]) {
-  const resolved = createRequire(path.join(consumer.directory, "package.json")).resolve(dependency.value.name + "/package.json");
-  if (resolved !== path.join(dependency.directory, "package.json")) throw new AdapterError("MCP_RUNTIME_INVALID", "The fixed native runtime contains a shadow dependency.");
+
+function resolveFromCli(cli, pkgName, minVersion) {
+  const cliRequire = createRequire(cli.pkgPath);
+  let resolvedPkgPath;
+  try { resolvedPkgPath = cliRequire.resolve(pkgName + "/package.json"); }
+  catch { throw runtimeError("The local CLI runtime dependency " + pkgName + " is unavailable."); }
+  let realPkgPath;
+  try { realPkgPath = fs.realpathSync(resolvedPkgPath); }
+  catch { throw runtimeError("The local CLI runtime dependency " + pkgName + " cannot be resolved."); }
+  if (realPkgPath !== resolvedPkgPath) {
+    throw runtimeError("The local CLI runtime dependency " + pkgName + " resolves through an untrusted symlink.");
+  }
+  const directory = path.dirname(realPkgPath);
+  assertRealPackageDir(directory, "The local CLI runtime dependency " + pkgName + " directory is untrusted.");
+  assertRealPackageFile(realPkgPath, "The local CLI runtime dependency " + pkgName + " manifest is untrusted.");
+  const allowedBases = new Set([
+    path.join(cli.directory, "node_modules"),
+    cli.base,
+    ...cli.searchRoots,
+  ]);
+  const parts = pkgName.split("/");
+  const insideAllowedBase = [...allowedBases].some(base => directory === path.join(base, ...parts));
+  if (!insideAllowedBase) {
+    throw runtimeError("The local CLI runtime dependency " + pkgName + " resolved outside the trusted installation tree.");
+  }
+  const value = readJsonStrict(realPkgPath, "The local CLI runtime dependency " + pkgName + " manifest is invalid.");
+  if (value.name !== pkgName || !isCompatibleSameMinor(value.version, minVersion)) {
+    throw runtimeError("The local CLI runtime dependency " + pkgName + " does not meet the minimum compatible runtime version.");
+  }
+  return { directory, pkgPath: realPkgPath, value };
 }
+
+export function resolveNativeRuntime(mcpRoot = root) {
+  let realRoot;
+  try { realRoot = fs.realpathSync(mcpRoot); }
+  catch { throw runtimeError("The MCP package root cannot be resolved."); }
+  const pkgInfo = readJsonStrict(path.join(realRoot, "package.json"), "The MCP package manifest is invalid.");
+  if (
+    !isCompatibleSameMinor(pkgInfo.kdna_runtime?.cli, MIN_RUNTIME_VERSIONS.cli) ||
+    !isCompatibleSameMinor(pkgInfo.kdna_runtime?.core, MIN_RUNTIME_VERSIONS.core) ||
+    !isCompatibleSameMinor(pkgInfo.kdna_runtime?.read, MIN_RUNTIME_VERSIONS.read) ||
+    pkgInfo.kdna_runtime?.read_contract !== MIN_RUNTIME_VERSIONS.read_contract
+  ) {
+    throw runtimeError("The MCP manifest runtime declaration is invalid.");
+  }
+  const cli = resolveCliPackage(realRoot);
+  // Resolve Core and Read strictly through CLI's own module resolution graph so
+  // global co-installs (npm 11 isolated global trees) never trip over separate
+  // copies while still blocking real diamond Core splits and untrusted symlinks.
+  const core = resolveFromCli(cli, "@aikdna/kdna-core", MIN_RUNTIME_VERSIONS.core);
+  const read = resolveFromCli(cli, "@aikdna/kdna-read", MIN_RUNTIME_VERSIONS.read);
+
+  let coreSeenByRead;
+  try { coreSeenByRead = createRequire(read.pkgPath).resolve("@aikdna/kdna-core/package.json"); }
+  catch { throw runtimeError("The local Read package cannot resolve @aikdna/kdna-core."); }
+  let realCoreSeenByRead;
+  try { realCoreSeenByRead = fs.realpathSync(coreSeenByRead); }
+  catch { throw runtimeError("The local Read package Core resolution cannot be verified."); }
+  if (realCoreSeenByRead !== core.pkgPath) {
+    throw runtimeError("The native runtime contains a shadow Core dependency between CLI and Read.");
+  }
+
+  const bindingPath = path.join(cli.directory, "public-contract-binding.json");
+  assertRealPackageFile(bindingPath, "The CLI public contract binding is unavailable or symlinked.");
+  const binding = readJsonStrict(bindingPath, "The CLI public contract binding is invalid.");
+
+  const cliEntry = path.resolve(cli.directory, cli.value.bin?.kdna || "");
+  if (!cliEntry.startsWith(cli.directory + path.sep)) {
+    throw runtimeError("The CLI entry point escapes the CLI package directory.");
+  }
+  assertRealPackageFile(cliEntry, "The CLI entry point is unavailable or symlinked.");
+
+  if (
+    binding.implementation?.name !== "@aikdna/kdna-cli" ||
+    binding.implementation?.version !== cli.value.version ||
+    binding.tuple?.container !== MIN_RUNTIME_VERSIONS.container ||
+    binding.tuple?.read !== MIN_RUNTIME_VERSIONS.read_contract ||
+    binding.accepted_core?.version !== core.value.version ||
+    binding.accepted_read?.version !== read.value.version
+  ) {
+    throw runtimeError("The native runtime contract binding is incompatible with the installed CLI/Core/Read.");
+  }
+
+  return { packageInfo: pkgInfo, cli, core, read, cliEntry, publicBinding: binding };
+}
+
+export const resolvedRuntime = resolveNativeRuntime(root);
+export const packageInfo = resolvedRuntime.packageInfo;
+export const publicBinding = resolvedRuntime.publicBinding;
+const cliEntry = resolvedRuntime.cliEntry;
+
 const ALLOWED_CHILD_ENV_KEYS = new Set([
   "HOME",
   "TMPDIR",
