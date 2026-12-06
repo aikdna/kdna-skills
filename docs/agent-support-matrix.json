@@ -10,8 +10,8 @@
     "read": "0.13.8",
     "read_contract": "kdna.read/0.7.0-candidate",
     "private": false,
-    "publication": "candidate",
-    "publication_scope": "MCP 0.8.9 candidate binds CLI 0.47.4 candidate alongside published Core 0.37.14 and Read 0.13.8. Publish CLI 0.47.4 before publishing MCP 0.8.9."
+    "publication": "published",
+    "publication_scope": "MCP 0.8.9 is published on npm latest with exact CLI 0.47.4, Core 0.37.14, and Read 0.13.8 dependencies. All four public archives were verified from the official registry."
   },
   "tool_surface": [
     "kdna.binding-status",

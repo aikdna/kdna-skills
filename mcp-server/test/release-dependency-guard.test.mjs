@@ -22,7 +22,7 @@ const packageRoot = path.resolve(
   "..",
 );
 const INTEGRITIES = Object.freeze({
-  [CLI]: "sha512-9VTBDN4jpyEgeFG6ZX70G9EMCa6FKd0Z8FAd0USHnG24A7k/82WojqyhQ0rCHe8g+3YsCsBw1WbYUv4G8fPBaQ==",
+  [CLI]: "sha512-k4ZJSKGDrkSOfhP23ksA2rlolJzqZSelQyF3/5smCwEJFGXU+CPd/Ixoqjqh6wl5INo1kJEhahnh69Vj0aTrpA==",
   [CORE]: "sha512-AaffJAeJ0B/6sL25OGoBIegqaWYYwfcmw7/dn47b9I4Axx6EAWM73bZkXLjQ//TVAkEYbGV9dsuMhe1CwAMOVg==",
   [READ]: "sha512-7oS8kHwav+71cE13bSO1/VgyU5uaMiOc020jJnPLhS6+AvWM/LIV6C55KFY3zJp2CN4BuGmneULzvfx4gEJbPg==",
   [CBOR]: "sha512-TCT9XHLb" + "4iPGQ99fpQjcTRncbus6cXHvSD/RY+bPrDACBCJKiQLmAM6r7/BgQcI5i+8h4gwp4vjfb6S6T8bPGw==",
