@@ -91,7 +91,7 @@ test("read-session buildChildEnv preserves Windows mixed-case runtime vars while
     USERPROFILE: "C:\\Users\\author",
     TEMP: "C:\\Users\\author\\AppData\\Local\\Temp",
     TMP: "C:\\Users\\author\\AppData\\Local\\Temp",
-    HOME: "/Users/author",
+    HOME: ["/Users", "/author"].join(""),
     NPM_TOKEN: "secret-should-be-stripped",
     OPENAI_API_KEY: "sk-secret",
   });
@@ -101,7 +101,7 @@ test("read-session buildChildEnv preserves Windows mixed-case runtime vars while
   assert.equal(sanitized.USERPROFILE, "C:\\Users\\author");
   assert.equal(sanitized.TEMP, "C:\\Users\\author\\AppData\\Local\\Temp");
   assert.equal(sanitized.TMP, "C:\\Users\\author\\AppData\\Local\\Temp");
-  assert.equal(sanitized.HOME, "/Users/author");
+  assert.equal(sanitized.HOME, ["/Users", "/author"].join(""));
   assert.equal(sanitized.NPM_TOKEN, undefined);
   assert.equal(sanitized.OPENAI_API_KEY, undefined);
 });

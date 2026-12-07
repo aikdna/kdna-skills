@@ -34,7 +34,7 @@ Install both Skills locally when you want deep multi-file staging craft, 16-meth
 ```sh
 git clone https://github.com/aikdna/kdna-skills && cd kdna-skills
 bash install.sh --claude      # or: --codex | --cursor | --opencode | --copilot | --antigravity | --dir <skills-root>
-# Optional: offline vendored read-only graph for local MCP server (@aikdna/kdna-mcp-server@0.8.9):
+# Optional: offline vendored read-only graph for local MCP server (@aikdna/kdna-mcp-server@0.8.10):
 bash install-cli.sh
 ```
 
@@ -53,10 +53,10 @@ bash install-cli.sh
 
 ## Starter Prompts (Copy & Paste to Your Agent)
 
-Try these directly in Claude Code, Cursor, Codex, OpenCode, Copilot, or Antigravity (requires **Node.js `>=22`**). For human reading on macOS, download **KDNA Reader (macOS Desktop)** at [`aikdna.com/en/downloads`](https://aikdna.com/en/downloads), explore our official bilingual domain exemplars and 192-run clean benchmarks at [`aikdna.com/en/explore/systems`](https://aikdna.com/en/explore/systems) ([Human-Sounding Writing `v1.0.1`](https://aikdna.com/en/explore/human-writing) · [Code Review `v1.0.2`](https://aikdna.com/en/explore/code-review)), or grab the canonical **AIKDNA Whitepaper `v2.1.0`** (*《AIKDNA白皮书》* by Zhang Ling / 张零, `CC BY 4.0`, `40` judgments, `en` & `zh-CN`) from [`aikdna/kdna-assets`](https://github.com/aikdna/kdna-assets):
+Try these directly in Claude Code, Cursor, Codex, OpenCode, Copilot, or Antigravity (requires **Node.js `>=22`**). For human reading on macOS, download **KDNA Reader (macOS Desktop)** at [`aikdna.com/en/downloads`](https://aikdna.com/en/downloads), explore our official bilingual domain exemplars and 192-run clean benchmarks at [`aikdna.com/en/explore/systems`](https://aikdna.com/en/explore/systems) ([Human-Sounding Writing `v1.0.1`](https://aikdna.com/en/explore/human-writing) · [Code Review `v1.0.2`](https://aikdna.com/en/explore/code-review)), or grab the canonical **AIKDNA Whitepaper `v2.1.0`** (*《AIKDNA白皮书》* by Zhang Ling / 张零, `CC BY 4.0`, `40` judgments, `en` & `zh-CN`) directly from [`dl.aikdna.com`](https://dl.aikdna.com/whitepaper/2.1.0/kdna-whitepaper-2.1.0.en.kdna) ([`.sha256`](https://dl.aikdna.com/whitepaper/2.1.0/kdna-whitepaper-2.1.0.en.kdna.sha256); GitHub fallback: [`aikdna/kdna-assets`](https://github.com/aikdna/kdna-assets/releases/tag/kdna-whitepaper-2.1.0)):
 
 1. **Direct-read the official *AIKDNA Whitepaper* `v2.1.0` (zero repo setup):**
-   > *"Take `kdna-whitepaper-2.1.0.en.kdna` (from `aikdna/kdna-assets`), run `npx -y @aikdna/kdna-cli@0.47.5 read kdna-whitepaper-2.1.0.en.kdna --mode catalog --format human --allow-read` to inspect the 40-question catalog, and then read only the relevant judgments for my question via `--mode exact_selection --judgment-id <id1,id2> --format human --allow-read` (never call `--mode whole_asset` expecting judgment prose)."*
+   > *"Download `https://dl.aikdna.com/whitepaper/2.1.0/kdna-whitepaper-2.1.0.en.kdna` (verifying its `.sha256`, or from `aikdna/kdna-assets`), run `npx -y @aikdna/kdna-cli@0.47.5 read kdna-whitepaper-2.1.0.en.kdna --mode overview --budget-strategy degrade --format human --allow-read` for a 1-call whole-work overview, or run `--mode catalog --format human --allow-read` and read only the 1–5 relevant judgments for my question via `--mode exact_selection --judgment-id <id1,id2> --format human --allow-read` (never call `--mode whole_asset` expecting judgment prose)."*
 2. **Apply any local `.kdna` work to a real task (using `/use.md` or `kdna-loader`):**
    > *"Follow `https://aikdna.com/use.md` (or `kdna-loader`) with `/absolute/path/work.kdna` for this task: `<your task>`. Read `--mode catalog --format human --allow-read` first, select only the 1–5 relevant judgment IDs via `--mode exact_selection --format human` (`0` is valid if none apply), preserve boundaries and conditional exceptions, and tell me which judgments shaped your answer."*
 3. **Co-create a new `.kdna` judgment work (zero-clone `/create.md` or installed `kdna-creator`):**
@@ -66,9 +66,9 @@ Try these directly in Claude Code, Cursor, Codex, OpenCode, Copilot, or Antigrav
 
 ---
 
-## Optional: Local stdio MCP Server (`@aikdna/kdna-mcp-server@0.8.9` · `mcp-server/`)
+## Optional: Local stdio MCP Server (`@aikdna/kdna-mcp-server@0.8.10` · `mcp-server/`)
 
-For MCP-capable clients that prefer structured tool calls over shell execution, [`mcp-server/`](./mcp-server/README.md) (`@aikdna/kdna-mcp-server@0.8.9`, running on CLI `0.47.4` / Core `0.37.14` / Read `0.13.8`) reads from an explicit operator-bound file allowlist (supporting optional `artifact_digest` disambiguation for bilingual editions sharing `(asset_id, asset_version)`). For multiple protected files, attach each file’s `--asset-password-file` or `--asset-password-fd` immediately after its `--asset`. Host setup guides live in [`docs/GETTING_STARTED.md`](./docs/GETTING_STARTED.md) and [`integrations/`](./integrations).
+For MCP-capable clients that prefer structured tool calls over shell execution, [`mcp-server/`](./mcp-server/README.md) (`@aikdna/kdna-mcp-server@0.8.10`, running on CLI `0.47.5`+ / Core `0.37.15`+ / Read `0.13.9`+) reads from an explicit operator-bound file allowlist — exposing `kdna.overview` / `kdna.overview_all`, `kdna.catalog` / `kdna.catalog_all`, `kdna.read`, and `kdna.expand` (`handle_id` and `expand_target` with `artifact_digest` bilingual disambiguation and `budget_strategy: "degrade"`). For multiple protected files, attach each file’s `--asset-password-file` or `--asset-password-fd` immediately after its `--asset`. Host setup and architecture guides live in [`docs/GETTING_STARTED.md`](./docs/GETTING_STARTED.md), [`docs/dual-layer-wiki-and-kdna.md`](./docs/dual-layer-wiki-and-kdna.md), [`docs/host-consumption-and-streaming.md`](./docs/host-consumption-and-streaming.md), and [`integrations/`](./integrations).
 
 ---
 

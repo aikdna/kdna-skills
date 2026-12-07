@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.10 (2026-12-07)
+
+- Align `@aikdna/kdna-mcp-server@0.8.10` minimum runtime floor and offline vendored graph to published `@aikdna/kdna-cli@0.47.5`, `@aikdna/kdna-core@0.37.15`, and `@aikdna/kdna-read@0.13.9` (`kdna.read/0.7.0-candidate`), maintaining same-minor forward compatibility (`>=0.47.5`, `>=0.37.15`, `>=0.13.9`, including `@aikdna/kdna-cli@0.47.6`) without single-commit `bindingBytes` SHA-256 lockstep.
+- Add `kdna.overview` and `kdna.overview_all` (`kdna.read.overview/1.0.0`) for single-call bounded whole-asset orientation (`worldview`, `value_order`, `boundaries`, `misuse`, `conflicts`, `revisions`, `shared_declarations`, `sources`, `examples`, `counts`, `trust`, `attested: {A,C,E}`), executing inside the CLI `--session` subprocess to preserve full `WeakMap` overview metadata and issued session `handle_id` mappings.
+- Add `budget_strategy?: "strict" | "degrade"` across `kdna.overview`, `kdna.overview_all`, `kdna.catalog`, `kdna.catalog_all`, `kdna.read`, and `kdna.expand` (`presentation: "body"` only; fails closed on `presentation: "full"` or `"task"` and on budgets below Tier-0 safety `floor_bytes`).
+- Upgrade `kdna.expand` to accept `handle_id` (`retained-handle:<uuid>` from default `body` or `overview` responses) and `expand_target` (`<kind>:<id>`, e.g. `example:origins`, `source:s1`, `revision:2.1.0`) alongside `handle` and `handle_ref`, with target-scoped compact projection, optional `asset_id` + `artifact_digest` bilingual disambiguation, and fail-closed `MCP_ARTIFACT_DIGEST_MISMATCH` enforcement.
+- Upgrade `kdna-loader` and `kdna-creator` to `0.47.5` (`@aikdna/kdna-cli@0.47.5` + `@aikdna/kdna-mcp-server@0.8.10`), add `docs/dual-layer-wiki-and-kdna.md` and `docs/host-consumption-and-streaming.md`, and harden `scripts/check-current-names.mjs` against private/retired repository leaks, local machine paths, and retired brand names.
+
 ## 0.8.9 (2026-12-06)
 
 - Fix Day-0 `MCP_RUNTIME_INVALID` on global co-installs (`npm install -g @aikdna/kdna-cli @aikdna/kdna-mcp-server`) by resolving `@aikdna/kdna-core` and `@aikdna/kdna-read` strictly through `@aikdna/kdna-cli`'s own `createRequire` graph, loading `model-view` from that same CLI-resolved Read installation, and maintaining same-minor forward compatibility (`>=0.47.4`, `>=0.37.14`, `>=0.13.8`) without brittle single-commit `bindingBytes` SHA-256 lockstep while remaining fail-closed against real diamond Core splits (identical Core `realpathSync` between CLI and Read), downgrades, tuple drift, and symlink escapes.

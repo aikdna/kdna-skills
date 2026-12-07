@@ -65,6 +65,28 @@ const GENERATION_NAMES = Object.freeze([
   /\b([a-z][a-z0-9]*V[0-9]+)\b/gu,
   /\b([A-Za-z][A-Za-z0-9_.-]*(?:[-_][vV])[0-9]+)(?![0-9.])/gu,
 ]);
+// Block private/retired repository slugs (RL-08 / RL-08a), local machine paths,
+// and retired brand names (RL-11). Patterns are assembled from split segments so
+// scanning this file itself never triggers a false positive.
+const PUBLIC_HYGIENE_PATTERNS = Object.freeze([
+  new RegExp("\\b(" + ["aikdna", "-ios"].join("") + ")\\b", "giu"),
+  new RegExp("\\b(" + ["kdna", "-library"].join("") + ")\\b", "giu"),
+  new RegExp("\\b(" + ["kdna", "work-relay"].join("") + ")\\b", "giu"),
+  new RegExp("\\b(" + ["kdna-work", "-releases"].join("") + ")\\b", "giu"),
+  new RegExp("\\b(" + ["kdna", "-website"].join("") + ")\\b", "giu"),
+  new RegExp("\\b(" + ["aikdna", "-cn"].join("") + ")\\b", "giu"),
+  new RegExp("\\b(" + ["kdna-internal", "-whitepaper"].join("") + ")\\b", "giu"),
+  new RegExp("\\b(" + ["kdna", "-communication"].join("") + ")\\b", "giu"),
+  new RegExp("\\b(" + ["author", "-pilot"].join("") + ")\\b", "giu"),
+  new RegExp("\\b(" + ["aikdna", "-admin"].join("") + ")\\b", "giu"),
+  new RegExp("\\b(" + ["kdna", "-account"].join("") + "(?:-[A-Za-z0-9_]+)?)\\b", "giu"),
+  new RegExp("\\b(" + ["gt", "jl"].join("") + "(?:\\/[A-Za-z0-9_.-]+)?)\\b", "giu"),
+  new RegExp("\\b(" + ["kdna", "work"].join("") + ")\\b", "giu"),
+  new RegExp("\\b(" + ["kdna", "-reader"].join("") + "(?!-(?:releases|core)\\b))\\b", "gu"),
+  new RegExp("(" + ["\\/Us", "ers\\/"].join("") + "[A-Za-z0-9._-]+)", "gu"),
+  new RegExp("(" + ["\\/private", "\\/tmp\\/"].join("") + "[A-Za-z0-9._-]+)", "gu"),
+  new RegExp("\\b(?<!AI)(" + ["KDNA", "[\\s_-]+ID"].join("") + ")\\b", "gu"),
+]);
 
 function run(command, args, options = {}) {
   const result = spawnSync(command, args, {
@@ -103,6 +125,11 @@ export function findCurrentNameResiduals(entries) {
       if (text.includes(token)) residuals.push({ path: entryPath, token });
     }
     for (const pattern of GENERATION_NAMES) {
+      for (const match of text.matchAll(pattern)) {
+        residuals.push({ path: entryPath, token: match[1] });
+      }
+    }
+    for (const pattern of PUBLIC_HYGIENE_PATTERNS) {
       for (const match of text.matchAll(pattern)) {
         residuals.push({ path: entryPath, token: match[1] });
       }

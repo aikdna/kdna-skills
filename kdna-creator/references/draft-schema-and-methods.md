@@ -1,6 +1,6 @@
-# Extended `kdna.draft/1` Schema & 16-Method Role Reference (`@aikdna/kdna-cli@0.47.4`)
+# Extended `kdna.draft/1` Schema & 16-Method Role Reference (`@aikdna/kdna-cli@0.47.5`)
 
-Use this reference when authoring or validating `kdna.draft/1` JSON with `@aikdna/kdna-cli@0.47.4`. All extensions below are **100% optional and backward-compatible** — a minimal 1–15 judgment Tier 1 draft needs only `format`, `asset`, `scope`, `actors`, `highest_question`, `boundaries`, and `judgments[]`.
+Use this reference when authoring or validating `kdna.draft/1` JSON with `@aikdna/kdna-cli@0.47.5`. All extensions below are **100% optional and backward-compatible** — a minimal 1–15 judgment Tier 1 draft needs only `format`, `asset`, `scope`, `actors`, `highest_question`, `boundaries`, and `judgments[]`.
 
 The compiler owns all synthetic Core IDs, `{term}` / `{state, value}` wrappers, `owner_ref` wiring, bidirectional `boundary_ref` ↔ `exception_refs` links, and dynamic `asset_capability`. Never hand-code raw Core IR envelopes when `kdna.draft/1` expresses the work cleanly.
 
@@ -8,7 +8,7 @@ The compiler owns all synthetic Core IDs, `{term}` / `{state, value}` wrappers, 
 
 ## 1. Top-Level `kdna.draft/1` Fields
 
-| Field | Required | Shape & Compiler Behavior (`0.47.4`) |
+| Field | Required | Shape & Compiler Behavior (`0.47.5`) |
 | --- | --- | --- |
 | `format` | Yes | Exact string `"kdna.draft/1"`. |
 | `asset` | Yes | `{ id, type, title, summary, description?, keywords?, language, version, license? }`. `asset.type` must be one of `"domain"`, `"cluster"`, `"tool"`, `"sample"`, `"fixture"`, `"bundle"`. Bump `asset.version` on every revision. |
@@ -30,7 +30,7 @@ The compiler owns all synthetic Core IDs, `{term}` / `{state, value}` wrappers, 
 
 ## 2. Per-Judgment `judgments[]` Fields
 
-| Field | Required | Shape & Compiler Behavior (`0.47.4`) |
+| Field | Required | Shape & Compiler Behavior (`0.47.5`) |
 | --- | --- | --- |
 | `id` | Yes | Unique stable identifier (e.g., `"edit:lead-claim"`). |
 | `focus` | Yes | Specific, catalog-blind-readable decision question (embed key scope cues; no vague topic labels or unexplained private jargon). |
@@ -52,9 +52,9 @@ The compiler owns all synthetic Core IDs, `{term}` / `{state, value}` wrappers, 
 
 ## 3. Frozen `KDNA Reader v0.3.4` Compatibility Notes
 
-CLI `0.47.4` targets Core `0.37.14` / Container `0.6.0`. When an asset will also be opened in frozen desktop **`KDNA Reader v0.3.4`**, note these exact rendering behaviors:
+CLI `0.47.5` targets Core `0.37.15` / Container `0.6.0`. When an asset will also be opened in frozen desktop **`KDNA Reader v0.3.4`**, note these exact rendering behaviors:
 
-| Extended Feature | CLI `0.47.4` (`read --format human` / `review`) | Frozen `KDNA Reader v0.3.4` |
+| Extended Feature | CLI `0.47.5` (`read --format human` / `review`) | Frozen `KDNA Reader v0.3.4` |
 | --- | --- | --- |
 | `creator` (`payload.attributions` + `manifest.creator`) | Full display | Clean display in header & File tab (zero banner) |
 | `worldview`, `value_order`, `sources`, `source_refs`, `misuse` | Full display | Clean display (zero banner) |
@@ -71,7 +71,7 @@ For Reader v0.3.4, an authored conclusion with an explicitly grounded method dis
 
 ---
 
-## 4. Complete 16-Method Role Table (Core `0.37.14`)
+## 4. Complete 16-Method Role Table (Core `0.37.15`)
 
 Each role inside `method.roles` may appear **at most once** per judgment. If the author gives multiple points for the same role, merge them in order into one concise statement. Do not repeat `statement` verbatim inside a role.
 

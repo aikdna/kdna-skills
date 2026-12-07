@@ -21,6 +21,30 @@ export function loadModelView(readDirectory = null) {
   }
 }
 
+export function loadCompactView(readDirectory = null) {
+  try {
+    let module;
+    if (readDirectory) {
+      const readRequire = createRequire(path.join(readDirectory, "package.json"));
+      try {
+        module = readRequire("@aikdna/kdna-read/compact-view");
+      } catch {
+        module = readRequire("./src/compact-view.js");
+      }
+    } else {
+      module = defaultRequire("@aikdna/kdna-read/compact-view");
+    }
+    return typeof module.compactReadResult === "function" &&
+      typeof module.projectAssetOverview === "function" &&
+      typeof module.COMPACT_READ_CONTRACT === "string" &&
+      typeof module.OVERVIEW_READ_CONTRACT === "string"
+      ? module
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 export function projectBody(modelView, value) {
   // A channel that is not a read envelope, a rejection and a no-body control
   // pass through the projection unchanged; the official function decides.

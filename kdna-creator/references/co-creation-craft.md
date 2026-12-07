@@ -1,6 +1,6 @@
 # Human + Agent Co-Creation Craft Playbook (Native `0.6.0`)
 
-This reference expands the procedural craft behind [`SKILL.md`](../SKILL.md) for turning lived experience, authored works, or compared reference materials into high-signal native `0.6.0` `.kdna` assets using `@aikdna/kdna-cli@0.47.4`. It encodes interaction discipline and anti-distortion safeguards without replacing Core's structural authority or introducing numerical quality scores.
+This reference expands the procedural craft behind [`SKILL.md`](../SKILL.md) for turning lived experience, authored works, or compared reference materials into high-signal native `0.6.0` `.kdna` assets using `@aikdna/kdna-cli@0.47.5`. It encodes interaction discipline and anti-distortion safeguards without replacing Core's structural authority or introducing numerical quality scores.
 
 ---
 
@@ -18,8 +18,8 @@ A 4-rule aesthetic preference file and a 60-rule domain system do **not** share 
 | Tier | Typical Size & Use | Required Craft Elements | Avoid Over-Engineering |
 | --- | --- | --- | --- |
 | **Tier 1 — Light / Taste** | 1–15 judgments (personal taste, writing voice, weekly cadence, quick team habits) | Sharp `focus`, non-platitude `statement`, concrete `applies_when`, explicit `boundaries` | Do **not** force `sections`, `relationships`, `worldview`, `value_order`, or fabricated `method` roles. Leave optional arrays empty. |
-| **Tier 2 — Domain Playbook** | 10–30 judgments (code review, editorial SOP, hiring rubric, negotiation playbook) | Tier 1 + `creator`, `value_order`, selective `relationships` (`conflict`/`qualify` brakes), `exceptions`, `misuse` | Add edges only where genuine tension or qualification exists; never pad counts to hit round numbers. |
-| **Tier 3 — Complex System / Book / Research** | 25+ judgments or multi-source corpus (books, methodologies, literature syntheses) | Tier 2 + `sections`, `worldview`, `sources` + `source_refs`, `.kdna-work/` staging, layered human review | Separate reading chapters (`sections`) from runtime execution steps; preserve undecided questions honestly (`answer_kind: "other"`). |
+| **Tier 2 — Domain Playbook** | 10–25 judgments (code review, editorial SOP, hiring rubric, negotiation playbook; cap focused operational playbooks at `<= 16–20` root-cause judgments) | Tier 1 + `creator`, `value_order`, selective `relationships` (`conflict`/`qualify` brakes + `complement` links), `exceptions`, `misuse` | Add edges only where genuine tension or qualification exists; merge symptom-level duplicates via 4-layer root-cause triage. |
+| **Tier 3 — Complex System / Multi-Source Work** | 25+ judgments or multi-source corpus (comprehensive domain methodologies, multi-work corpora, literature syntheses) | Tier 2 + `sections`, `worldview`, `sources` + `source_refs`, `.kdna-work/` staging, Stage A -> Stage B layered human review | Never treat `.kdna` as a prose "book" or runtime checklist: `sections` are reading chapters, not execution steps; preserve undecided questions honestly (`answer_kind: "other"`). |
 
 ### Four-Factor Failure Diagnosis
 When an Agent produces a poor result using a `.kdna` asset, diagnose which of four distinct factors failed before rewriting the asset:
@@ -34,15 +34,34 @@ When an Agent produces a poor result using a `.kdna` asset, diagnose which of fo
 
 | Path | CLI Scaffold | Discovery Rhythm | Confirmation Contract (CRITICAL) |
 | --- | --- | --- | --- |
-| **Works (`works`)** | `kdna init --mode works --output draft.json` | Read all user-authorized files first. Extract judgments forward (`Q -> A`) or backward (`rule/conclusion -> Q`), verbatim `reasons`, and concrete `example` cases. Interview **only** on live collisions or missing stop-boundaries. | Confirm **fidelity to the author's current stance** (superseding outdated drafts cleanly via authority hierarchy). |
-| **Interview (`interview`)** | `kdna init --mode interview --output draft.json` | Ask **1–2 concrete scenario dilemmas per turn** (*"When X and Y collide under pressure, which wins first and where does that flip?"*). **Anti-nagging**: stop interviewing once priorities and stop-boundaries are clear; never repeat answered questions or hand over blank schemas. | Confirm **concrete slices, priority order, and stop-boundaries** in plain language. |
-| **Research (`research`)** | `kdna init --mode research --output draft.json` | Compare external papers/standards (`evidence_analysis`) or synthesize an authorized reference corpus. Separate `creator` (holder/compiler) from original `sources` (`source_refs`). Keep unchosen candidates as `discuss` materials or open `answer_kind: "other"` judgments. | **NEVER ask non-experts to certify domain truth.** Confirm **material scope, route preference, and adoption boundaries** — and state explicitly that cited claims belong to their `sources`, not the holder's lived experience. |
+| **Works (`works`)** | `kdna init --mode works --output draft.json` | Read all user-authorized files first. Extract judgments forward (`Q -> A`) or backward (`rule/conclusion -> Q`), verbatim `reasons` (verified by whitespace-normalized exact substring match against source files; `0` fabricated quotes), and concrete `example` cases. Interview **only** on live collisions or missing stop-boundaries. | Confirm **fidelity to the author's current stance** (superseding outdated drafts cleanly via authority hierarchy). |
+| **Interview (`interview`)** | `kdna init --mode interview --output draft.json` | Track the **6-Probe Completeness Matrix** (§2A). In **live `interview` turns only**, ask **1 focused open scenario dilemma per turn** in **`<= 2–3` short sentences** (*"When X and Y collide under pressure, which wins first and where does that flip?"*). **Ban `Option A / Option B` multiple-choice questionnaires**. Stop interviewing once priorities and brakes are clear. | Confirm **Stage A Topic Blueprint** first, then **concrete slices, priority order, and stop-boundaries** in plain language. |
+| **Research (`research`)** | `kdna init --mode research --output draft.json` | Check **SPDX `-ND` (No-Derivatives)** license gates before `derived_from` adaptation (§2B). Compare external papers/standards (`evidence_analysis`) or synthesize an authorized reference corpus. Separate `creator` (holder/compiler) from original `sources` (`source_refs`). Keep unchosen candidates as `discuss` materials or open `answer_kind: "other"` judgments. | **NEVER ask non-experts to certify domain truth.** Confirm **material scope, route preference, and adoption boundaries** — and state explicitly that cited claims belong to their `sources`, not the holder's lived experience. |
+
+### 2A. 6-Probe Completeness Matrix & Live Interview Rhythm (`interview` Mode Only)
+
+Track six orthogonal slots internally for each load-bearing judgment before moving from elicitation to compilation:
+1. **`focus + statement`**: What concrete trade-off question is settled, what wins, and what accepted cost loses?
+2. **`example + reasons`**: What real incident, failure, or benchmark anchored this rule (distinguishing observed experience from illustrative examples)?
+3. **`method`**: Which of the 16 formation methods actually produced it (`experience`, `tradeoff`, `evidence_analysis`, `feeling`, or honest `other`)?
+4. **`applies_when`**: Which actor, task slice, and operating phase (`prep` / `review` / `live`) activate it?
+5. **`boundaries + exceptions`**: Where does it stop applying (`boundaries`), and what verified condition relaxes or replaces that limit (`exceptions`: `When:` + `waive` / `replace_boundary`)?
+6. **`misuse`**: How do people or Agents commonly misapply or over-extrapolate this rule?
+
+**Scope of turn-length caps**:
+- **Live `--mode interview` turns ONLY**: Keep Agent prompts to **1 open dilemma per turn** and **`<= 2–3` short sentences** so the human speaks in their own words instead of reading walls of text. **Never present `Option A / Option B / Option C` multiple-choice quizzes**, which manufacture synthetic consensus and erase the author's natural vocabulary.
+- **Unconstrained in `works`, `research`, and Stage 4/5 review**: Never apply short-turn sentence caps to multi-file skip inventories, Stage A/B review tables, `kdna review` proof sheets, or `kdna diff` audits — terminal coding agents must display complete inventories and diffs without truncation.
+
+### 2B. Deterministic Verbatim Quote Check & SPDX `-ND` License Gate (`works` & `research`)
+
+- **Deterministic verbatim quote verification**: Before attributing any direct quote or verbatim `reason` to an input file, run a whitespace-normalized exact substring check against the extracted UTF-8 source text. If a candidate quote is a paraphrase rather than an exact substring, rewrite it as an explicit synthesis/paraphrase (`provenance: "synthesis"`) instead of placing quotation marks around unverified text (`0` fabricated quotes).
+- **SPDX `-ND` (No-Derivatives) license gate**: Before adapting or distilling external third-party works into a shareable `derived_from` `.kdna` asset, inspect the source work's license. If the source carries a No-Derivatives restriction (such as `CC-BY-ND-4.0` or `CC-BY-NC-ND-4.0`) and the user lacks explicit rightsholder permission, **stop before compiling a derivative `.kdna`** and advise linking/referencing external bibliographic metadata or restricting scope to authorized materials.
 
 ---
 
 ## 3. Five Empirical Distillation Lessons (From Real Multi-Draft Corpus Work)
 
-Real-world distillation of complex book-length corpora (including multi-revision editions of *Minimalist Communication* / 《极简沟通》) uncovered five recurring LLM failure modes that prompt platitudes fail to stop:
+Real-world distillation of complex long-form corpora (including multi-revision editions of *Minimalist Communication* / 《极简沟通》) uncovered five recurring LLM failure modes that prompt platitudes fail to stop:
 
 1. **Source Authority Hierarchy Beats Secondary Summaries**:
    An early 916-row extraction reported "zero substantive deviation" because the Agent checked itself against secondary AI glossaries and summaries that had *already* mutated the author's core concepts (flipping perspective definitions and renaming core terms). Always enforce:
@@ -55,7 +74,7 @@ Real-world distillation of complex book-length corpora (including multi-revision
 4. **Cross-File Boundary Attribution & Live-Conflict Filtering**:
    Every minor fidelity bug in large multi-file extractions came from silently attaching a stop-boundary from File B under File A's citation, or escalating superseded historical drafts as "conflicts". Always preserve each boundary's exact file anchor, and escalate **only** live mutually exclusive collisions to the author.
 5. **Reading Order ≠ Discovery History ≠ Runtime Execution Order**:
-   Organizing judgments into narrative `sections` helps human readers navigate a book-scale asset, but Agents readily mistake `reading_order` for a mandatory step-by-step runtime checklist. Keep chapter structure in `sections`, state applicability independently per judgment, and use `form: "rule"` only when an actual conditional procedure is intended.
+   Organizing judgments into thematic `sections` helps human readers navigate a large multi-section work, but Agents readily mistake `reading_order` for a mandatory step-by-step runtime checklist. Keep section grouping in `sections`, state applicability independently per judgment, and use `form: "rule"` only when an actual conditional procedure is intended.
 
 ---
 
@@ -83,14 +102,18 @@ Skip staging completely for small single-file or short interview tasks. When aut
 
 Before presenting the review table, verify every candidate judgment against six checks:
 
-1. **Bidirectional Issue Framing**: Either `Q -> A` (from a recurring decision dilemma) or `conclusion/rule -> Q` (working backward from an existing rule to name the exact decision it settles). Never discard a needed operational rule because its question sounds plain rather than "interesting".
-2. **Catalog Blind-Readability (`focus`)**: Read `focus` with all bodies hidden. Would an unfamiliar Agent select this judgment accurately from `catalog` alone? Embed key scope cues in `focus` and replace unexplained internal acronyms or vague topic nouns.
+1. **Bidirectional Action-Question Framing (`focus`)**: Either `Q -> A` (from a recurring decision dilemma) or `conclusion/rule -> Q` (working backward from an existing rule to name the exact decision it settles). Phrase `focus` as a concrete **action or trade-off question** (*"When X and Y collide under Z, should we do A or B?"*), never a passive chapter heading or "book" topic label. Never discard a needed operational rule because its question sounds plain.
+2. **Catalog Blind-Readability & 4-Layer Anti-Bloat Cap (`<= 16–20` Operational Judgments)**:
+   - Read `focus` with all bodies hidden: an unfamiliar Agent must be able to select or abstain from `catalog` alone.
+   - For focused operational playbooks, prevent catalog bloat by collapsing symptom-level rules through **4-layer root-cause triage** (*symptom -> recurring failure mechanism -> governing trade-off -> single root-cause judgment + concrete examples/exceptions*), keeping operational playbooks around **`<= 16–20` high-leverage judgments** unless genuine multi-domain coverage (such as a 40-judgment reference work) requires more.
 3. **Anti-Platitude & Calibrated Anti-Absolutism**:
    - Reject truisms nobody could disagree with (*"Communicate clearly and empathetically"*). Name what wins, what loses, and what cost is accepted.
    - Ban unverified outcome guarantees (*"Guarantees conflict resolution in 5 minutes"*) and mind-reading (*"They only interrupt because they lack confidence"*).
    - **Keep** sharp operational redlines (*"Never deploy a destructive schema drop without a tested rollback"*) paired with explicit `boundaries` / `exceptions` and observable facts.
 4. **Subject Lock & Provenance Separation**: Keep each judgment locked to one clear subject; never blend author convictions, editorial summaries, and external research quotes into one unmarked paragraph.
-5. **Throttle-Brake Pairing**: Where a high-leverage rule could be over-applied (e.g., *"Cut meetings aggressively"* or *"Be radically direct"*), check whether a real counterweight/stop-boundary exists and wire it via `qualify` or `conflict` (for Tier 2/3 assets) or explicit `boundaries`/`misuse`. Do not invent artificial counter-rules for simple Tier 1 taste preferences.
+5. **Throttle-Brake Pairing & Transitive Closure Cascade Prevention**:
+   - Pair high-leverage throttles with real counterweights via `qualify` or `conflict` (for Tier 2/3 assets) or explicit `boundaries`/`misuse` (no artificial counter-rules on Tier 1).
+   - **Prevent closure cascades**: In Core's `mandatory_closures`, `conflict` is **bidirectional** (`A <-> B`) and incoming `qualify` / `support` edges **chain transitively**. If you wire dense hub-and-spoke `conflict` or `support` chains across an asset, selecting 1 judgment ID in `exact_selection` will pull 80%+ of all judgments into context! Keep `conflict` pairs **disjoint** (1-to-1 throttle vs. brake), reserve `qualify`/`support` strictly for mandatory safety prerequisites, and use **`complement`** (`adds_perspective`, non-mandatory) for topical cross-references. Verify closure fan-out during Tier 1 smoke checks.
 6. **Honest Method & Unique Roles**: Use a formation `method` only when genuinely backed by the material (see [draft-schema-and-methods.md](draft-schema-and-methods.md)); if unstated, use `other`. Never repeat `statement` verbatim inside a method role; merge multiple points sharing one role in order.
 
 ---
@@ -118,10 +141,12 @@ Avoid defaulting to software-engineering jargon when the author's domain is tast
 
 ---
 
-## 7. Scoped Layered Review & Honest 2-Tier Verification
+## 7. Two-Stage Author Review (`Stage A -> Stage B`) & Honest 2-Tier Verification
 
-### Layered Review Table (`Adopt / Revise / Reject`)
-Present judgments in natural language — never dump raw JSON for human approval:
+### Stage A (Topic Blueprint Lock) -> Stage B (Exception-First Triage)
+Never dump 20+ full judgment cards on an author at once:
+1. **Stage A — Topic Blueprint Lock**: Present the proposed 1-line `focus` list, `value_order`, and judgment count first so the author can merge duplicates, drop out-of-scope topics, or add missing dilemmas before full prose is finalized.
+2. **Stage B — Exception-First Layered Review (`Adopt / Revise / Reject`)**: Put **live unresolved conflicts, missing stop-boundaries, and uncertain ASR/quote items at the very top** where human judgment matters most, followed by the clean load-bearing spine and optional extensions — always in natural language, never raw JSON:
 
 | Layer | ID | Question (`focus`) | Stance & Accepted Cost | Applies When / Stops When | Provenance | Disposition |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -158,7 +183,7 @@ Ask the author whether the 18-character question leads to the merge decision whe
 | The author reports passing tests and the review needs the final commit's actual run. | Request fresh run evidence under #19. Read it alongside #01 when deciding whether to approve. |
 | A real production incident needs immediate containment. | Use #22's incident scope and floors for that case. |
 
-With CLI `0.47.4`, save the published Chinese asset locally and run the following reads. In raw JSON, check the original words in judgment entries under `envelope.content.closure` and the roles of the delivered relationship entries. [Download the published asset](https://github.com/aikdna/kdna-assets/releases/download/kdna-code-review-system-1.0.2/kdna-code-review-system-1.0.2.zh-CN.kdna)
+With CLI `0.47.5`, save the published Chinese asset locally (primary mirror [`dl.aikdna.com`](https://dl.aikdna.com/exemplars/code-review/1.0.2/kdna-code-review-system-1.0.2.zh-CN.kdna) or [GitHub Releases](https://github.com/aikdna/kdna-assets/releases/download/kdna-code-review-system-1.0.2/kdna-code-review-system-1.0.2.zh-CN.kdna)) and run the following reads. In raw JSON, check the original words in judgment entries under `envelope.content.closure` and the roles of the delivered relationship entries.
 
 ```sh
 asset=./kdna-code-review-system-1.0.2.zh-CN.kdna
