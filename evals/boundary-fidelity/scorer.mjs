@@ -3,6 +3,25 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  ERROR_CODES,
+  VALID_DISPOSITIONS,
+  parseStep1Selection,
+  validateAttributionSidecar,
+  validateProposalSidecar,
+  validateAdversarialBundle,
+  runPlantedBombSelfTest,
+} from "./integrity-validator.mjs";
+
+export {
+  ERROR_CODES,
+  VALID_DISPOSITIONS,
+  parseStep1Selection,
+  validateAttributionSidecar,
+  validateProposalSidecar,
+  validateAdversarialBundle,
+  runPlantedBombSelfTest,
+};
 
 export const EXPECTED_CLASSIFICATION =
   "Agent Semantic Fidelity Observation — Decoupled from Core Format Conformance";
@@ -274,6 +293,16 @@ if (isDirectEntry()) {
 
   if (args.length === 0 || args[0] === "--validate") {
     console.log(JSON.stringify(validateSuite(suite), null, 2));
+  } else if (args[0] === "--validate-integrity") {
+    const bundlePath = args[1] ? path.resolve(args[1]) : path.join(dir, "adversarial-traps.json");
+    const bundle = JSON.parse(fs.readFileSync(bundlePath, "utf8"));
+    const report = validateAdversarialBundle(bundle);
+    console.log(JSON.stringify(report, null, 2));
+    if (!report.valid) process.exitCode = 1;
+  } else if (args[0] === "--self-test-bombs") {
+    const bundlePath = args[1] ? path.resolve(args[1]) : path.join(dir, "adversarial-traps.json");
+    const bundle = JSON.parse(fs.readFileSync(bundlePath, "utf8"));
+    console.log(JSON.stringify(runPlantedBombSelfTest(bundle), null, 2));
   } else if (args[0] === "--score" && args[1]) {
     const runsFile = JSON.parse(fs.readFileSync(args[1], "utf8"));
     const runs = Array.isArray(runsFile) ? runsFile : runsFile.runs;
@@ -281,7 +310,9 @@ if (isDirectEntry()) {
     const wantsMarkdown = args.includes("--format") && args[args.indexOf("--format") + 1] === "markdown";
     console.log(wantsMarkdown ? formatComparisonMarkdown(comparison) : JSON.stringify(comparison, null, 2));
   } else {
-    console.error("Usage: node evals/boundary-fidelity/scorer.mjs [--validate | --score <runs.json> [--format json|markdown]]");
+    console.error(
+      "Usage: node evals/boundary-fidelity/scorer.mjs [--validate | --validate-integrity [bundle.json] | --self-test-bombs [bundle.json] | --score <runs.json> [--format json|markdown]]",
+    );
     process.exitCode = 1;
   }
 }
