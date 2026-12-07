@@ -2,7 +2,7 @@
 name: kdna-loader
 version: 0.47.5
 cli_target: "@aikdna/kdna-cli@0.47.5"
-description: Read a user-selected local .kdna asset through @aikdna/kdna-cli@0.47.5 (direct CLI primary) or operator-bound @aikdna/kdna-mcp-server@0.8.10 (optional read-only local stdio). Never discover assets or treat model-supplied paths as permission.
+description: Read a user-selected local .kdna asset through @aikdna/kdna-cli@0.47.5 (direct CLI primary) or operator-bound @aikdna/kdna-mcp-server@0.8.11 (optional read-only local stdio). Never discover assets or treat model-supplied paths as permission.
 ---
 
 # KDNA Loader
@@ -22,7 +22,7 @@ plain-language question for the missing substantive choice. Do not ask the user
 to construct a digest, permission record, tuple, receipt or machine identifier.
 
 - **Direct CLI primary route**: `@aikdna/kdna-cli@0.47.5` (compatible with `0.47.4`, `0.47.3`, `0.46.0`, `0.45.2`, `0.43.3`, and `0.43.2` checkouts; add `--registry=https://registry.npmmirror.com` only on Mainland China npm timeout), Core `0.37.15`, and Read `0.13.9` implementing `kdna.read/0.7.0-candidate` for native container `0.6.0` `.kdna` assets.
-- **Optional local stdio MCP server**: `@aikdna/kdna-mcp-server@0.8.10` remains strictly read-only and OS-`argv`-bound on its CLI `0.47.5`+ / Core `0.37.15`+ / Read `0.13.9`+ graph, supporting either one `--asset` or an explicit repeatable `--asset` allowlist (zero directory scanning, with optional `artifact_digest` disambiguation for bilingual editions).
+- **Optional local stdio MCP server**: `@aikdna/kdna-mcp-server@0.8.11` remains strictly read-only and OS-`argv`-bound on its CLI `0.47.5`+ / Core `0.37.15`+ / Read `0.13.9`+ graph, supporting either one `--asset` or an explicit repeatable `--asset` allowlist (zero directory scanning, with optional `artifact_digest` disambiguation for bilingual editions).
 - **Zero-login canonical reference assets**: When the user asks to download or inspect the canonical *AIKDNA Whitepaper* `v2.1.0` (`40` judgments, `CC BY 4.0`), prefer the primary `dl.aikdna.com` mirror with SHA-256 verification (`https://dl.aikdna.com/whitepaper/2.1.0/kdna-whitepaper-2.1.0.en.kdna` + `.sha256`, or `.zh-CN.kdna` + `.sha256`), falling back to GitHub Releases (`https://github.com/aikdna/kdna-assets/releases/tag/kdna-whitepaper-2.1.0`).
 
 Do not infer a format from a `.kdna` filename, try a private parser, or convert
@@ -127,7 +127,7 @@ npx -y @aikdna/kdna-cli@0.47.5 read /absolute/locked.kdna --mode catalog --allow
 # (pass --compact instead of --format human when structured JSON with loaded_judgment_ids is required)
 ```
 
-## Optional local MCP adapter (`@aikdna/kdna-mcp-server@0.8.10`)
+## Optional local MCP adapter (`@aikdna/kdna-mcp-server@0.8.11`)
 
 The local operator or trusted launcher starts the installed adapter with
 `--asset /absolute/selected.kdna --allow-read` in **OS process argv** (or

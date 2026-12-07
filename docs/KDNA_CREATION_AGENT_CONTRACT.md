@@ -17,7 +17,7 @@ not a second public parser, component interpreter, or compiler.
    `create --draft`, `inspect`, `validate --system`, `read`, `review`, `diff`,
    `doctor`, `explain`, `protect`, `unprotect`, and `source-open` /
    `source-pack` for external `.kdna` files without a `draft.json`).
-2. **Read-only MCP stays separate**: `@aikdna/kdna-mcp-server@0.8.10` remains a
+2. **Read-only MCP stays separate**: `@aikdna/kdna-mcp-server@0.8.11` remains a
    strictly read-only OS-`argv`-bound local stdio adapter (supporting single
    `--asset` or explicit repeatable `--asset` allowlists). It does not expose
    compile, create, or write tools.

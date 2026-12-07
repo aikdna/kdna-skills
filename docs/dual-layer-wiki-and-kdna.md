@@ -6,7 +6,7 @@ Mixing both inside one flat Markdown folder or vector memory index causes two pr
 1. **Stale facts masquerading as rules**: Old architecture notes or outdated API snippets keep overriding live repository reality.
 2. **Normative brakes diluted by retrieval noise**: Hard stop-boundaries, conditional exceptions, and conflict counterweights get chunked apart by top-*k* similarity search or silently overwritten by auto-summarizing memory loops.
 
-This guide defines the **Dual-Layer Architecture** pairing any descriptive knowledge base (`LLM Wiki`, Obsidian vault, Open Knowledge Framework / `OKF` repositories, `Mem0` / `Letta` memory stores, or project `CLAUDE.md` / RAG) with native `0.6.0` `.kdna` judgment works via `@aikdna/kdna-cli@0.47.5`+ or `@aikdna/kdna-mcp-server@0.8.10`+.
+This guide defines the **Dual-Layer Architecture** pairing any descriptive knowledge base (`LLM Wiki`, Obsidian vault, Open Knowledge Framework / `OKF` repositories, `Mem0` / `Letta` memory stores, or project `CLAUDE.md` / RAG) with native `0.6.0` `.kdna` judgment works via `@aikdna/kdna-cli@0.47.5`+ or `@aikdna/kdna-mcp-server@0.8.11`+.
 
 ---
 
@@ -74,11 +74,11 @@ Whenever an Agent runs with live tools, one or more user-selected `.kdna` works,
 - Deployment window: zero-downtime rolling deploys; blue/green replicas share primary storage.
 ```
 
-Download the public *Code Review Judgment System* `v1.0.2` exemplar (zero login, `CC BY 4.0`) from `dl.aikdna.com` and verify its SHA-256 (or use the [GitHub Releases fallback](https://github.com/aikdna/kdna-assets/releases/tag/kdna-code-review-system-1.0.2)):
+Download the public *Code Review Judgment System* `v1.0.2` exemplar (zero login, `Apache-2.0`) from `dl.aikdna.com` and verify its SHA-256 (or use the [GitHub Releases fallback](https://github.com/aikdna/kdna-assets/releases/tag/kdna-code-review-system-1.0.2)):
 
 ```sh
-curl -fLO https://dl.aikdna.com/exemplars/code-review/1.0.2/kdna-code-review-system-1.0.2.en.kdna
-curl -fLO https://dl.aikdna.com/exemplars/code-review/1.0.2/kdna-code-review-system-1.0.2.en.kdna.sha256
+curl -fLO https://dl.aikdna.com/exemplars/code-review-system/1.0.2/kdna-code-review-system-1.0.2.en.kdna
+curl -fLO https://dl.aikdna.com/exemplars/code-review-system/1.0.2/kdna-code-review-system-1.0.2.en.kdna.sha256
 shasum -a 256 -c kdna-code-review-system-1.0.2.en.kdna.sha256
 ```
 
@@ -94,7 +94,7 @@ npx -y @aikdna/kdna-cli@0.47.5 read ./kdna-code-review-system-1.0.2.en.kdna \
   --mode catalog --allow-read --format human
 ```
 
-*(If your Host uses operator-bound MCP instead of shell commands, bind `--asset /absolute/path/kdna-code-review-system-1.0.2.en.kdna --allow-read` on `@aikdna/kdna-mcp-server@0.8.10` and call `kdna.overview` or `kdna.catalog` → `kdna.read`.)*
+*(If your Host uses operator-bound MCP instead of shell commands, bind `--asset /absolute/path/kdna-code-review-system-1.0.2.en.kdna --allow-read` on `@aikdna/kdna-mcp-server@0.8.11` and call `kdna.overview` or `kdna.catalog` → `kdna.read`.)*
 
 ### Step 3: Run a Dual-Layer Review Prompt
 

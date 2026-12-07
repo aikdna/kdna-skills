@@ -34,7 +34,7 @@
 ```sh
 git clone https://github.com/aikdna/kdna-skills && cd kdna-skills
 bash install.sh --claude      # 或选择：--codex | --cursor | --opencode | --copilot | --antigravity | --dir <目录>
-# 可选：为本地只读 MCP 服务（@aikdna/kdna-mcp-server@0.8.10）安装离线校验依赖图：
+# 可选：为本地只读 MCP 服务（@aikdna/kdna-mcp-server@0.8.11）安装离线校验依赖图：
 bash install-cli.sh
 ```
 
@@ -66,9 +66,9 @@ bash install-cli.sh
 
 ---
 
-## 可选：本地 stdio MCP 服务（`@aikdna/kdna-mcp-server@0.8.10` · `mcp-server/`）
+## 可选：本地 stdio MCP 服务（`@aikdna/kdna-mcp-server@0.8.11` · `mcp-server/`）
 
-面向支持 MCP 协议的客户端，[`mcp-server/`](./mcp-server/README.md)（npm 包 [`@aikdna/kdna-mcp-server@0.8.10`](https://www.npmjs.com/package/@aikdna/kdna-mcp-server)，基于 CLI `0.47.5`+ / Core `0.37.15`+ / Read `0.13.9`+）仅从操作者显式绑定的文件白名单读取，支持 `kdna.overview` / `kdna.overview_all`、`kdna.catalog` / `kdna.catalog_all`、`kdna.read` 以及 `kdna.expand`（支持 `handle_id`、`expand_target`、`artifact_digest` 双语区分与 `budget_strategy: "degrade"`）。绑定多个保护文件时，把每个文件的 `--asset-password-file` 或 `--asset-password-fd` 放在对应 `--asset` 之后。详细配置与双层知识库／宿主消费架构指南见 [`docs/GETTING_STARTED.zh.md`](./docs/GETTING_STARTED.zh.md)、[`docs/dual-layer-wiki-and-kdna.md`](./docs/dual-layer-wiki-and-kdna.md)、[`docs/host-consumption-and-streaming.md`](./docs/host-consumption-and-streaming.md) 与 [`integrations/`](./integrations)。
+面向支持 MCP 协议的客户端，[`mcp-server/`](./mcp-server/README.md)（npm 包 [`@aikdna/kdna-mcp-server@0.8.11`](https://www.npmjs.com/package/@aikdna/kdna-mcp-server)，基于 CLI `0.47.5`+ / Core `0.37.15`+ / Read `0.13.9`+）仅从操作者显式绑定的文件白名单读取，支持 `kdna.overview` / `kdna.overview_all`、`kdna.catalog` / `kdna.catalog_all`、`kdna.read` 以及 `kdna.expand`（支持 `handle_id`、`expand_target`、`artifact_digest` 双语区分与 `budget_strategy: "degrade"`）。绑定多个保护文件时，把每个文件的 `--asset-password-file` 或 `--asset-password-fd` 放在对应 `--asset` 之后。详细配置与双层知识库／宿主消费架构指南见 [`docs/GETTING_STARTED.zh.md`](./docs/GETTING_STARTED.zh.md)、[`docs/dual-layer-wiki-and-kdna.md`](./docs/dual-layer-wiki-and-kdna.md)、[`docs/host-consumption-and-streaming.md`](./docs/host-consumption-and-streaming.md) 与 [`integrations/`](./integrations)。
 
 ---
 

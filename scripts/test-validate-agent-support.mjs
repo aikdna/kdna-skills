@@ -67,7 +67,7 @@ test("source verification rejects MCP input tampering and stale Host commands", 
  });
 });
 
-test("creator and loader document 0.47.5 authoring/protection/closure-safe compact/overview commands while preserving MCP 0.8.10 and older 0.43.2 separation",()=>{
+test("creator and loader document 0.47.5 authoring/protection/closure-safe compact/overview commands while preserving MCP 0.8.11 and older 0.43.2 separation",()=>{
   const ref=fs.readFileSync(path.join(root,"kdna-creator/references/authoring-and-protection.md"),"utf8");
   const loader=fs.readFileSync(path.join(root,"kdna-loader/SKILL.md"),"utf8");
   const creator=fs.readFileSync(path.join(root,"kdna-creator/SKILL.md"),"utf8");
@@ -76,7 +76,7 @@ test("creator and loader document 0.47.5 authoring/protection/closure-safe compa
   assert.ok(creator.includes("authoring-and-protection.md"));
   for (const t of ["@aikdna/kdna-cli@0.47.5","not in 0.43.2","--password-env","--password-prompt","--password-fd","--password-file","Never put a password in argv","validate-input","--compact","--format human","diff","judgment_ids","doctor","explain","--section","--mode overview","--budget-strategy degrade","--expand-target","kdna.overview","kdna.overview_all","handle_id","expand_target"]) assert.ok(ref.includes(t)||loader.includes(t),t);
   assert.ok(loader.includes("@aikdna/kdna-cli@0.47.5"));
-  assert.ok(loader.includes("@aikdna/kdna-mcp-server@0.8.10"));
+  assert.ok(loader.includes("@aikdna/kdna-mcp-server@0.8.11"));
   assert.doesNotMatch(ref+loader,/--password[ =]\S/);
   assert.match(gettingStarted,/NEVER `--password-file \/dev\/stdin`/);
   assert.match(gettingStartedZh,/严禁使用 `--password-file \/dev\/stdin`/);

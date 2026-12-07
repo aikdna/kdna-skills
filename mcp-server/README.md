@@ -1,6 +1,6 @@
-# KDNA MCP 0.8.10 — local stdio Read adapter
+# KDNA MCP 0.8.11 — local stdio Read adapter
 
-This local stdio MCP server (`@aikdna/kdna-mcp-server@0.8.10`) delegates native container `0.6.0` admission and scoped Read operations to the locally resolved CLI `0.47.5`+ / Core `0.37.15`+ / Read `0.13.9`+ graph (`kdna.read/0.7.0-candidate`). Historical MCP `0.5.0`–`0.5.1` and CLI `0.36.x` workspace flows are superseded by this operator-bound native `0.6.0` adapter.
+This local stdio MCP server (`@aikdna/kdna-mcp-server@0.8.11`) delegates native container `0.6.0` admission and scoped Read operations to the locally resolved CLI `0.47.5`+ / Core `0.37.15`+ / Read `0.13.9`+ graph (`kdna.read/0.7.0-candidate`). Historical MCP `0.5.0`–`0.5.1` and CLI `0.36.x` workspace flows are superseded by this operator-bound native `0.6.0` adapter.
 
 ## Operator-controlled startup
 
@@ -326,7 +326,7 @@ package-lock.json are excluded. The companion consumer lock is generated from
 the checked source graph. The packed-consumer test installs with an empty npm
 cache, then runs the same real stdio boundary suite against the installed bin.
 
-Canonical npm publication of `@aikdna/kdna-mcp-server@0.8.10` runs exclusively via the GitHub Release workflow (`kdna-mcp-server-0.8.10`) after companion packages (`@aikdna/kdna-core@0.37.15`, `@aikdna/kdna-read@0.13.9`, `@aikdna/kdna-cli@0.47.5`) are published on the official registry. Source and installed process tests do not
+Canonical npm publication of `@aikdna/kdna-mcp-server@0.8.11` runs exclusively via the GitHub Release workflow (`kdna-mcp-server-0.8.11`) after companion packages (`@aikdna/kdna-core@0.37.15`, `@aikdna/kdna-read@0.13.9`, `@aikdna/kdna-cli@0.47.5`) are published on the official registry. Source and installed process tests do not
 establish named Host adoption, human review, authorship or Creation acceptance.
 
 ## Native section contract boundary

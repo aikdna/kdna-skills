@@ -36,7 +36,7 @@ become permission to revise, publish, call another provider or act on advice.
    Git revision with `mcp-server/package-lock.json` and all bundled `vendor/`
    archives. Checksums inside a checkout do not independently authenticate its
    origin. Do not mix files from different revisions or replace the vendored
-   MCP graph with an unrelated global CLI. `@aikdna/kdna-mcp-server@0.8.10` is
+   MCP graph with an unrelated global CLI. `@aikdna/kdna-mcp-server@0.8.11` is
    the read-only local MCP package for an explicit OS-`argv` file allowlist.
    Its published manifest depends directly on `@aikdna/kdna-cli@0.47.5` (which
    moves in 3-package exact-pin atomic lockstep with Core `0.37.15` and Read
@@ -75,10 +75,10 @@ passphrase channel:
 
 | Saved asset & route | Matching reader | Permission and credentials |
 | --- | --- | --- |
-| Public native container `0.6.0` | Direct official CLI (`@aikdna/kdna-cli@0.47.5`, primary), or optional local MCP (`@aikdna/kdna-mcp-server@0.8.10`), Read `0.7.0-candidate` | Selected file and explicit Read permission (`--allow-read`) |
+| Public native container `0.6.0` | Direct official CLI (`@aikdna/kdna-cli@0.47.5`, primary), or optional local MCP (`@aikdna/kdna-mcp-server@0.8.11`), Read `0.7.0-candidate` | Selected file and explicit Read permission (`--allow-read`) |
 | Password-protected `0.6.0` via direct CLI (one-shot) | `@aikdna/kdna-cli@0.47.5` | Selected file, `--allow-read`, and `--password-env <VAR>` (preferred for Agent shells), `--password-prompt` (interactive TTY), `--password-file <0600-path>`, or `--password-fd <n>` (`n >= 3`) |
 | Password-protected `0.6.0` via direct CLI `--session` | `@aikdna/kdna-cli@0.47.5` (or `0.45.2`) | Selected file, `--allow-read`, and `--password-env <VAR>` (`0.46.0`+), `--password-file <0600-path>`, or `--password-fd <n>` (`n >= 3`) — **NEVER `--password-file /dev/stdin`** (`stdin` carries JSONL requests) |
-| Password-protected `0.6.0` via local MCP (`kdna-mcp.mjs`) | `@aikdna/kdna-mcp-server@0.8.10` (vendored read-only `0.47.5` graph) | Operator startup `argv` with explicit `--asset` and `--allow-read`. Attach credentials per file below. Single-file launches also accept `--password-file <0600-path>` or `--password-fd <n>` (`n >= 3`). Reserve `stdin` for MCP JSON-RPC. |
+| Password-protected `0.6.0` via local MCP (`kdna-mcp.mjs`) | `@aikdna/kdna-mcp-server@0.8.11` (vendored read-only `0.47.5` graph) | Operator startup `argv` with explicit `--asset` and `--allow-read`. Attach credentials per file below. Single-file launches also accept `--password-file <0600-path>` or `--password-fd <n>` (`n >= 3`). Reserve `stdin` for MCP JSON-RPC. |
 
 For a multi-file MCP launch, put each protected file's credential option
 immediately after its own `--asset` and before the next file:

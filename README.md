@@ -34,7 +34,7 @@ Install both Skills locally when you want deep multi-file staging craft, 16-meth
 ```sh
 git clone https://github.com/aikdna/kdna-skills && cd kdna-skills
 bash install.sh --claude      # or: --codex | --cursor | --opencode | --copilot | --antigravity | --dir <skills-root>
-# Optional: offline vendored read-only graph for local MCP server (@aikdna/kdna-mcp-server@0.8.10):
+# Optional: offline vendored read-only graph for local MCP server (@aikdna/kdna-mcp-server@0.8.11):
 bash install-cli.sh
 ```
 
@@ -66,9 +66,9 @@ Try these directly in Claude Code, Cursor, Codex, OpenCode, Copilot, or Antigrav
 
 ---
 
-## Optional: Local stdio MCP Server (`@aikdna/kdna-mcp-server@0.8.10` · `mcp-server/`)
+## Optional: Local stdio MCP Server (`@aikdna/kdna-mcp-server@0.8.11` · `mcp-server/`)
 
-For MCP-capable clients that prefer structured tool calls over shell execution, [`mcp-server/`](./mcp-server/README.md) (`@aikdna/kdna-mcp-server@0.8.10`, running on CLI `0.47.5`+ / Core `0.37.15`+ / Read `0.13.9`+) reads from an explicit operator-bound file allowlist — exposing `kdna.overview` / `kdna.overview_all`, `kdna.catalog` / `kdna.catalog_all`, `kdna.read`, and `kdna.expand` (`handle_id` and `expand_target` with `artifact_digest` bilingual disambiguation and `budget_strategy: "degrade"`). For multiple protected files, attach each file’s `--asset-password-file` or `--asset-password-fd` immediately after its `--asset`. Host setup and architecture guides live in [`docs/GETTING_STARTED.md`](./docs/GETTING_STARTED.md), [`docs/dual-layer-wiki-and-kdna.md`](./docs/dual-layer-wiki-and-kdna.md), [`docs/host-consumption-and-streaming.md`](./docs/host-consumption-and-streaming.md), and [`integrations/`](./integrations).
+For MCP-capable clients that prefer structured tool calls over shell execution, [`mcp-server/`](./mcp-server/README.md) (`@aikdna/kdna-mcp-server@0.8.11`, running on CLI `0.47.5`+ / Core `0.37.15`+ / Read `0.13.9`+) reads from an explicit operator-bound file allowlist — exposing `kdna.overview` / `kdna.overview_all`, `kdna.catalog` / `kdna.catalog_all`, `kdna.read`, and `kdna.expand` (`handle_id` and `expand_target` with `artifact_digest` bilingual disambiguation and `budget_strategy: "degrade"`). For multiple protected files, attach each file’s `--asset-password-file` or `--asset-password-fd` immediately after its `--asset`. Host setup and architecture guides live in [`docs/GETTING_STARTED.md`](./docs/GETTING_STARTED.md), [`docs/dual-layer-wiki-and-kdna.md`](./docs/dual-layer-wiki-and-kdna.md), [`docs/host-consumption-and-streaming.md`](./docs/host-consumption-and-streaming.md), and [`integrations/`](./integrations).
 
 ---
 

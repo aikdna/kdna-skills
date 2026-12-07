@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.11 (2026-12-07)
+
+- Add Official MCP Registry ownership verification (`"mcpName": "io.github.aikdna/kdna-mcp-server"`), expanded npm discoverability `keywords`, and validated `mcp-server/server.json` (`2025-12-11` Official MCP Registry schema) packaged cleanly inside `@aikdna/kdna-mcp-server@0.8.11` while keeping the pinned `@aikdna/kdna-cli@0.47.5`+ / `@aikdna/kdna-core@0.37.15`+ / `@aikdna/kdna-read@0.13.9`+ runtime contract unchanged.
+- Align `docs/dual-layer-wiki-and-kdna.md` exemplar download URL and license metadata to the canonical `code-review-system` (`Apache-2.0`) mirror path on `dl.aikdna.com`.
+
 ## 0.8.10 (2026-12-07)
 
 - Align `@aikdna/kdna-mcp-server@0.8.10` minimum runtime floor and offline vendored graph to published `@aikdna/kdna-cli@0.47.5`, `@aikdna/kdna-core@0.37.15`, and `@aikdna/kdna-read@0.13.9` (`kdna.read/0.7.0-candidate`), maintaining same-minor forward compatibility (`>=0.47.5`, `>=0.37.15`, `>=0.13.9`, including `@aikdna/kdna-cli@0.47.6`) without single-commit `bindingBytes` SHA-256 lockstep.

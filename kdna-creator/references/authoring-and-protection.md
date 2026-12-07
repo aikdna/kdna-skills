@@ -6,11 +6,11 @@ Use this reference for exact CLI `0.47.5` commands (including `doctor`, `explain
 
 ---
 
-## 1. CLI Surface Matrix (`0.47.5` Direct CLI & Vendored MCP `0.8.10` vs. `0.45.2` vs. `0.43.2`)
+## 1. CLI Surface Matrix (`0.47.5` Direct CLI & Vendored MCP `0.8.11` vs. `0.45.2` vs. `0.43.2`)
 
 Always inspect `kdna --help` on the Host-selected CLI entry (`0.47.5` extensions and `0.45.2` commands are not in 0.43.2):
 
-| Capability | `@aikdna/kdna-cli@0.47.5` (Direct CLI Primary & Vendored MCP `0.8.10`) | `@aikdna/kdna-cli@0.45.2` (Older MCP `0.8.4` Graph) | `@aikdna/kdna-cli@0.43.2` (Older Checkout) |
+| Capability | `@aikdna/kdna-cli@0.47.5` (Direct CLI Primary & Vendored MCP `0.8.11`) | `@aikdna/kdna-cli@0.45.2` (Older MCP `0.8.4` Graph) | `@aikdna/kdna-cli@0.43.2` (Older Checkout) |
 | --- | --- | --- | --- |
 | Scaffold a draft | `init [--mode minimal\|interview\|works\|research] [--lang en\|zh] [--example] [--output draft.json]` (cross-domain examples) | Same flags (software-leaning examples) | Author full `{manifest, payload, members}` JSON directly |
 | Extended `kdna.draft/1` | Supports `creator`, `worldview`, `value_order`, `sources`, `source_refs`, `sections`, `relationships`, `exceptions`, `misuse`, `form: "rule"`, `answer_other` | Core draft fields only (`unknown_field` on extensions) | Not present |
