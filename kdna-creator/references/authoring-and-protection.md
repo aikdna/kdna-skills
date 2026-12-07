@@ -79,15 +79,72 @@ For every draft-born asset, **always** treat `draft.json` as the sole canonical 
    ```
    Wait for explicit human sign-off on the `diff` output (if rejected, `rm -f active.candidate.kdna` and revert `draft.json`).
 4. **Re-verify live SHA-256, archive the prior version read-only (`0400`), and switch atomically**:
-   ```sh
-   NOW_SHA="$(shasum -a 256 active.kdna | awk '{print $1}')"
-   [ "$NOW_SHA" = "$PRE_SHA" ] || { echo "ABORT: active.kdna changed concurrently" >&2; exit 1; }
-   mkdir -p archive
-   cp -p active.kdna "archive/active-1.0.0-${PRE_SHA:0:12}.kdna"
-   chmod 0400 "archive/active-1.0.0-${PRE_SHA:0:12}.kdna"
-   mv -f active.candidate.kdna active.kdna
-   ```
-5. **Instant rollback (`restore`)**: To roll back a switched revision, copy the `0400` archived `.kdna` to a sibling `.rollback.kdna` (`chmod 0600`), verify with `kdna validate --system` and `kdna diff active.kdna active.rollback.kdna --format human`, and run `mv -f active.rollback.kdna active.kdna` (note: any running MCP stdio process fixes startup bytes and must be restarted by the operator after switching files).
+   - **First-class CLI atomic activation & rollback (`@aikdna/kdna-cli@0.47.7`+)**: `kdna activate` acquires an exclusive `<target>.lock`, verifies `--expect-a` (`KDNA_ACTIVATE_EXPECT_MISMATCH` on concurrent edits), checks `asset_uid` lineage and semver monotonicity, runs `validate --system` + `diff`, writes an immutable `0400` backup under `--archive-dir` (default `.kdna-archive/`), and performs a same-filesystem atomic `rename` swap:
+     ```sh
+     kdna activate active.candidate.kdna --target active.kdna \
+       --expect-a "sha256:${PRE_SHA}" --archive-dir .kdna-archive --format human
+
+     # Instant rollback to an immutable archived revision:
+     kdna activate --restore ".kdna-archive/active-1.0.0-${PRE_SHA:0:12}.kdna" \
+       --target active.kdna --format human
+     ```
+   - **Portable POSIX shell recipe (`@aikdna/kdna-cli@0.47.5` / `0.47.6`)**:
+     ```sh
+     NOW_SHA="$(shasum -a 256 active.kdna | awk '{print $1}')"
+     [ "$NOW_SHA" = "$PRE_SHA" ] || { echo "ABORT: active.kdna changed concurrently" >&2; exit 1; }
+     mkdir -p .kdna-archive
+     cp -p active.kdna ".kdna-archive/active-1.0.0-${PRE_SHA:0:12}.kdna"
+     chmod 0400 ".kdna-archive/active-1.0.0-${PRE_SHA:0:12}.kdna"
+     mv -f active.candidate.kdna active.kdna
+     ```
+5. **Running MCP server notice**: Any running MCP stdio process fixes startup bytes and must be restarted by the operator after switching or rolling back `active.kdna`.
+
+### 3A. Reviewing & Adopting External `kdna.proposal/1.0.0` Envelopes (`RFC-0023` Track A, `CLI 0.47.7`+)
+When a downstream Host or `kdna proposal-pack --from-attribution` submits a read-only `kdna.proposal/1.0.0` sidecar (from `"overridden_by_live_fact"` or `"gap"` attribution events), treat it strictly as an **unconfirmed `agent_suggested` candidate** (`auto_apply_allowed: false`, zero `confirmation_record`, `1..32` operations):
+
+```json
+{
+  "schema": "kdna.proposal/1.0.0",
+  "proposal_id": "prop_20261207_runtime_floor",
+  "created_at": "2026-12-07T12:00:00Z",
+  "base_asset": {
+    "asset_id": "asset:team-release-playbook",
+    "asset_uid": "uid:team-release-playbook",
+    "asset_version": "1.0.0",
+    "artifact_digest": "sha256:7dd9e275d78b3e2a5ef20be31ca7b3b00e0486758935ea3e82de1a37b452b8d3"
+  },
+  "provenance": {
+    "source_label": "agent_suggested",
+    "trace_id": "trace_20261207_01",
+    "event_ids": [
+      "ev_01"
+    ],
+    "generator": "kdna-cli-proposal-pack"
+  },
+  "auto_apply_allowed": false,
+  "target_version": "1.0.1",
+  "summary": "Raise pinned runtime floor after verified critical security advisory.",
+  "operations": [
+    {
+      "op": "update",
+      "id": "j:pin-lts-runtime-floor",
+      "append_boundaries": [
+        "Advance immediately past the pinned LTS floor whenever a verified critical CVE affects the current baseline."
+      ]
+    }
+  ]
+}
+```
+
+Verify the envelope mechanically, obtain human `Adopt / Revise / Reject` approval, patch `draft.json`, inspect `kdna diff`, and switch atomically:
+
+```sh
+kdna proposal-check proposal.json --format human
+kdna draft-patch draft.json --patch proposal.json --output next.draft.json
+kdna create --draft next.draft.json --output active.candidate.kdna --allow-create
+kdna diff active.kdna active.candidate.kdna --format human
+kdna activate active.candidate.kdna --target active.kdna --expect-a "sha256:${PRE_SHA}" --format human
+```
 
 ### Fallback Path: External `.kdna` Without `draft.json` (or With `members[]` Attachments)
 Use `source-open` → `source-pack` **only** when revising an external `.kdna` file that has no `draft.json` source (or carries binary/text `members[]` attachments):

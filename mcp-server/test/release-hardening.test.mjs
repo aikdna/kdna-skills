@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -23,7 +24,10 @@ const {
   validateEvidenceArtifact,
   validatePackReport,
 } = require("../../scripts/release-evidence");
-const { publishCandidate } = require("../../scripts/publish-verified-artifact");
+const {
+  formatPublisherFailure,
+  publishCandidate,
+} = require("../../scripts/publish-verified-artifact");
 const { guardCandidate } = require("../../scripts/registry-duplicate-guard");
 const {
   evaluateRegistryResult,
@@ -697,4 +701,39 @@ test("publisher binds the verified manifest to the release commit and submits th
       /packed manifest/,
     );
   }
+});
+
+test("publisher failure reporter surfaces safe uppercase npm error codes and status codes without echoing messages or tokens", () => {
+  const eotp = Object.assign(new Error("OTP required for token npm_secret_value"), {
+    code: "EOTP",
+    statusCode: 401,
+  });
+  assert.deepEqual(formatPublisherFailure(eotp), {
+    name: "PublisherFailure",
+    code: "EOTP",
+    statusCode: 401,
+  });
+
+  const unsafeCode = Object.assign(new Error("npm_secret_value"), {
+    code: "npm_secret_value",
+    statusCode: "403",
+  });
+  assert.deepEqual(formatPublisherFailure(unsafeCode), {
+    name: "PublisherFailure",
+    code: null,
+    statusCode: null,
+  });
+
+  const cliRun = spawnSync(
+    process.execPath,
+    [path.join(root, "scripts/publish-verified-artifact.js"), "--invalid"],
+    {
+      encoding: "utf8",
+      env: { ...process.env, NODE_AUTH_TOKEN: "npm_sensitive_fixture_token" },
+    },
+  );
+  assert.equal(cliRun.status, 1);
+  assert.match(cliRun.stderr, /Verified MCP publisher rejected the request/);
+  assert.match(cliRun.stderr, /\{"name":"PublisherFailure","code":null,"statusCode":null\}/);
+  assert.doesNotMatch(cliRun.stdout + cliRun.stderr, /npm_sensitive_fixture_token/);
 });

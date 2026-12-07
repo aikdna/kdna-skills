@@ -73,11 +73,20 @@ async function main() {
   console.log(`Verified MCP publication: ${decision.decision}`);
 }
 
+function formatPublisherFailure(error) {
+  return {
+    name: 'PublisherFailure',
+    code: typeof error?.code === 'string' && /^[A-Z0-9_]+$/.test(error.code) ? error.code : null,
+    statusCode: Number.isInteger(error?.statusCode) ? error.statusCode : null,
+  };
+}
+
 if (require.main === module) {
-  main().catch(() => {
+  main().catch((error) => {
     console.error('Verified MCP publisher rejected the request');
+    console.error(JSON.stringify(formatPublisherFailure(error)));
     process.exitCode = 1;
   });
 }
 
-module.exports = { publishCandidate };
+module.exports = { formatPublisherFailure, publishCandidate };
