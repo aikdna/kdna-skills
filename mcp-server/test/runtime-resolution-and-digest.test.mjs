@@ -123,21 +123,21 @@ test("npm 11 global co-install layout with isolated nested Core/Read starts clea
   const patched = buildGlobalCoInstallLayout(patchTemp, { includeNestedMcpCopies: false });
   const cliPkgPath = path.join(patched.cliDir, "package.json");
   const cliPkg = JSON.parse(fs.readFileSync(cliPkgPath, "utf8"));
-  cliPkg.version = "0.47.5";
+  cliPkg.version = "0.47.6";
   fs.writeFileSync(cliPkgPath, JSON.stringify(cliPkg, null, 2) + "\n");
   const bindingPath = path.join(patched.cliDir, "public-contract-binding.json");
   const cliBinding = JSON.parse(fs.readFileSync(bindingPath, "utf8"));
-  cliBinding.implementation.version = "0.47.5";
+  cliBinding.implementation.version = "0.47.6";
   cliBinding.source_binding_note = "Patch-forward compatibility test (changed bindingBytes SHA-256).";
   fs.writeFileSync(bindingPath, JSON.stringify(cliBinding, null, 2) + "\n");
   const patchRuntime = resolveNativeRuntime(patched.mcpDir);
-  assert.equal(patchRuntime.cli.value.version, "0.47.5");
+  assert.equal(patchRuntime.cli.value.version, "0.47.6");
 
   // 3. Real stdio MCP process spawned from global co-install layout completes handshake + catalog + cancel.
   const asset = path.join(fixturesDir, "graph-cross.kdna");
   const proc = launchMcp(t, path.join(mcpDir, "bin", "kdna-mcp.mjs"), ["--asset", asset, "--allow-read"]);
   const init = await proc.initialize();
-  assert.equal(init.serverInfo.version, "0.8.9");
+  assert.equal(init.serverInfo.version, "0.8.10");
   const status = decoded(await proc.call("kdna.binding-status"));
   assert.equal(status.state, "bound");
   assert.equal(status.body_view_contract, "kdna.read.model-view/0.2.0");
@@ -150,11 +150,11 @@ test("npm 11 global co-install layout with isolated nested Core/Read starts clea
 });
 
 test("runtime guard still fails closed with MCP_RUNTIME_INVALID on diamond Core split, downgrades, untrusted symlinks, and tuple drift", async (t) => {
-  assert.equal(isCompatibleSameMinor("0.47.4", "0.47.4"), true);
-  assert.equal(isCompatibleSameMinor("0.47.9", "0.47.4"), true);
-  assert.equal(isCompatibleSameMinor("0.47.3", "0.47.4"), false);
-  assert.equal(isCompatibleSameMinor("0.48.0", "0.47.4"), false);
-  assert.equal(isCompatibleSameMinor("0.47.4-rc.1", "0.47.4"), false);
+  assert.equal(isCompatibleSameMinor("0.47.5", "0.47.5"), true);
+  assert.equal(isCompatibleSameMinor("0.47.9", "0.47.5"), true);
+  assert.equal(isCompatibleSameMinor("0.47.4", "0.47.5"), false);
+  assert.equal(isCompatibleSameMinor("0.48.0", "0.47.5"), false);
+  assert.equal(isCompatibleSameMinor("0.47.5-rc.1", "0.47.5"), false);
 
   // (a) Real diamond Core split: Read has its own nested shadow Core copy distinct from CLI's Core.
   await t.test("real diamond Core split between CLI and Read", async () => {
@@ -174,25 +174,25 @@ test("runtime guard still fails closed with MCP_RUNTIME_INVALID on diamond Core 
     assert.match(errText, /MCP_RUNTIME_INVALID/);
   });
 
-  // (b) Version downgrades below minimum floor (CLI 0.47.3, Core 0.37.13, Read 0.13.7).
+  // (b) Version downgrades below minimum floor (CLI 0.47.4, Core 0.37.14, Read 0.13.8).
   for (const [label, mutate] of [
-    ["CLI downgrade 0.47.3", ({ cliDir }) => {
+    ["CLI downgrade 0.47.4", ({ cliDir }) => {
       const p = path.join(cliDir, "package.json");
-      const m = JSON.parse(fs.readFileSync(p, "utf8")); m.version = "0.47.3"; fs.writeFileSync(p, JSON.stringify(m));
+      const m = JSON.parse(fs.readFileSync(p, "utf8")); m.version = "0.47.4"; fs.writeFileSync(p, JSON.stringify(m));
       const b = path.join(cliDir, "public-contract-binding.json");
-      const bm = JSON.parse(fs.readFileSync(b, "utf8")); bm.implementation.version = "0.47.3"; fs.writeFileSync(b, JSON.stringify(bm));
+      const bm = JSON.parse(fs.readFileSync(b, "utf8")); bm.implementation.version = "0.47.4"; fs.writeFileSync(b, JSON.stringify(bm));
     }],
-    ["Core downgrade 0.37.13", ({ cliDir, cliNm }) => {
+    ["Core downgrade 0.37.14", ({ cliDir, cliNm }) => {
       const p = path.join(cliNm, "@aikdna", "kdna-core", "package.json");
-      const m = JSON.parse(fs.readFileSync(p, "utf8")); m.version = "0.37.13"; fs.writeFileSync(p, JSON.stringify(m));
+      const m = JSON.parse(fs.readFileSync(p, "utf8")); m.version = "0.37.14"; fs.writeFileSync(p, JSON.stringify(m));
       const b = path.join(cliDir, "public-contract-binding.json");
-      const bm = JSON.parse(fs.readFileSync(b, "utf8")); bm.accepted_core.version = "0.37.13"; fs.writeFileSync(b, JSON.stringify(bm));
+      const bm = JSON.parse(fs.readFileSync(b, "utf8")); bm.accepted_core.version = "0.37.14"; fs.writeFileSync(b, JSON.stringify(bm));
     }],
-    ["Read downgrade 0.13.7", ({ cliDir, cliNm }) => {
+    ["Read downgrade 0.13.8", ({ cliDir, cliNm }) => {
       const p = path.join(cliNm, "@aikdna", "kdna-read", "package.json");
-      const m = JSON.parse(fs.readFileSync(p, "utf8")); m.version = "0.13.7"; fs.writeFileSync(p, JSON.stringify(m));
+      const m = JSON.parse(fs.readFileSync(p, "utf8")); m.version = "0.13.8"; fs.writeFileSync(p, JSON.stringify(m));
       const b = path.join(cliDir, "public-contract-binding.json");
-      const bm = JSON.parse(fs.readFileSync(b, "utf8")); bm.accepted_read.version = "0.13.7"; fs.writeFileSync(b, JSON.stringify(bm));
+      const bm = JSON.parse(fs.readFileSync(b, "utf8")); bm.accepted_read.version = "0.13.8"; fs.writeFileSync(b, JSON.stringify(bm));
     }],
     ["Tuple container drift 0.5.0", ({ cliDir }) => {
       const b = path.join(cliDir, "public-contract-binding.json");
@@ -200,7 +200,7 @@ test("runtime guard still fails closed with MCP_RUNTIME_INVALID on diamond Core 
     }],
     ["CLI/Core binding mismatch", ({ cliDir }) => {
       const b = path.join(cliDir, "public-contract-binding.json");
-      const bm = JSON.parse(fs.readFileSync(b, "utf8")); bm.accepted_core.version = "0.37.15"; fs.writeFileSync(b, JSON.stringify(bm));
+      const bm = JSON.parse(fs.readFileSync(b, "utf8")); bm.accepted_core.version = "0.37.16"; fs.writeFileSync(b, JSON.stringify(bm));
     }],
   ]) {
     await t.test(label, () => {
@@ -324,6 +324,63 @@ test("artifact_digest disambiguates bilingual/same-(asset_id, asset_version) edi
   });
   assert.equal(unknownDigestRead.result.isError, true);
   assert.equal(decoded(unknownDigestRead).code, "MCP_ARTIFACT_DIGEST_MISMATCH");
+
+  // 6. kdna.overview_all and kdna.overview disambiguate bilingual editions via artifact_digest
+  const ovAllResp = await proc.call("kdna.overview_all", {});
+  assert.notEqual(ovAllResp.result.isError, true, JSON.stringify(ovAllResp));
+  const ovAll = decoded(ovAllResp);
+  assert.equal(ovAll.status, "overview_all");
+  assert.equal(ovAll.bound_asset_count, 2);
+  assert.deepEqual(ovAll.assets.map(a => a.artifact_digest), [digestA, digestB]);
+
+  const ambigOv = await proc.call("kdna.overview", { asset_id: "asset:bytes" });
+  assert.equal(ambigOv.result.isError, true);
+  assert.equal(decoded(ambigOv).code, "MCP_ASSET_AMBIGUOUS");
+
+  const ovAResp = await proc.call("kdna.overview", { asset_id: "asset:bytes", artifact_digest: digestA });
+  assert.notEqual(ovAResp.result.isError, true, JSON.stringify(ovAResp));
+  assert.equal(decoded(ovAResp).attested.A, digestA);
+
+  // 7. kdna.expand with handle_id and expand_target enforces artifact_digest across bilingual editions
+  const readAFullResp = await proc.call("kdna.read", {
+    budget_bytes: 1000000,
+    presentation: "full",
+    selection: { asset_id: "asset:bytes", asset_version: "1.0.0", artifact_digest: digestA, judgment_ids: ["j:0"] },
+  });
+  const issuedHandle = decoded(readAFullResp).envelope.content.expansion_handles[0];
+  assert.ok(issuedHandle?.handle_id, "graph-cross full read must issue an expansion handle_id");
+
+  const wrongHidExpand = await proc.call("kdna.expand", {
+    handle_id: issuedHandle.handle_id,
+    artifact_digest: digestB,
+    budget_bytes: 100000,
+  });
+  assert.equal(wrongHidExpand.result.isError, true);
+  assert.equal(decoded(wrongHidExpand).code, "MCP_ARTIFACT_DIGEST_MISMATCH");
+
+  const okHidExpand = await proc.call("kdna.expand", {
+    handle_id: issuedHandle.handle_id,
+    artifact_digest: digestA,
+    budget_bytes: 100000,
+  });
+  assert.notEqual(okHidExpand.result.isError, true, JSON.stringify(okHidExpand));
+  assert.equal(decoded(okHidExpand).attested.A, digestA);
+
+  const ambigTargetExpand = await proc.call("kdna.expand", {
+    expand_target: `${issuedHandle.target.kind}:${issuedHandle.target.id}`,
+    budget_bytes: 100000,
+  });
+  assert.equal(ambigTargetExpand.result.isError, true);
+  assert.equal(decoded(ambigTargetExpand).code, "MCP_ASSET_SELECTION_REQUIRED");
+
+  const okTargetExpand = await proc.call("kdna.expand", {
+    expand_target: `${issuedHandle.target.kind}:${issuedHandle.target.id}`,
+    asset_id: "asset:bytes",
+    artifact_digest: digestA,
+    budget_bytes: 100000,
+  });
+  assert.notEqual(okTargetExpand.result.isError, true, JSON.stringify(okTargetExpand));
+  assert.equal(decoded(okTargetExpand).attested.A, digestA);
 
   await proc.call("kdna.cancel");
   const done = await proc.close();

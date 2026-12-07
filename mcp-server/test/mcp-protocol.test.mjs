@@ -554,9 +554,17 @@ test("presentation and short-reference schemas match runtime refusal; the projec
   const { default: Ajv } = await import("ajv");
   const s = launch(t, { fixture: "graph-cross.kdna" }); await s.initialize();
   const list = (await s.rpc("tools/list")).result.tools;
-  for (const name of ["kdna.catalog", "kdna.expand", "kdna.audit"]) {
+  for (const name of ["kdna.overview", "kdna.overview_all", "kdna.catalog", "kdna.expand", "kdna.audit"]) {
     const validate = new Ajv({ strict: false }).compile(list.find(t => t.name === name).inputSchema);
-    const cases = name === "kdna.catalog" ? [{}, { presentation: "body" }, { presentation: "full" }, { presentation: "task", view_budget_bytes: 0 }, { presentation: "task" }, { view_budget_bytes: 1 }, { presentation: "full", view_budget_bytes: 1 }, { presentation: "body", view_budget_bytes: 1 }, { budget_bytes: 200000 }, budget, { ...budget, presentation: "body" }, { ...budget, presentation: "full" }, { ...budget, presentation: "task", view_budget_bytes: 0 }, { ...budget, presentation: "task" }, { ...budget, view_budget_bytes: 1 }, { ...budget, presentation: "full", view_budget_bytes: 1 }, { ...budget, presentation: "body", view_budget_bytes: 1 }, { ...budget, presentation: null }, { ...budget, presentation: "unknown" }, { ...budget, presentation: "task", view_budget_bytes: 1000001 }] : name === "kdna.expand" ? [{ ...budget, handle: {} }, { ...budget, handle_ref: "handle:missing" }, { ...budget, handle: {}, handle_ref: "handle:missing" }, { ...budget, handle: null, handle_ref: "handle:missing" }, { ...budget }, { ...budget, handle_ref: 1 }, { ...budget, handle: {}, presentation: "body" }, { ...budget, handle: {}, presentation: "unknown" }] : [{ ...budget, audit_ref: "audit:missing" }, { ...budget, audit_ref: "audit:missing", path: "/other.kdna" }, { ...budget, audit_ref: "" }, { ...budget, audit_ref: "audit:missing", presentation: "task" }];
+    const cases = name === "kdna.overview"
+      ? [{}, { asset_id: "asset:bytes" }, { artifact_digest: "sha256:abc" }, { budget_bytes: 32768, budget_strategy: "degrade" }, { budget_strategy: "strict" }, { budget_strategy: "invalid" }, { presentation: "body" }, { path: "/other.kdna" }]
+      : name === "kdna.overview_all"
+        ? [{}, { budget_bytes: 32768, budget_strategy: "degrade" }, { budget_strategy: "strict" }, { asset_id: "asset:bytes" }, { budget_strategy: "invalid" }, { presentation: "body" }]
+        : name === "kdna.catalog"
+          ? [{}, { presentation: "body" }, { presentation: "full" }, { presentation: "task", view_budget_bytes: 0 }, { presentation: "task" }, { view_budget_bytes: 1 }, { presentation: "full", view_budget_bytes: 1 }, { presentation: "body", view_budget_bytes: 1 }, { budget_bytes: 200000 }, { budget_bytes: 20000, budget_strategy: "degrade" }, { budget_bytes: 20000, presentation: "body", budget_strategy: "degrade" }, { budget_bytes: 20000, presentation: "full", budget_strategy: "degrade" }, { budget_bytes: 20000, presentation: "task", view_budget_bytes: 20000, budget_strategy: "degrade" }, { budget_bytes: 20000, presentation: "full", budget_strategy: "strict" }, budget, { ...budget, presentation: "body" }, { ...budget, presentation: "full" }, { ...budget, presentation: "task", view_budget_bytes: 0 }, { ...budget, presentation: "task" }, { ...budget, view_budget_bytes: 1 }, { ...budget, presentation: "full", view_budget_bytes: 1 }, { ...budget, presentation: "body", view_budget_bytes: 1 }, { ...budget, presentation: null }, { ...budget, presentation: "unknown" }, { ...budget, presentation: "task", view_budget_bytes: 1000001 }]
+          : name === "kdna.expand"
+            ? [{ ...budget, handle: {} }, { ...budget, handle_ref: "handle:missing" }, { ...budget, handle_id: "retained-handle:missing" }, { ...budget, expand_target: "example:origins" }, { ...budget, expand_target: "invalid-no-colon" }, { ...budget, expand_target: "BadKind:origins" }, { ...budget, handle: {}, handle_ref: "handle:missing" }, { ...budget, handle_id: "retained-handle:a", expand_target: "example:origins" }, { ...budget, handle: null, handle_ref: "handle:missing" }, { ...budget }, { ...budget, handle_ref: 1 }, { ...budget, handle: {}, presentation: "body" }, { ...budget, handle_id: "retained-handle:missing", budget_strategy: "degrade" }, { ...budget, handle_id: "retained-handle:missing", presentation: "full", budget_strategy: "degrade" }, { ...budget, handle: {}, presentation: "unknown" }]
+            : [{ ...budget, audit_ref: "audit:missing" }, { ...budget, audit_ref: "audit:missing", path: "/other.kdna" }, { ...budget, audit_ref: "" }, { ...budget, audit_ref: "audit:missing", presentation: "task" }];
     for (const args of cases) {
       const expected = validate(args), response = await s.call(name, args);
       assert.equal(!response.error, expected, JSON.stringify({ name, args }));
@@ -970,4 +978,98 @@ test("multi-asset startup and runtime boundaries fail closed on duplicates, >16 
   assert.equal(ambigRead.result.isError, true);
   assert.equal(decoded(ambigRead).code, "MCP_ASSET_AMBIGUOUS");
   await ambiguous.close();
+});
+
+test("kdna.overview, kdna.overview_all, budget_strategy degrade, and kdna.expand via handle_id and expand_target work end-to-end", async t => {
+  const s = launch(t, { fixture: "graph-dedup-support.kdna" });
+  await s.initialize();
+
+  const status = decoded(await s.call("kdna.binding-status"));
+  assert.equal(status.compact_view_contract, "kdna.read.compact/1.2.0");
+  assert.equal(status.overview_view_contract, "kdna.read.overview/1.0.0");
+
+  // 1. kdna.overview returns kdna.read.overview/1.0.0 with catalog, counts, and attested digests
+  const ovResp = await s.call("kdna.overview", {});
+  assert.notEqual(ovResp.result.isError, true, JSON.stringify(ovResp));
+  const ov = decoded(ovResp);
+  assert.equal(ov.overview, "kdna.read.overview/1.0.0");
+  assert.equal(ov.status, "ready");
+  assert.ok(Array.isArray(ov.catalog) && ov.catalog.length > 0);
+  assert.equal(ov.counts.judgments, ov.catalog.length);
+  assert.match(ov.attested?.A ?? "", /^sha256:[0-9a-f]{64}$/);
+
+  // 2. kdna.overview fails closed below Tier-0 safety floor even with budget_strategy: "degrade"
+  const ovFloorResp = await s.call("kdna.overview", { budget_bytes: 120, budget_strategy: "degrade" });
+  assert.equal(ovFloorResp.result.isError, true);
+  const ovFloor = decoded(ovFloorResp);
+  assert.equal(ovFloor.status, "rejected");
+  assert.equal(ovFloor.code, "READ_BUDGET_INSUFFICIENT");
+  assert.equal(ovFloor.budget?.strategy, "degrade");
+  assert.ok(Number(ovFloor.budget?.floor_bytes) > 120);
+
+  // 3. kdna.read issues reduced closure handle_id in default body view, and kdna.expand resolves handle_id cleanly
+  const selection = {
+    asset_id: ov.asset.asset_id,
+    asset_version: ov.asset.asset_version,
+    judgment_id: ov.catalog[0].judgment_id,
+  };
+  const selected = bodyView(await s.call("kdna.read", { ...budget, selection }));
+  const reduced = selected.content.closure.find(entry => entry.state === "reduced");
+  assert.ok(reduced && typeof reduced.handle_id === "string");
+
+  const expByHandleIdResp = await s.call("kdna.expand", {
+    handle_id: reduced.handle_id,
+    budget_bytes: 100000,
+  });
+  assert.notEqual(expByHandleIdResp.result.isError, true, JSON.stringify(expByHandleIdResp));
+  const expByHandleId = decoded(expByHandleIdResp);
+  assert.equal(expByHandleId.compact, "kdna.read.compact/1.2.0");
+  assert.equal(expByHandleId.status, "ready");
+  assert.equal(expByHandleId.expanded_target?.kind, "judgment");
+  assert.equal(expByHandleId.expanded_target?.id, reduced.value.id);
+  assert.deepEqual(expByHandleId.loaded_judgment_ids, [reduced.value.id]);
+
+  // 4. kdna.expand supports direct expand_target ("<kind>:<id>") and fails closed on unknown target
+  const expByTargetResp = await s.call("kdna.expand", {
+    expand_target: `judgment:${reduced.value.id}`,
+    budget_bytes: 100000,
+  });
+  assert.notEqual(expByTargetResp.result.isError, true, JSON.stringify(expByTargetResp));
+  const expByTarget = decoded(expByTargetResp);
+  assert.equal(expByTarget.compact, "kdna.read.compact/1.2.0");
+  assert.equal(expByTarget.expanded_target?.id, reduced.value.id);
+
+  const missingTargetResp = await s.call("kdna.expand", {
+    expand_target: "example:does-not-exist",
+    budget_bytes: 100000,
+  });
+  assert.equal(missingTargetResp.result.isError, true);
+  assert.equal(decoded(missingTargetResp).code, "READ_TARGET_NOT_FOUND");
+
+  // 5. kdna.read with budget_strategy: "degrade" degrades cleanly or fails closed below Tier-0 floor
+  const fullBodyBytes = Buffer.byteLength(JSON.stringify(selected), "utf8");
+  const tightReadBudget = Math.max(512, fullBodyBytes - 40);
+  const degradedReadResp = await s.call("kdna.read", {
+    budget_bytes: tightReadBudget,
+    budget_strategy: "degrade",
+    selection,
+  });
+  if (!degradedReadResp.result.isError) {
+    const degradedRead = decoded(degradedReadResp);
+    assert.equal(degradedRead.status, "ready");
+    assert.ok(Buffer.byteLength(degradedReadResp.result.content[0].text, "utf8") <= tightReadBudget);
+  } else {
+    assert.equal(decoded(degradedReadResp).code, "READ_BUDGET_INSUFFICIENT");
+    assert.ok(decoded(degradedReadResp).budget?.floor_bytes);
+  }
+  const floorReadResp = await s.call("kdna.read", {
+    budget_bytes: 100,
+    budget_strategy: "degrade",
+    selection,
+  });
+  assert.equal(floorReadResp.result.isError, true);
+  assert.equal(decoded(floorReadResp).code, "READ_BUDGET_INSUFFICIENT");
+  assert.ok(Number(decoded(floorReadResp).budget?.floor_bytes) > 100);
+
+  await s.close();
 });

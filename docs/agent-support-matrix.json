@@ -4,18 +4,20 @@
   "mcp_server": "mcp-server/",
   "overall_status": "local_stdio_adapter",
   "candidate_runtime": {
-    "mcp": "0.8.9",
-    "cli": "0.47.4",
-    "core": "0.37.14",
-    "read": "0.13.8",
+    "mcp": "0.8.10",
+    "cli": "0.47.5",
+    "core": "0.37.15",
+    "read": "0.13.9",
     "read_contract": "kdna.read/0.7.0-candidate",
     "private": false,
     "publication": "published",
-    "publication_scope": "MCP 0.8.9 is published on npm latest with exact CLI 0.47.4, Core 0.37.14, and Read 0.13.8 dependencies. All four public archives were verified from the official registry."
+    "publication_scope": "MCP 0.8.10 pins exact CLI 0.47.5, Core 0.37.15, and Read 0.13.9 dependencies (with same-minor forward compatibility for CLI 0.47.6+). Companion CLI/Core/Read archives were verified from the official registry."
   },
   "tool_surface": [
     "kdna.binding-status",
     "kdna.inspect",
+    "kdna.overview",
+    "kdna.overview_all",
     "kdna.catalog",
     "kdna.catalog_all",
     "kdna.read",
@@ -241,7 +243,9 @@
     "expand": {
       "exactly_one_of": [
         "handle",
-        "handle_ref"
+        "handle_ref",
+        "handle_id",
+        "expand_target"
       ],
       "original_official_validation_required": true
     },

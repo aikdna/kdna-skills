@@ -31,8 +31,35 @@ test('current-name scanner permits natural semantic versions and mandated MCP pr
   assert.deepEqual(
     findCurrentNameResiduals([{
       path: 'current.txt',
-      text: 'package 0.19.0, tag v0.4.2, protocolVersion 2024-11-05',
+      text: 'package 0.19.0, tag v0.4.2, protocolVersion 2024-11-05, AIKDNA ID, KDNA Reader v0.3.7, aikdna/kdna-reader-releases, kdna-reader-core, aikdna/kdna-work',
     }]),
     [],
   );
+});
+
+test('current-name scanner fails closed on planted private/retired repos, local machine paths, and retired brand names', async (t) => {
+  const planted = [
+    ['private iOS repo', 'see ' + ['aikdna/', 'aikdna', '-ios'].join(''), ['aikdna', '-ios'].join('')],
+    ['private desktop reader repo', 'clone ' + ['aikdna/', 'kdna', '-reader'].join(''), ['kdna', '-reader'].join('')],
+    ['private library repo', ['aikdna/', 'kdna', '-library'].join(''), ['kdna', '-library'].join('')],
+    ['private relay repo', ['kdna', 'work-relay'].join(''), ['kdna', 'work-relay'].join('')],
+    ['private org path', ['gt', 'jl/', 'private-repo'].join(''), ['gt', 'jl/', 'private-repo'].join('')],
+    ['legacy unhyphenated work repo', ['aikdna/', 'kdna', 'work'].join(''), ['kdna', 'work'].join('')],
+    ['retired work releases repo', ['aikdna/', 'kdna-work', '-releases'].join(''), ['kdna-work', '-releases'].join('')],
+    ['private account service repo', ['kdna', '-account', '-service'].join(''), ['kdna', '-account', '-service'].join('')],
+    ['private website repo', ['kdna', '-website'].join(''), ['kdna', '-website'].join('')],
+    ['private CN site repo', ['aikdna', '-cn'].join(''), ['aikdna', '-cn'].join('')],
+    ['private internal whitepaper dir', ['kdna-internal', '-whitepaper'].join(''), ['kdna-internal', '-whitepaper'].join('')],
+    ['local macOS home path', ['/Us', 'ers/', 'alice', '/work.kdna'].join(''), ['/Us', 'ers/', 'alice'].join('')],
+    ['local private tmp path', ['/private', '/tmp/', 'scratch'].join(''), ['/private', '/tmp/', 'scratch'].join('')],
+    ['retired identity brand', 'sign in with ' + ['KDNA', ' ID'].join(''), ['KDNA', ' ID'].join('')],
+  ];
+  for (const [label, text, expectedFirstToken] of planted) {
+    await t.test(label, () => {
+      const found = findCurrentNameResiduals([{ path: 'planted.md', text }]);
+      assert.ok(found.length >= 1, `expected planted leak "${label}" to be rejected`);
+      assert.equal(found[0].path, 'planted.md');
+      assert.equal(found[0].token, expectedFirstToken);
+    });
+  }
 });

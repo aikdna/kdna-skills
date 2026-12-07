@@ -1,9 +1,9 @@
 # Local Loader adapter contract
 
 This file describes the repository's consumer adapter, not a second public KDNA
-protocol. The published MCP 0.8.9 adapter pins CLI 0.47.4, Core 0.37.14, and
-Read 0.13.8. The checkout's offline lock binds the same dependency archive
-digests. Read 0.13.8 implements kdna.read/0.7.0-candidate.
+protocol. The MCP 0.8.10 adapter pins CLI 0.47.5, Core 0.37.15, and
+Read 0.13.9 (with same-minor forward compatibility for CLI 0.47.6+). The checkout's offline lock binds the same dependency archive
+digests. Read 0.13.9 implements kdna.read/0.7.0-candidate.
 
 The executable user workflow is [kdna-loader](../kdna-loader/SKILL.md).
 The concrete process/stdio boundary is [MCP README](../mcp-server/README.md).
@@ -48,8 +48,10 @@ Creator uses a separate authoring interface and permission channel.
 
 ## Presentation compatibility
 
-The eight-tool surface includes `kdna.catalog_all` (for aggregated multi-asset
-operator-bound catalogs) and `kdna.audit`.
+The ten-tool surface includes `kdna.overview` and `kdna.overview_all`
+(`kdna.read.overview/1.0.0`), `kdna.catalog_all` (for aggregated multi-asset
+operator-bound catalogs), and `kdna.audit`, plus optional
+`budget_strategy: "strict" | "degrade"` on overview tools and `presentation: "body"` reads.
 Catalog/read/expand return the installed Read package's body view (authored
 content plus one fingerprint) when `presentation` is omitted and that package
 provides the projection; when it does not, the default is the complete
@@ -68,7 +70,9 @@ status/profile, policy-check basis/policy/result/new-signature-verification and
 new-verification/I/O flags. Only long capture/section proofs and the full receipt
 need audit; unknown verification fields are refused as an unavailable task view.
 
-Expand accepts exactly one of an original `handle` or a short `handle_ref`.
+Expand accepts exactly one of an original `handle`, a short task `handle_ref`,
+a session `handle_id` (`retained-handle:<uuid>`), or a direct `expand_target`
+(`"<kind>:<id>"`), with optional `asset_id` and `artifact_digest`.
 Audit retrieves one exact past full result through `audit_ref` and an explicit
 budget; it is not a new Read, verification or permission grant. All references
 remain bounded to the live binding, snapshot, asset/version, tuple and Host

@@ -1,6 +1,6 @@
 {
   "name": "@aikdna/kdna-mcp-server",
-  "version": "0.8.9",
+  "version": "0.8.10",
   "description": "Local stdio Read adapter for operator-bound KDNA assets.",
   "type": "module",
   "homepage": "https://aikdna.com",
@@ -40,12 +40,12 @@
   },
   "license": "Apache-2.0",
   "dependencies": {
-    "@aikdna/kdna-cli": "0.47.4"
+    "@aikdna/kdna-cli": "0.47.5"
   },
   "kdna_runtime": {
-    "cli": "0.47.4",
-    "core": "0.37.14",
-    "read": "0.13.8",
+    "cli": "0.47.5",
+    "core": "0.37.15",
+    "read": "0.13.9",
     "read_contract": "kdna.read/0.7.0-candidate"
   },
   "engines": {

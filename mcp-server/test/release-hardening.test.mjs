@@ -194,11 +194,11 @@ function registryMetadata(candidate = evidence(), overrides = {}) {
   });
 }
 
-test("source Runtime 0.8.9 binds release-ready CLI Core and Read", () => {
+test("source Runtime 0.8.10 binds release-ready CLI Core and Read", () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(packageRoot, "package.json"), "utf8"));
   const lock = JSON.parse(fs.readFileSync(path.join(packageRoot, "package-lock.json"), "utf8"));
-  assert.equal(pkg.version, "0.8.9"); assert.equal(pkg.private, undefined);
-  const versions = {cli:"0.47.4",core:"0.37.14",read:"0.13.8"};
+  assert.equal(pkg.version, "0.8.10"); assert.equal(pkg.private, undefined);
+  const versions = {cli:"0.47.5",core:"0.37.15",read:"0.13.9"};
   assert.deepEqual(pkg.dependencies, { "@aikdna/kdna-cli": versions.cli });
   assert.equal(pkg.overrides, undefined);
   assert.deepEqual(lock.packages[""].dependencies, pkg.dependencies);
@@ -210,8 +210,8 @@ test("source Runtime 0.8.9 binds release-ready CLI Core and Read", () => {
     assert.equal(installed.version,version);
     assert.deepEqual(Object.keys(lock.packages).filter(k=>k.endsWith(key)),[key]);
   }
-  assert.equal(lock.packages["node_modules/@aikdna/kdna-cli"].dependencies["@aikdna/kdna-core"],"0.37.14");
-  assert.equal(lock.packages["node_modules/@aikdna/kdna-cli"].dependencies["@aikdna/kdna-read"],"0.13.8");
+  assert.equal(lock.packages["node_modules/@aikdna/kdna-cli"].dependencies["@aikdna/kdna-core"],"0.37.15");
+  assert.equal(lock.packages["node_modules/@aikdna/kdna-cli"].dependencies["@aikdna/kdna-read"],"0.13.9");
   assert.equal(lock.packages["node_modules/fast-uri"].version,"3.1.9");
 });
 
@@ -309,23 +309,23 @@ test("release context binds event, stable package, tag, ref, SHA, HEAD, clean tr
     );
 });
 
-test("current 0.8.9 release coordinate satisfies release context for both plain and workflow-prefixed tags", () => {
+test("current 0.8.10 release coordinate satisfies release context for both plain and workflow-prefixed tags", () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(packageRoot,"package.json"),"utf8"));
   const changelog = fs.readFileSync(path.join(root,"CHANGELOG.md"),"utf8");
-  assert.equal(pkg.private, undefined); assert.equal(pkg.version, "0.8.9");
-  assert.equal(validateReleaseContext(releaseInput({ pkg, changelog })).version, "0.8.9");
+  assert.equal(pkg.private, undefined); assert.equal(pkg.version, "0.8.10");
+  assert.equal(validateReleaseContext(releaseInput({ pkg, changelog })).version, "0.8.10");
   assert.equal(
     validateReleaseContext(
       releaseInput({
         pkg,
         changelog,
         env: {
-          RELEASE_TAG_NAME: "kdna-mcp-server-0.8.9",
-          GITHUB_REF: "refs/tags/kdna-mcp-server-0.8.9",
+          RELEASE_TAG_NAME: "kdna-mcp-server-0.8.10",
+          GITHUB_REF: "refs/tags/kdna-mcp-server-0.8.10",
         },
       }),
     ).tag,
-    "kdna-mcp-server-0.8.9",
+    "kdna-mcp-server-0.8.10",
   );
   assert.throws(() => validateReleaseContext(releaseInput({ pkg: { ...pkg, private: true }, changelog })), /private/i);
 });

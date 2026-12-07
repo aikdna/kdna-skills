@@ -42,6 +42,21 @@ test("mcp-server/README.md stays consistent with repeatable --asset allowlists a
   );
   assert.match(
     readme,
+    /kdna\.overview_all/,
+    "mcp-server/README.md must document kdna.overview_all",
+  );
+  assert.match(
+    readme,
+    /expand_target/,
+    "mcp-server/README.md must document expand_target on kdna.expand",
+  );
+  assert.match(
+    readme,
+    /budget_strategy/,
+    "mcp-server/README.md must document budget_strategy",
+  );
+  assert.match(
+    readme,
     /zero directory scanning/i,
     "mcp-server/README.md must preserve the zero directory scanning guarantee",
   );

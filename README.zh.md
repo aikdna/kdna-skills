@@ -34,7 +34,7 @@
 ```sh
 git clone https://github.com/aikdna/kdna-skills && cd kdna-skills
 bash install.sh --claude      # 或选择：--codex | --cursor | --opencode | --copilot | --antigravity | --dir <目录>
-# 可选：为本地只读 MCP 服务（@aikdna/kdna-mcp-server@0.8.9）安装离线校验依赖图：
+# 可选：为本地只读 MCP 服务（@aikdna/kdna-mcp-server@0.8.10）安装离线校验依赖图：
 bash install-cli.sh
 ```
 
@@ -53,10 +53,10 @@ bash install-cli.sh
 
 ## 开箱即用的 Agent 协作提示词（一键复制）
 
-在 Claude Code、Cursor、Codex、OpenCode、Copilot 或 Antigravity 中直接粘贴即可使用（需 **Node.js `>=22`**）。若需在 macOS 桌面端亲自阅读 `.kdna` 作品，可前往 [`aikdna.com/zh/downloads`](https://aikdna.com/zh/downloads) 下载 **KDNA Reader（macOS 桌面版）**，或前往 [`aikdna.com/zh/explore/systems`](https://aikdna.com/zh/explore/systems) 免登录体验官方双语示范体系与 192 次无泄漏实测（[活人感写作 `v1.0.1`](https://aikdna.com/zh/explore/human-writing) · [代码审查 `v1.0.2`](https://aikdna.com/zh/explore/code-review)），亦可前往 [`aikdna/kdna-assets`](https://github.com/aikdna/kdna-assets) 获取官方示范判断作品 **《AIKDNA白皮书》`v2.1.0`**（张零 / Zhang Ling · `CC BY 4.0` · `40` 题，中英双语版）：
+在 Claude Code、Cursor、Codex、OpenCode、Copilot 或 Antigravity 中直接粘贴即可使用（需 **Node.js `>=22`**）。若需在 macOS 桌面端亲自阅读 `.kdna` 作品，可前往 [`aikdna.com/zh/downloads`](https://aikdna.com/zh/downloads) 下载 **KDNA Reader（macOS 桌面版）**，或前往 [`aikdna.com/zh/explore/systems`](https://aikdna.com/zh/explore/systems) 免登录体验官方双语示范体系与 192 次无泄漏实测（[活人感写作 `v1.0.1`](https://aikdna.com/zh/explore/human-writing) · [代码审查 `v1.0.2`](https://aikdna.com/zh/explore/code-review)），亦可直接从主镜像 [`dl.aikdna.com`](https://dl.aikdna.com/whitepaper/2.1.0/kdna-whitepaper-2.1.0.zh-CN.kdna)（含 [`.sha256`](https://dl.aikdna.com/whitepaper/2.1.0/kdna-whitepaper-2.1.0.zh-CN.kdna.sha256)；GitHub 备用镜像：[`aikdna/kdna-assets`](https://github.com/aikdna/kdna-assets/releases/tag/kdna-whitepaper-2.1.0)）免登录获取官方示范判断作品 **《AIKDNA白皮书》`v2.1.0`**（张零 / Zhang Ling · `CC BY 4.0` · `40` 题，中英双语版）：
 
 1. **免配置直接让 Agent 精读《AIKDNA白皮书》`v2.1.0`：**
-   > *“请读取本地的 `kdna-whitepaper-2.1.0.zh-CN.kdna`（来自 `aikdna/kdna-assets`），用 `npx -y @aikdna/kdna-cli@0.47.5 read kdna-whitepaper-2.1.0.zh-CN.kdna --mode catalog --format human --allow-read` 查看全部 40 个议题目录；再根据我的问题，用 `--mode exact_selection --judgment-id <id1,id2> --format human --allow-read` 按需精读对应判断（切勿用 `whole_asset` 读正文）。”*
+   > *“请下载或读取本地的 `kdna-whitepaper-2.1.0.zh-CN.kdna`（主镜像 `https://dl.aikdna.com/whitepaper/2.1.0/kdna-whitepaper-2.1.0.zh-CN.kdna` 并核验 `.sha256`，或来自 `aikdna/kdna-assets`），需要整体导览时用 `npx -y @aikdna/kdna-cli@0.47.5 read kdna-whitepaper-2.1.0.zh-CN.kdna --mode overview --budget-strategy degrade --format human --allow-read` 一次获取全书概览；针对具体问题时先用 `--mode catalog --format human --allow-read` 查看目录，再用 `--mode exact_selection --judgment-id <id1,id2> --format human --allow-read` 精读 1–5 条相关判断（切勿用 `whole_asset` 读正文）。”*
 2. **在真实任务中采用本地 `.kdna` 判断作品（拒绝“判断污染”）：**
    > *“请按 `https://aikdna.cn/use.md`（或已安装的 `kdna-loader`）读取 `/绝对路径/work.kdna` 来协助完成这项任务：`<你的任务>`。先用 `--mode catalog --format human --allow-read` 查看目录，只选取真正相关的 1–5 条判断 ID（都不适用则选 0 条），用 `--mode exact_selection --format human --allow-read` 精读并完整保留边界与条件例外，最后告诉我采用了哪几条判断。”*
 3. **与 AI 共创你的第一份 `.kdna` 判断作品（免克隆 `/create.md` 或本地 `kdna-creator`）：**
@@ -66,9 +66,9 @@ bash install-cli.sh
 
 ---
 
-## 可选：本地 stdio MCP 服务（`@aikdna/kdna-mcp-server@0.8.9` · `mcp-server/`）
+## 可选：本地 stdio MCP 服务（`@aikdna/kdna-mcp-server@0.8.10` · `mcp-server/`）
 
-面向支持 MCP 协议的客户端，[`mcp-server/`](./mcp-server/README.md)（npm 包 [`@aikdna/kdna-mcp-server@0.8.9`](https://www.npmjs.com/package/@aikdna/kdna-mcp-server)，基于 CLI `0.47.4` / Core `0.37.14` / Read `0.13.8`）仅从操作者显式绑定的文件白名单读取（支持可选 `artifact_digest` 区分同 `(asset_id, asset_version)` 的双语版本）。绑定多个保护文件时，把每个文件的 `--asset-password-file` 或 `--asset-password-fd` 放在对应 `--asset` 之后。详细配置见 [`docs/GETTING_STARTED.zh.md`](./docs/GETTING_STARTED.zh.md) 与 [`integrations/`](./integrations)。
+面向支持 MCP 协议的客户端，[`mcp-server/`](./mcp-server/README.md)（npm 包 [`@aikdna/kdna-mcp-server@0.8.10`](https://www.npmjs.com/package/@aikdna/kdna-mcp-server)，基于 CLI `0.47.5`+ / Core `0.37.15`+ / Read `0.13.9`+）仅从操作者显式绑定的文件白名单读取，支持 `kdna.overview` / `kdna.overview_all`、`kdna.catalog` / `kdna.catalog_all`、`kdna.read` 以及 `kdna.expand`（支持 `handle_id`、`expand_target`、`artifact_digest` 双语区分与 `budget_strategy: "degrade"`）。绑定多个保护文件时，把每个文件的 `--asset-password-file` 或 `--asset-password-fd` 放在对应 `--asset` 之后。详细配置与双层知识库／宿主消费架构指南见 [`docs/GETTING_STARTED.zh.md`](./docs/GETTING_STARTED.zh.md)、[`docs/dual-layer-wiki-and-kdna.md`](./docs/dual-layer-wiki-and-kdna.md)、[`docs/host-consumption-and-streaming.md`](./docs/host-consumption-and-streaming.md) 与 [`integrations/`](./integrations)。
 
 ---
 

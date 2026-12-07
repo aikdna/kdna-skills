@@ -25,11 +25,11 @@ Agent 应复用对话中已经明确的选择，只在缺少实质信息时用�
 2. **可选本地持久化 Skills 或离线 MCP 检出**：确认[官方仓库](https://github.com/aikdna/kdna-skills)
    的明确 Git revision，包含 `mcp-server/package-lock.json` 和全部 `vendor/`
    依赖归档。检出目录自带的摘要不能独立认证来源；不要混用不同 revision 的文件。
-   `@aikdna/kdna-mcp-server@0.8.9` 是本地只读 MCP 服务，读取操作者通过 OS
-   `argv` 显式绑定的文件白名单。发布清单仅直接依赖 `@aikdna/kdna-cli@0.47.4`
+   `@aikdna/kdna-mcp-server@0.8.10` 是本地只读 MCP 服务，读取操作者通过 OS
+   `argv` 显式绑定的文件白名单。发布清单仅直接依赖 `@aikdna/kdna-cli@0.47.5`
    （`Core`/`Read`/`CLI` 在 `1.0` ABI 稳定前采用三包精确原子锁步发布）；运行时
-   严格经由 CLI 解析 Core 与 Read 并保持同次版本向前兼容（`>=0.47.4` /
-   `>=0.37.14` / `>=0.13.8`），同时对菱形 Core 冲突、降级、元组漂移与符号链接逃逸
+   严格经由 CLI 解析 Core 与 Read 并保持同次版本向前兼容（`>=0.47.5` /
+   `>=0.37.15` / `>=0.13.9`），同时对菱形 Core 冲突、降级、元组漂移与符号链接逃逸
    保持 fail-closed 拒绝。
 3. **离线安装 MCP 依赖图（`bash install-cli.sh`）**：需要 `bash`、`tar`、
    Node.js `>=22` 与 npm（已在 Node.js 22.23.1、npm 11.17.0 下核验）。从检出目录
@@ -55,10 +55,10 @@ Agent 应复用对话中已经明确的选择，只在缺少实质信息时用�
 
 | 已保存资产与入口 | 匹配读取端 | 权限与口令通道 |
 | --- | --- | --- |
-| 原生公开容器 `0.6.0` | 官方原生 CLI（`@aikdna/kdna-cli@0.47.5`，优先），或可选本地 MCP（`@aikdna/kdna-mcp-server@0.8.9`），Read `0.7.0-candidate` | 选定文件及明确读取许可（`--allow-read`） |
+| 原生公开容器 `0.6.0` | 官方原生 CLI（`@aikdna/kdna-cli@0.47.5`，优先），或可选本地 MCP（`@aikdna/kdna-mcp-server@0.8.10`），Read `0.7.0-candidate` | 选定文件及明确读取许可（`--allow-read`） |
 | 原生口令保护容器 `0.6.0` · 直接 CLI 单次命令 | `@aikdna/kdna-cli@0.47.5` | 选定文件、`--allow-read`，以及 `--password-env <VAR>`（Agent 终端首选）、`--password-prompt`（人工交互终端）、`--password-file <0600路径>` 或 `--password-fd <n>`（`n >= 3`） |
 | 原生口令保护容器 `0.6.0` · 直接 CLI `--session` | `@aikdna/kdna-cli@0.47.5`（或 `0.45.2`） | 选定文件、`--allow-read`，以及 `--password-env <VAR>`（`0.46.0`+）、`--password-file <0600路径>` 或 `--password-fd <n>`（`n >= 3`）——**严禁使用 `--password-file /dev/stdin`**（`stdin` 用于传输 JSONL 请求） |
-| 原生口令保护容器 `0.6.0` · 本地 MCP（`kdna-mcp.mjs`） | `@aikdna/kdna-mcp-server@0.8.9`（内置只读 `0.47.4` 依赖图） | 由操作者在启动 `argv` 中提供 `--asset` 与 `--allow-read`。多文件按下方示例逐文件绑定凭据。单文件也可用 `--password-file <0600路径>` 或 `--password-fd <n>`（`n >= 3`）。`stdin` 用于 MCP JSON-RPC。 |
+| 原生口令保护容器 `0.6.0` · 本地 MCP（`kdna-mcp.mjs`） | `@aikdna/kdna-mcp-server@0.8.10`（内置只读 `0.47.5` 依赖图） | 由操作者在启动 `argv` 中提供 `--asset` 与 `--allow-read`。多文件按下方示例逐文件绑定凭据。单文件也可用 `--password-file <0600路径>` 或 `--password-fd <n>`（`n >= 3`）。`stdin` 用于 MCP JSON-RPC。 |
 
 不要从 `.kdna` 后缀推断格式；输入不支持或缺少口令时，绝不能自动转码或解压
 读取原始 payload。严禁把口令写进命令行参数（`argv`）、shell 历史或聊天记录。
@@ -153,5 +153,7 @@ Agent、真实材料和一次修改，验证自己的实际链路：进程测试
 还原完整结构。`kdna.audit` 仅用于凭前序 `task` 交付签发的 `audit.audit_ref` 取回那一次的
 原完整结果，不触发新读取也不续授权限。不能把适配器不可用、引用过期或容量／预算失败
 当成官方拒绝，也不能当成成功读到空正文。
+
+如需将外部描述性知识库（`LLM Wiki`、Obsidian、`OKF`、记忆库／RAG）与 `.kdna` 判断作品分层协同，请参阅 [Dual-Layer Agent Architecture](dual-layer-wiki-and-kdna.md)；如需接入宿主侧 `kdna.attribution/1.0.0` 与 `kdna.proposal/1.0.0` 旁路回执、Stage-1/Stage-3 `reasoning_effort` 护栏与流式输出架构，请参阅 [Host Consumption & Streaming Architecture](host-consumption-and-streaming.md)。
 
 [English](GETTING_STARTED.md)

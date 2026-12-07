@@ -10,9 +10,9 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 // Minimum compatible versions within the same minor line (blocks downgrades and
 // major/minor drift while allowing patch updates without single-commit SHA lockstep).
 export const MIN_RUNTIME_VERSIONS = Object.freeze({
-  cli: "0.47.4",
-  core: "0.37.14",
-  read: "0.13.8",
+  cli: "0.47.5",
+  core: "0.37.15",
+  read: "0.13.9",
   container: "0.6.0",
   read_contract: "kdna.read/0.7.0-candidate",
 });
