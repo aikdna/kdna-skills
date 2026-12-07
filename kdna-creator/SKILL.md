@@ -1,17 +1,17 @@
 ---
 name: kdna-creator
-version: 0.47.5
-cli_target: "@aikdna/kdna-cli@0.47.5"
-description: Co-create, review, revise, and locally protect native 0.6.0 KDNA assets via works, interview, or research using @aikdna/kdna-cli@0.47.5.
+version: 0.47.7
+cli_target: "@aikdna/kdna-cli@0.47.7"
+description: Co-create, review, revise, and locally protect native 0.6.0 KDNA assets via works, interview, or research using @aikdna/kdna-cli@0.47.7.
 ---
 
 # KDNA Creator
 
-Use `@aikdna/kdna-cli@0.47.5` (npm primary; `--registry=https://registry.npmmirror.com` only on CN timeout) for native `0.6.0` authoring. Load references **on demand only**:
+Use `@aikdna/kdna-cli@0.47.7` (npm primary; `--registry=https://registry.npmmirror.com` only on CN timeout) for native `0.6.0` authoring. Load references **on demand only**:
 
 - [co-creation-craft.md](references/co-creation-craft.md): 3 paths, 6-probe interview craft, Stage A/B review, quote/SPDX gates, closure hygiene.
 - [draft-schema-and-methods.md](references/draft-schema-and-methods.md): extended `kdna.draft/1`, 16-method roles, and KDNA Reader v0.3.7 compatibility.
-- [authoring-and-protection.md](references/authoring-and-protection.md): CLI `0.47.5` (`doctor`/`explain`), atomic `draft.json` revision & rollback, `diff`, protection.
+- [authoring-and-protection.md](references/authoring-and-protection.md): CLI `0.47.7` (`doctor`/`explain`), atomic `draft.json` revision & rollback, `diff`, protection.
 - [native-asset-authoring.md](references/native-asset-authoring.md): raw `{manifest, payload, members}` attachments, `native-asset-review.mjs`, diagnostics.
 
 ## Stage 0: Scope & Tier Calibration

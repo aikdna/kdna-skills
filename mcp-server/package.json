@@ -52,12 +52,12 @@
   },
   "license": "Apache-2.0",
   "dependencies": {
-    "@aikdna/kdna-cli": "0.47.5"
+    "@aikdna/kdna-cli": "0.47.7"
   },
   "kdna_runtime": {
-    "cli": "0.47.5",
-    "core": "0.37.15",
-    "read": "0.13.9",
+    "cli": "0.47.7",
+    "core": "0.37.16",
+    "read": "0.13.10",
     "read_contract": "kdna.read/0.7.0-candidate"
   },
   "engines": {

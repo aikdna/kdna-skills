@@ -1,9 +1,9 @@
 # Local Loader adapter contract
 
 This file describes the repository's consumer adapter, not a second public KDNA
-protocol. The MCP 0.8.11 adapter pins CLI 0.47.5, Core 0.37.15, and
-Read 0.13.9 (with same-minor forward compatibility for CLI 0.47.6+). The checkout's offline lock binds the same dependency archive
-digests. Read 0.13.9 implements kdna.read/0.7.0-candidate.
+protocol. The MCP 0.8.11 adapter pins CLI 0.47.7, Core 0.37.16, and
+Read 0.13.10 (with same-minor forward compatibility for CLI 0.47.6+). The checkout's offline lock binds the same dependency archive
+digests. Read 0.13.10 implements kdna.read/0.7.0-candidate.
 
 The executable user workflow is [kdna-loader](../kdna-loader/SKILL.md).
 The concrete process/stdio boundary is [MCP README](../mcp-server/README.md).

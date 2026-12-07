@@ -123,15 +123,15 @@ test("npm 11 global co-install layout with isolated nested Core/Read starts clea
   const patched = buildGlobalCoInstallLayout(patchTemp, { includeNestedMcpCopies: false });
   const cliPkgPath = path.join(patched.cliDir, "package.json");
   const cliPkg = JSON.parse(fs.readFileSync(cliPkgPath, "utf8"));
-  cliPkg.version = "0.47.6";
+  cliPkg.version = "0.47.8";
   fs.writeFileSync(cliPkgPath, JSON.stringify(cliPkg, null, 2) + "\n");
   const bindingPath = path.join(patched.cliDir, "public-contract-binding.json");
   const cliBinding = JSON.parse(fs.readFileSync(bindingPath, "utf8"));
-  cliBinding.implementation.version = "0.47.6";
+  cliBinding.implementation.version = "0.47.8";
   cliBinding.source_binding_note = "Patch-forward compatibility test (changed bindingBytes SHA-256).";
   fs.writeFileSync(bindingPath, JSON.stringify(cliBinding, null, 2) + "\n");
   const patchRuntime = resolveNativeRuntime(patched.mcpDir);
-  assert.equal(patchRuntime.cli.value.version, "0.47.6");
+  assert.equal(patchRuntime.cli.value.version, "0.47.8");
 
   // 3. Real stdio MCP process spawned from global co-install layout completes handshake + catalog + cancel.
   const asset = path.join(fixturesDir, "graph-cross.kdna");
@@ -150,11 +150,11 @@ test("npm 11 global co-install layout with isolated nested Core/Read starts clea
 });
 
 test("runtime guard still fails closed with MCP_RUNTIME_INVALID on diamond Core split, downgrades, untrusted symlinks, and tuple drift", async (t) => {
-  assert.equal(isCompatibleSameMinor("0.47.5", "0.47.5"), true);
-  assert.equal(isCompatibleSameMinor("0.47.9", "0.47.5"), true);
-  assert.equal(isCompatibleSameMinor("0.47.4", "0.47.5"), false);
-  assert.equal(isCompatibleSameMinor("0.48.0", "0.47.5"), false);
-  assert.equal(isCompatibleSameMinor("0.47.5-rc.1", "0.47.5"), false);
+  assert.equal(isCompatibleSameMinor("0.47.7", "0.47.7"), true);
+  assert.equal(isCompatibleSameMinor("0.47.9", "0.47.7"), true);
+  assert.equal(isCompatibleSameMinor("0.47.6", "0.47.7"), false);
+  assert.equal(isCompatibleSameMinor("0.48.0", "0.47.7"), false);
+  assert.equal(isCompatibleSameMinor("0.47.7-rc.1", "0.47.7"), false);
 
   // (a) Real diamond Core split: Read has its own nested shadow Core copy distinct from CLI's Core.
   await t.test("real diamond Core split between CLI and Read", async () => {
@@ -174,25 +174,25 @@ test("runtime guard still fails closed with MCP_RUNTIME_INVALID on diamond Core 
     assert.match(errText, /MCP_RUNTIME_INVALID/);
   });
 
-  // (b) Version downgrades below minimum floor (CLI 0.47.4, Core 0.37.14, Read 0.13.8).
+  // (b) Version downgrades below minimum floor (CLI 0.47.6, Core 0.37.15, Read 0.13.9).
   for (const [label, mutate] of [
-    ["CLI downgrade 0.47.4", ({ cliDir }) => {
+    ["CLI downgrade 0.47.6", ({ cliDir }) => {
       const p = path.join(cliDir, "package.json");
-      const m = JSON.parse(fs.readFileSync(p, "utf8")); m.version = "0.47.4"; fs.writeFileSync(p, JSON.stringify(m));
+      const m = JSON.parse(fs.readFileSync(p, "utf8")); m.version = "0.47.6"; fs.writeFileSync(p, JSON.stringify(m));
       const b = path.join(cliDir, "public-contract-binding.json");
-      const bm = JSON.parse(fs.readFileSync(b, "utf8")); bm.implementation.version = "0.47.4"; fs.writeFileSync(b, JSON.stringify(bm));
+      const bm = JSON.parse(fs.readFileSync(b, "utf8")); bm.implementation.version = "0.47.6"; fs.writeFileSync(b, JSON.stringify(bm));
     }],
-    ["Core downgrade 0.37.14", ({ cliDir, cliNm }) => {
+    ["Core downgrade 0.37.15", ({ cliDir, cliNm }) => {
       const p = path.join(cliNm, "@aikdna", "kdna-core", "package.json");
-      const m = JSON.parse(fs.readFileSync(p, "utf8")); m.version = "0.37.14"; fs.writeFileSync(p, JSON.stringify(m));
+      const m = JSON.parse(fs.readFileSync(p, "utf8")); m.version = "0.37.15"; fs.writeFileSync(p, JSON.stringify(m));
       const b = path.join(cliDir, "public-contract-binding.json");
-      const bm = JSON.parse(fs.readFileSync(b, "utf8")); bm.accepted_core.version = "0.37.14"; fs.writeFileSync(b, JSON.stringify(bm));
+      const bm = JSON.parse(fs.readFileSync(b, "utf8")); bm.accepted_core.version = "0.37.15"; fs.writeFileSync(b, JSON.stringify(bm));
     }],
-    ["Read downgrade 0.13.8", ({ cliDir, cliNm }) => {
+    ["Read downgrade 0.13.9", ({ cliDir, cliNm }) => {
       const p = path.join(cliNm, "@aikdna", "kdna-read", "package.json");
-      const m = JSON.parse(fs.readFileSync(p, "utf8")); m.version = "0.13.8"; fs.writeFileSync(p, JSON.stringify(m));
+      const m = JSON.parse(fs.readFileSync(p, "utf8")); m.version = "0.13.9"; fs.writeFileSync(p, JSON.stringify(m));
       const b = path.join(cliDir, "public-contract-binding.json");
-      const bm = JSON.parse(fs.readFileSync(b, "utf8")); bm.accepted_read.version = "0.13.8"; fs.writeFileSync(b, JSON.stringify(bm));
+      const bm = JSON.parse(fs.readFileSync(b, "utf8")); bm.accepted_read.version = "0.13.9"; fs.writeFileSync(b, JSON.stringify(bm));
     }],
     ["Tuple container drift 0.5.0", ({ cliDir }) => {
       const b = path.join(cliDir, "public-contract-binding.json");
@@ -200,7 +200,7 @@ test("runtime guard still fails closed with MCP_RUNTIME_INVALID on diamond Core 
     }],
     ["CLI/Core binding mismatch", ({ cliDir }) => {
       const b = path.join(cliDir, "public-contract-binding.json");
-      const bm = JSON.parse(fs.readFileSync(b, "utf8")); bm.accepted_core.version = "0.37.16"; fs.writeFileSync(b, JSON.stringify(bm));
+      const bm = JSON.parse(fs.readFileSync(b, "utf8")); bm.accepted_core.version = "0.37.17"; fs.writeFileSync(b, JSON.stringify(bm));
     }],
   ]) {
     await t.test(label, () => {

@@ -11,7 +11,7 @@ not a second public parser, component interpreter, or compiler.
 
 ## Authoring & Compilation Boundary
 
-1. **Direct native CLI (`@aikdna/kdna-cli@0.47.5`)**: Creation, validation,
+1. **Direct native CLI (`@aikdna/kdna-cli@0.47.7`)**: Creation, validation,
    revision, diffing, and permanently account-free offline protection run
    through the official CLI (`init`, `validate-input`, `compile`,
    `create --draft`, `inspect`, `validate --system`, `read`, `review`, `diff`,
