@@ -36,7 +36,7 @@ const {
 
 const HASH = "a".repeat(40);
 const CHECKOUT_ACTION_SHA = "3d3c42e5aac5ba805825da76410c181273ba90b1";
-const SETUP_NODE_ACTION_SHA = "949feb2413d6458794dcd2491c4babbbce0c15c1";
+const SETUP_NODE_ACTION_SHA = "8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce";
 
 function writeTarString(header, offset, length, value) {
   const bytes = Buffer.from(value);

@@ -14,7 +14,7 @@ The compiler owns all synthetic Core IDs, `{term}` / `{state, value}` wrappers, 
 | `asset` | Yes | `{ id, type, title, summary, description?, keywords?, language, version, license? }`. `asset.type` must be one of `"domain"`, `"cluster"`, `"tool"`, `"sample"`, `"fixture"`, `"bundle"`. Bump `asset.version` on every revision. |
 | `scope` | Yes | Asset-level applicability statement (avoid single-word catch-alls like `"all"`). |
 | `actors` | Yes | Non-empty array of `{ id, name, kind? }` (`kind` defaults to `"person"`; valid values: `"person"`, `"organization"`, `"collective"`, `"anonymous"`, `"asset_native"`, `"agent"`). |
-| `creator` | Optional | Actor ID string (referencing `actors[]`) OR `{ id?, name, kind?, statement? }`. Defaults to `actors[0]`. Compiler emits **both** `manifest.creator` AND `payload.attributions` (`role: "creator"`), ensuring `KDNA Reader v0.3.4` displays the creator name. When `sources` are present, include a clear `statement` separating the compiler/holder from cited original sources. |
+| `creator` | Optional | Actor ID string (referencing `actors[]`) OR `{ id?, name, kind?, statement? }`. Defaults to `actors[0]`. Compiler emits **both** `manifest.creator` AND `payload.attributions` (`role: "creator"`), ensuring `KDNA Reader v0.3.8` displays the creator name (preserving historical `KDNA Reader v0.3.4` compatibility). When `sources` are present, include a clear `statement` separating the compiler/holder from cited original sources. |
 | `highest_question` | Yes | Framing question unifying the asset. |
 | `boundaries` | Optional (Recommended) | Asset-level stop-boundary: non-empty string (or `null`). Required whenever asset-level `exceptions` are declared. |
 | `exceptions` | Optional | Asset-level conditional carve-outs: `[{ when, statement?, then?: "waive" \| "replace_boundary", replace_boundary? }]`. Requires asset-level `boundaries`. |
@@ -41,7 +41,7 @@ The compiler owns all synthetic Core IDs, `{term}` / `{state, value}` wrappers, 
 | `answer_other` | Conditional | Required **only** when `answer_kind: "other"` (rejected otherwise). Accepts a shorthand string (auto-expanded to `{ name, definition, exclusion_reason }`) or the explicit 3-key object. |
 | `applies_when` | Yes | Concrete task, actor, operating phase (`prep`/`review`/`live`), and conditions where this judgment applies. |
 | `boundaries` | Recommended | Explicit stop-limit or threshold where this judgment yields or stays silent: non-empty string (or `null`). Required whenever judgment-level `exceptions` are declared. |
-| `exceptions` | Optional | Conditional carve-outs: `[{ when, statement?, then?: "waive" \| "replace_boundary", replace_boundary? }]`. Compiler creates `payload.conditions[]` (`interpreted`) with `owner_ref: {kind: "judgment", id}` (for Reader `v0.3.4` compatibility) and wires `boundary_ref` ↔ `exception_refs` bidirectionally. |
+| `exceptions` | Optional | Conditional carve-outs: `[{ when, statement?, then?: "waive" \| "replace_boundary", replace_boundary? }]`. Compiler creates `payload.conditions[]` (`interpreted`) with `owner_ref: {kind: "judgment", id}` (for `KDNA Reader v0.3.8` and historical `KDNA Reader v0.3.4` compatibility) and wires `boundary_ref` ↔ `exception_refs` bidirectionally. |
 | `misuse` | Optional | Foreseeable misapplications for this specific judgment (`string[]`). |
 | `method` | Optional | `{ term, roles: { <role>: "<text>" }, other?: { name, definition, exclusion_reason } }`. Pick a term from §4 only when genuinely grounded; leave absent or use `other` when unstated. |
 | `reasons` | Optional | Supporting rationale (`string[]`). |
@@ -50,11 +50,15 @@ The compiler owns all synthetic Core IDs, `{term}` / `{state, value}` wrappers, 
 
 ---
 
-## 3. Frozen `KDNA Reader v0.3.4` Compatibility Notes
+## 3. `KDNA Reader v0.3.8` Target & Historical `v0.3.4` Compatibility Notes
 
-CLI `0.47.7` targets Core `0.37.16` / Container `0.6.0`. When an asset will also be opened in frozen desktop **`KDNA Reader v0.3.4`**, note these exact rendering behaviors:
+CLI `0.47.7` targets Core `0.37.16` / Container `0.6.0` and active desktop **`KDNA Reader v0.3.8 (build 34)`**.
 
-| Extended Feature | CLI `0.47.7` (`read --format human` / `review`) | Frozen `KDNA Reader v0.3.4` |
+**KDNA Reader v0.3.8 (build 34)**: Active desktop Reader target. Its read and rendering path presents authored conclusions, attributions, shared declarations, relationships, exceptions, and sections directly; for `form: "rule"` and `answer_kind: "other"`, it displays the author's statement and flags the incompletely presented declaration — inspect the full declaration form through the CLI.
+
+**Historical `KDNA Reader v0.3.4` compatibility**: When an asset may also be opened in older desktop builds (historical `KDNA Reader v0.3.4` compatibility), note these exact rendering behaviors:
+
+| Extended Feature | CLI `0.47.7` (`read --format human` / `review`) | Historical `KDNA Reader v0.3.4` Compatibility |
 | --- | --- | --- |
 | `creator` (`payload.attributions` + `manifest.creator`) | Full display | Clean display in header & File tab (zero banner) |
 | `worldview`, `value_order`, `sources`, `source_refs`, `misuse` | Full display | Clean display (zero banner) |
@@ -65,9 +69,7 @@ CLI `0.47.7` targets Core `0.37.16` / Container `0.6.0`. When an asset will also
 | `answer_kind: "other"` (`answer_other`) | Full explicit open-question rendering | Shows an incomplete-rendering banner (`当前界面尚未完整呈现`) |
 | `method: "other"` (or omitted `method`) | Full clean display (`draft.js` compiles omitted `method` to `method.term: "other"` + `method.other`) | Shows an incomplete-mechanism banner (`本题还包含当前界面尚未完整呈现的机制内容。`) |
 
-For Reader v0.3.4, an authored conclusion with an explicitly grounded method displays cleanly where those choices reflect the author's judgment. Keep the actual method and any unresolved answer.
-
-**KDNA Reader v0.3.7 (build 33)**: Its read and rendering path was checked with a fixed rule and a fixed open answer. Both showed the author's statement and flagged the incompletely presented declaration. For those declarations, read the full form through the CLI.
+Across `KDNA Reader v0.3.8` (and historical `KDNA Reader v0.3.4` compatibility), an authored conclusion with an explicitly grounded method displays cleanly where those choices reflect the author's judgment. Keep the actual method and any unresolved answer.
 
 ---
 

@@ -3,7 +3,7 @@
   "suite_classification": "Agent Semantic Fidelity Observation — Decoupled from Core Format Conformance",
   "core_conformance_coupled": false,
   "synthetic_offline_fixture": true,
-  "note": "Synthetic offline fixture bundle for deterministic CI verification of RL-09 non-oracle Step 1->2 parity, adversarial trap dispositions, #26 live-fact overrides, dual-clause exceptions, descriptive-memory precedence, zero-read negative-control abstention, and planted-bomb meta-gates. Does not represent live model benchmarks.",
+  "note": "Synthetic offline fixture bundle for deterministic CI verification of benchmark integrity gate non-oracle Step 1->2 parity, adversarial trap dispositions, #26 live-fact overrides, dual-clause exceptions, descriptive-memory precedence, zero-read negative-control abstention, and planted-bomb meta-gates. Does not represent live model benchmarks.",
   "benchmark_metadata": {
     "immutable_build": {
       "build_id": "synthetic-release-governance-1.0.0-immutable",

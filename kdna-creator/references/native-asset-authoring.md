@@ -19,7 +19,7 @@ You can start from a draft and inspect the exact Core shape with `kdna compile d
 - **Exception & condition wiring**:
   - `exceptions.value[]` holds complete `Exception` objects (`id`, `statement`, `boundary_ref`, `applies_to`, `when`, `effect`), never bare ID strings.
   - Every `boundary_ref` must match a `Boundary.id` whose `exception_refs[]` lists that `Exception.id`.
-  - For judgment-level exceptions, set the referenced `ConditionDefinition.owner_ref` to `{"kind": "judgment", "id": "<judgment.id>"}` so frozen `KDNA Reader v0.3.4` resolves the trigger condition cleanly.
+  - For judgment-level exceptions, set the referenced `ConditionDefinition.owner_ref` to `{"kind": "judgment", "id": "<judgment.id>"}` so `KDNA Reader v0.3.8` resolves the trigger condition cleanly (preserving historical `KDNA Reader v0.3.4` compatibility).
 - **Dynamic `asset_capability`**: Must match all judgment `form` values (`conclusion` only → `asserted_answers`; `rule` only → `result_forming_rules`; both → `mixed`).
 - **Four-place version bump on raw revisions**: Update `manifest.version`, `manifest.judgment_version`, `payload.asset.asset_version`, and `payload.asset.judgment_version` together, using UTC timestamps (`YYYY-MM-DDTHH:MM:SSZ`), and save to a new filename.
 
