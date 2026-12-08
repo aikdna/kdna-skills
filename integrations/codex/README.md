@@ -1,7 +1,7 @@
 # KDNA with Codex
 
-Current local MCP runtime coordinates: MCP 0.8.10 / vendored CLI 0.47.5 / Core 0.37.15 / Read 0.13.9
-(contract kdna.read/0.7.0-candidate). Direct CLI authoring and reading use `@aikdna/kdna-cli@0.47.5`. Separate **Codex CLI 0.154.0** model turns
+Current local MCP runtime coordinates: MCP 0.8.11 / vendored CLI 0.47.7 / Core 0.37.16 / Read 0.13.10
+(contract kdna.read/0.7.0-candidate). Direct CLI authoring and reading use `@aikdna/kdna-cli@0.47.7`. Separate **Codex CLI 0.154.0** model turns
 have used full and task presentations to read a synthetic native public asset
 and apply its judgments. For Agent-led setup and authoring, see the
 [getting-started guide](../../docs/GETTING_STARTED.md).
@@ -20,21 +20,21 @@ bash install.sh --codex
 
 ## 2. Install or Verify the Official KDNA CLI
 
-Requires **Node.js >= 22**. Choose either the npm package (recommended for `0.47.5` authoring & reading) or the checkout's offline vendored graph (powers MCP `0.8.10`):
+Requires **Node.js >= 22**. Choose either the npm package (recommended for `0.47.7` authoring & reading) or the checkout's offline vendored graph (powers MCP `0.8.11`):
 
 ```sh
 # Option A — Run or install from npm (add --registry=https://registry.npmmirror.com only on CN timeout)
-npx -y @aikdna/kdna-cli@0.47.5 --help
+npx -y @aikdna/kdna-cli@0.47.7 --help
 # or install globally:
-npm install -g @aikdna/kdna-cli@0.47.5
+npm install -g @aikdna/kdna-cli@0.47.7
 
-# Option B — Offline verified read-only graph inside this kdna-skills checkout (CLI 0.47.5 for MCP 0.8.10)
+# Option B — Offline verified read-only graph inside this kdna-skills checkout (CLI 0.47.7 for MCP 0.8.11)
 bash install-cli.sh
 ```
 
 ## 3. Direct CLI Workflow (Recommended Default)
 
-When Codex has shell tool access, use `@aikdna/kdna-cli@0.47.5` directly for the exact file the user selected:
+When Codex has shell tool access, use `@aikdna/kdna-cli@0.47.7` directly for the exact file the user selected:
 
 ### Reading a `.kdna` Asset (`kdna-loader`)
 

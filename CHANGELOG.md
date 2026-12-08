@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.11 (2026-12-08)
+
+- Bump `@aikdna/kdna-mcp-server@0.8.11` direct runtime dependency and offline vendored graph to published `@aikdna/kdna-cli@0.47.7`, `@aikdna/kdna-core@0.37.16`, and `@aikdna/kdna-read@0.13.10` (`kdna.read/0.7.0-candidate`, same-minor forward compatible with `CLI 0.47.8+`).
+- Add Official MCP Registry ownership verification (`"mcpName": "io.github.aikdna/kdna-mcp-server"`), expanded npm discoverability `keywords`, and validated `mcp-server/server.json` (`2025-12-11` Official MCP Registry schema) packaged cleanly inside `@aikdna/kdna-mcp-server@0.8.11`.
+- Refresh `README.md` / `README.zh.md` collaboration framing (empowering Guardrail 1, moving 16-method role references out of top bullets, adding a 5th starter prompt for distilling recent experience and `preference_shift` into a reviewable `kdna diff` candidate) and align `docs/dual-layer-wiki-and-kdna.md` exemplar URL/license to canonical `code-review-system` (`Apache-2.0`).
+
 ## 0.8.10 (2026-12-07)
 
 - Align `@aikdna/kdna-mcp-server@0.8.10` minimum runtime floor and offline vendored graph to published `@aikdna/kdna-cli@0.47.5`, `@aikdna/kdna-core@0.37.15`, and `@aikdna/kdna-read@0.13.9` (`kdna.read/0.7.0-candidate`), maintaining same-minor forward compatibility (`>=0.47.5`, `>=0.37.15`, `>=0.13.9`, including `@aikdna/kdna-cli@0.47.6`) without single-commit `bindingBytes` SHA-256 lockstep.

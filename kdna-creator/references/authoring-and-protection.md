@@ -1,16 +1,16 @@
-# Authoring, Revision, Diffing & Local Protection (`@aikdna/kdna-cli@0.47.5`)
+# Authoring, Revision, Diffing & Local Protection (`@aikdna/kdna-cli@0.47.7`)
 
-Use this reference for exact CLI `0.47.5` commands (including `doctor`, `explain`, `--section`, `--mode overview`, `--budget-strategy degrade`, and `--expand-target`), atomic single-source revision & rollback discipline, multi-password `diff`, and permanently account-free offline protection.
+Use this reference for exact CLI `0.47.7` commands (including `doctor`, `explain`, `--section`, `--mode overview`, `--budget-strategy degrade`, and `--expand-target`), atomic single-source revision & rollback discipline, multi-password `diff`, and permanently account-free offline protection.
 
-> **Registry note**: Run `npx -y @aikdna/kdna-cli@0.47.5` against the official npm registry by default. Only if npm times out in Mainland China, add `--registry=https://registry.npmmirror.com`. Never use `@latest` when exact reproducibility is needed.
+> **Registry note**: Run `npx -y @aikdna/kdna-cli@0.47.7` against the official npm registry by default. Only if npm times out in Mainland China, add `--registry=https://registry.npmmirror.com`. Never use `@latest` when exact reproducibility is needed.
 
 ---
 
-## 1. CLI Surface Matrix (`0.47.5` Direct CLI & Vendored MCP `0.8.10` vs. `0.45.2` vs. `0.43.2`)
+## 1. CLI Surface Matrix (`0.47.7` Direct CLI & Vendored MCP `0.8.11` vs. `0.45.2` vs. `0.43.2`)
 
-Always inspect `kdna --help` on the Host-selected CLI entry (`0.47.5` extensions and `0.45.2` commands are not in 0.43.2):
+Always inspect `kdna --help` on the Host-selected CLI entry (`0.47.7` extensions and `0.45.2` commands are not in 0.43.2):
 
-| Capability | `@aikdna/kdna-cli@0.47.5` (Direct CLI Primary & Vendored MCP `0.8.10`) | `@aikdna/kdna-cli@0.45.2` (Older MCP `0.8.4` Graph) | `@aikdna/kdna-cli@0.43.2` (Older Checkout) |
+| Capability | `@aikdna/kdna-cli@0.47.7` (Direct CLI Primary & Vendored MCP `0.8.11`) | `@aikdna/kdna-cli@0.45.2` (Older MCP `0.8.4` Graph) | `@aikdna/kdna-cli@0.43.2` (Older Checkout) |
 | --- | --- | --- | --- |
 | Scaffold a draft | `init [--mode minimal\|interview\|works\|research] [--lang en\|zh] [--example] [--output draft.json]` (cross-domain examples) | Same flags (software-leaning examples) | Author full `{manifest, payload, members}` JSON directly |
 | Extended `kdna.draft/1` | Supports `creator`, `worldview`, `value_order`, `sources`, `source_refs`, `sections`, `relationships`, `exceptions`, `misuse`, `form: "rule"`, `answer_other` | Core draft fields only (`unknown_field` on extensions) | Not present |
@@ -27,29 +27,29 @@ Always inspect `kdna --help` on the Host-selected CLI entry (`0.47.5` extensions
 
 ---
 
-## 2. Standard Creation Workflow (`@aikdna/kdna-cli@0.47.5`)
+## 2. Standard Creation Workflow (`@aikdna/kdna-cli@0.47.7`)
 
 Follow [co-creation-craft.md](co-creation-craft.md) for discovery and Stage A -> Stage B layered review, and [draft-schema-and-methods.md](draft-schema-and-methods.md) for extended `kdna.draft/1` fields:
 
 ```sh
-npx -y @aikdna/kdna-cli@0.47.5 init --mode interview --output draft.json
-npx -y @aikdna/kdna-cli@0.47.5 validate-input draft.json --format human
-npx -y @aikdna/kdna-cli@0.47.5 create --draft draft.json --output first.kdna --allow-create
+npx -y @aikdna/kdna-cli@0.47.7 init --mode interview --output draft.json
+npx -y @aikdna/kdna-cli@0.47.7 validate-input draft.json --format human
+npx -y @aikdna/kdna-cli@0.47.7 create --draft draft.json --output first.kdna --allow-create
 ```
 
 Cold-reopen and verify in a fresh invocation before delivering to the author:
 
 ```sh
-npx -y @aikdna/kdna-cli@0.47.5 inspect first.kdna --format human
-npx -y @aikdna/kdna-cli@0.47.5 validate first.kdna --system --format human
-npx -y @aikdna/kdna-cli@0.47.5 read first.kdna --mode overview --budget-strategy degrade --allow-read --format human
-npx -y @aikdna/kdna-cli@0.47.5 review first.kdna --allow-read --output first-review.md
+npx -y @aikdna/kdna-cli@0.47.7 inspect first.kdna --format human
+npx -y @aikdna/kdna-cli@0.47.7 validate first.kdna --system --format human
+npx -y @aikdna/kdna-cli@0.47.7 read first.kdna --mode overview --budget-strategy degrade --allow-read --format human
+npx -y @aikdna/kdna-cli@0.47.7 review first.kdna --allow-read --output first-review.md
 ```
 
 Then run Tier 1 Closure & Brake Smoke Check (checking both brake arrival and closure fan-out size) on real user cases:
 
 ```sh
-npx -y @aikdna/kdna-cli@0.47.5 read first.kdna \
+npx -y @aikdna/kdna-cli@0.47.7 read first.kdna \
   --mode exact_selection --judgment-id <primary-id> --allow-read --format human
 ```
 
@@ -69,13 +69,13 @@ For every draft-born asset, **always** treat `draft.json` as the sole canonical 
    ```
 2. **Edit `draft.json`, bump `asset.version` (e.g. `1.0.0` -> `1.1.0`), and compile to a sibling candidate**:
    ```sh
-   npx -y @aikdna/kdna-cli@0.47.5 validate-input draft.json --format human
-   npx -y @aikdna/kdna-cli@0.47.5 create --draft draft.json --output active.candidate.kdna --allow-create
+   npx -y @aikdna/kdna-cli@0.47.7 validate-input draft.json --format human
+   npx -y @aikdna/kdna-cli@0.47.7 create --draft draft.json --output active.candidate.kdna --allow-create
    ```
 3. **Cold-validate candidate, check closure smoke health, and present `kdna diff` for human approval**:
    ```sh
-   npx -y @aikdna/kdna-cli@0.47.5 validate active.candidate.kdna --system --format human
-   npx -y @aikdna/kdna-cli@0.47.5 diff active.kdna active.candidate.kdna --format human
+   npx -y @aikdna/kdna-cli@0.47.7 validate active.candidate.kdna --system --format human
+   npx -y @aikdna/kdna-cli@0.47.7 diff active.kdna active.candidate.kdna --format human
    ```
    Wait for explicit human sign-off on the `diff` output (if rejected, `rm -f active.candidate.kdna` and revert `draft.json`).
 4. **Re-verify live SHA-256, archive the prior version read-only (`0400`), and switch atomically**:
@@ -88,7 +88,7 @@ For every draft-born asset, **always** treat `draft.json` as the sole canonical 
      kdna activate --restore ".kdna-archive/active-1.0.0-${PRE_SHA:0:12}.kdna" \
        --target active.kdna --format human
      ```
-   - **Portable POSIX shell recipe (`@aikdna/kdna-cli@0.47.5` / `0.47.6`)**:
+   - **Portable POSIX shell recipe (`@aikdna/kdna-cli@0.47.7` / `0.47.6`)**:
      ```sh
      NOW_SHA="$(shasum -a 256 active.kdna | awk '{print $1}')"
      [ "$NOW_SHA" = "$PRE_SHA" ] || { echo "ABORT: active.kdna changed concurrently" >&2; exit 1; }
@@ -151,15 +151,15 @@ Use `source-open` → `source-pack` **only** when revising an external `.kdna` f
 
 1. Compute the original file's SHA-256 (`--expected-a`) automatically and run:
    ```sh
-   npx -y @aikdna/kdna-cli@0.47.5 source-open first.kdna \
+   npx -y @aikdna/kdna-cli@0.47.7 source-open first.kdna \
      --expected-a sha256:<file-sha256> --allow-source --output edits.json
    ```
-2. **Large-file guardrail**: On 20+ judgment assets, `edits.json` can exceed 500 KB–1.2 MB due to derived `representation_metadata`. Mutate `edits.json` with a targeted Node script instead of loading tens of thousands of lines into chat context (preserve all existing `reasons`, `conditions`, `exceptions`, `misuse`, `relationships`, `sources`, `materials`, and `history`; bump versions in all four places: `manifest.version`, `manifest.judgment_version`, `payload.asset.asset_version`, `payload.asset.judgment_version`). CLI `0.47.5` (and `0.46.0`+) `source-pack` safely reattaches `representation_metadata` if omitted; older `0.45.2` requires keeping it intact.
+2. **Large-file guardrail**: On 20+ judgment assets, `edits.json` can exceed 500 KB–1.2 MB due to derived `representation_metadata`. Mutate `edits.json` with a targeted Node script instead of loading tens of thousands of lines into chat context (preserve all existing `reasons`, `conditions`, `exceptions`, `misuse`, `relationships`, `sources`, `materials`, and `history`; bump versions in all four places: `manifest.version`, `manifest.judgment_version`, `payload.asset.asset_version`, `payload.asset.judgment_version`). CLI `0.47.7` (and `0.46.0`+) `source-pack` safely reattaches `representation_metadata` if omitted; older `0.45.2` requires keeping it intact.
 3. Pack to a sibling candidate, run `validate --system` + `diff`, and apply the same archive + atomic `mv -f` switch after human sign-off:
    ```sh
-   npx -y @aikdna/kdna-cli@0.47.5 source-pack first.kdna --edits edits.json \
+   npx -y @aikdna/kdna-cli@0.47.7 source-pack first.kdna --edits edits.json \
      --expected-a sha256:<file-sha256> --output revised.kdna --allow-source
-   npx -y @aikdna/kdna-cli@0.47.5 diff first.kdna revised.kdna --format human
+   npx -y @aikdna/kdna-cli@0.47.7 diff first.kdna revised.kdna --format human
    ```
 
 ---
@@ -172,12 +172,12 @@ Use `source-open` → `source-pack` **only** when revising an external `.kdna` f
 
 1. **`--password-prompt` (Interactive human terminal)**: Hidden TTY prompt (asks twice to confirm on `protect`; fails closed in non-TTY scripts so automation never hangs).
    ```sh
-   npx -y @aikdna/kdna-cli@0.47.5 protect first.kdna --output locked.kdna --password-prompt
+   npx -y @aikdna/kdna-cli@0.47.7 protect first.kdna --output locked.kdna --password-prompt
    ```
 2. **`--password-env <VAR>` (Preferred for Agent shells & cross-platform Windows/macOS/Linux)**: The user exports the passphrase in their own shell environment outside chat; CLI reads `process.env[VAR]` once and fails closed if unset/empty. Avoids writing plaintext password files to disk and avoids non-interactive TTY / stdin conflicts.
    ```sh
-   npx -y @aikdna/kdna-cli@0.47.5 protect first.kdna --output locked.kdna --password-env KDNA_PASS
-   npx -y @aikdna/kdna-cli@0.47.5 read locked.kdna --mode catalog --allow-read --format human --password-env KDNA_PASS
+   npx -y @aikdna/kdna-cli@0.47.7 protect first.kdna --output locked.kdna --password-env KDNA_PASS
+   npx -y @aikdna/kdna-cli@0.47.7 read locked.kdna --mode catalog --allow-read --format human --password-env KDNA_PASS
    ```
 3. **`--password-file <0600-path>` or `--password-fd <n>` (`n >= 3`)**: Use for scripts, read-only `--session` mode, or operator-bound MCP (`kdna-mcp.mjs`). **Never pass `--password-file /dev/stdin` to `--session` or MCP**, because `stdin` carries JSONL / JSON-RPC requests. Keep password files mode `0600` and remove temporary files when done.
 
@@ -189,7 +189,7 @@ Use `source-open` → `source-pack` **only** when revising an external `.kdna` f
 - **Pre-unlock inspection**: Run `kdna inspect locked.kdna --metadata --format human` to inspect outer manifest metadata and encryption status without unlocking the payload (pass `--password-env` / `--password-prompt` / `--password-file` / `--password-fd` when unlocking for full validation or reading).
 - **Comparing encrypted revisions (`diff`)**: When both files share a passphrase, pass `--password-env <VAR>` (or `--password-prompt` / `--password-file` / `--password-fd`). When passphrases rotated between revisions (or only one file is encrypted), pass independent left/right flags:
   ```sh
-  npx -y @aikdna/kdna-cli@0.47.5 diff locked-old.kdna locked-new.kdna --format human \
+  npx -y @aikdna/kdna-cli@0.47.7 diff locked-old.kdna locked-new.kdna --format human \
     --left-password-env KDNA_OLD_PASS --right-password-env KDNA_NEW_PASS
   ```
   (`--left-password-prompt`, `--left-password-file`, `--left-password-fd`, `--right-password-prompt`, `--right-password-file`, and `--right-password-fd` are also supported.)

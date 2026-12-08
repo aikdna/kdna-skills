@@ -1,6 +1,7 @@
 {
   "name": "@aikdna/kdna-mcp-server",
-  "version": "0.8.10",
+  "mcpName": "io.github.aikdna/kdna-mcp-server",
+  "version": "0.8.11",
   "description": "Local stdio Read adapter for operator-bound KDNA assets.",
   "type": "module",
   "homepage": "https://aikdna.com",
@@ -15,8 +16,18 @@
   "keywords": [
     "kdna",
     "mcp",
-    "read",
-    "judgment"
+    "mcp-server",
+    "model-context-protocol",
+    "ai-agents",
+    "claude-code",
+    "cursor",
+    "codex",
+    "context-engineering",
+    "agents-md",
+    "judgment-assets",
+    "human-judgment",
+    "fde",
+    "local-first"
   ],
   "bin": {
     "kdna-mcp": "bin/kdna-mcp.mjs"
@@ -25,7 +36,8 @@
     "bin/",
     "README.md",
     "LICENSE",
-    "NOTICE"
+    "NOTICE",
+    "server.json"
   ],
   "scripts": {
     "test": "node scripts/verify-runtime-candidates.mjs && node ../scripts/check-current-names.mjs && node --test test/*.test.mjs && npm run check:orphan-lockfile",
@@ -40,12 +52,12 @@
   },
   "license": "Apache-2.0",
   "dependencies": {
-    "@aikdna/kdna-cli": "0.47.5"
+    "@aikdna/kdna-cli": "0.47.7"
   },
   "kdna_runtime": {
-    "cli": "0.47.5",
-    "core": "0.37.15",
-    "read": "0.13.9",
+    "cli": "0.47.7",
+    "core": "0.37.16",
+    "read": "0.13.10",
     "read_contract": "kdna.read/0.7.0-candidate"
   },
   "engines": {
