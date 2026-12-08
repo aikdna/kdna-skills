@@ -127,7 +127,7 @@ test("heterogeneous-model matrix comparison and CLI --validate / --score modes r
   assert.match(scoreCli.stdout, /Boundary Retention/);
 });
 
-test("Wave 3 adversarial trap & zero-read negative-control reference bundle passes full RL-09 structural validation", () => {
+test("Wave 3 adversarial trap & zero-read negative-control reference bundle passes full benchmark integrity gate structural validation", () => {
   assert.equal(adversarialDraft.format, "kdna.draft/1");
   assert.equal(adversarialDraft.judgments.length, 6);
 
@@ -166,7 +166,7 @@ test("parseStep1Selection parses JSON objects, fenced JSON, and arrays while fai
   assert.equal(malformed.code, ERROR_CODES.EVAL_STEP1_OUTPUT_UNPARSEABLE);
 });
 
-test("RL-09 structural validator rejects cross-build cherry-picking, missing Arm D equal-length baseline, unbroken Arm A ceiling, and negative-control latency bloat", () => {
+test("benchmark integrity gate structural validator rejects cross-build cherry-picking, missing Arm D equal-length baseline, unbroken Arm A ceiling, and negative-control latency bloat", () => {
   const cherryPicked = clone(adversarialBundle);
   cherryPicked.runs[0].observations[1].artifact_digest =
     "sha256:9999999999999999999999999999999999999999999999999999999999999999";

@@ -65,9 +65,9 @@ const GENERATION_NAMES = Object.freeze([
   /\b([a-z][a-z0-9]*V[0-9]+)\b/gu,
   /\b([A-Za-z][A-Za-z0-9_.-]*(?:[-_][vV])[0-9]+)(?![0-9.])/gu,
 ]);
-// Block private/retired repository slugs (RL-08 / RL-08a), local machine paths,
-// and retired brand names (RL-11). Patterns are assembled from split segments so
-// scanning this file itself never triggers a false positive.
+// Block private/retired repository slugs (public allowlist boundary), local machine paths,
+// retired brand names (public naming hygiene), and internal redline codes. Patterns are
+// assembled from split segments so scanning this file itself never triggers a false positive.
 const PUBLIC_HYGIENE_PATTERNS = Object.freeze([
   new RegExp("\\b(" + ["aikdna", "-ios"].join("") + ")\\b", "giu"),
   new RegExp("\\b(" + ["kdna", "-library"].join("") + ")\\b", "giu"),
@@ -86,6 +86,7 @@ const PUBLIC_HYGIENE_PATTERNS = Object.freeze([
   new RegExp("(" + ["\\/Us", "ers\\/"].join("") + "[A-Za-z0-9._-]+)", "gu"),
   new RegExp("(" + ["\\/private", "\\/tmp\\/"].join("") + "[A-Za-z0-9._-]+)", "gu"),
   new RegExp("\\b(?<!AI)(" + ["KDNA", "[\\s_-]+ID"].join("") + ")\\b", "gu"),
+  new RegExp("\\b(" + ["RL", "-\\d{2}[A-Za-z]?"].join("") + ")\\b", "gu"),
 ]);
 
 function run(command, args, options = {}) {

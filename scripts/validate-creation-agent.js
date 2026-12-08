@@ -74,7 +74,7 @@ for (const token of [
   "kdna diff",
   "--password-env",
   "--password-prompt",
-  "KDNA Reader v0.3.7",
+  "KDNA Reader v0.3.8",
 ]) {
   assert.ok(
     texts.skill.includes(token),

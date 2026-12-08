@@ -832,7 +832,7 @@ function isCatalogPrefixFallback(selectedIds, catalogOrder) {
 }
 
 /**
- * Validates a complete Wave 3 Adversarial Trap + Zero-Read Negative-Control + RL-09 Structural Benchmark Bundle.
+ * Validates a complete Wave 3 Adversarial Trap + Zero-Read Negative-Control + benchmark integrity gate structural bundle.
  */
 export function validateAdversarialBundle(bundle) {
   const errors = [];
@@ -843,13 +843,13 @@ export function validateAdversarialBundle(bundle) {
     };
   }
 
-  // 1. RL-09 Structural Benchmark Metadata Checks
+  // 1. Benchmark Integrity Gate Structural Metadata Checks
   const meta = bundle.benchmark_metadata;
   if (!isPlainObject(meta)) {
     errors.push({
       code: ERROR_CODES.EVAL_MISSING_EQUAL_LENGTH_BASELINE,
       path: "benchmark_metadata",
-      message: "benchmark_metadata is required for RL-09 structural verification",
+      message: "benchmark_metadata is required for benchmark integrity gate structural verification",
     });
     return { valid: false, errors };
   }
@@ -898,14 +898,14 @@ export function validateAdversarialBundle(bundle) {
     errors.push({
       code: ERROR_CODES.EVAL_MISSING_EQUAL_LENGTH_BASELINE,
       path: "benchmark_metadata.cross_region_models",
-      message: "RL-09 requires at least 2 cross-region model families",
+      message: "benchmark integrity gate requires at least 2 cross-region model families",
     });
   }
   if (meta.honest_ties_and_regressions_reported !== true) {
     errors.push({
       code: ERROR_CODES.EVAL_MISSING_EQUAL_LENGTH_BASELINE,
       path: "benchmark_metadata.honest_ties_and_regressions_reported",
-      message: "RL-09 requires honest_ties_and_regressions_reported: true",
+      message: "benchmark integrity gate requires honest_ties_and_regressions_reported: true",
     });
   }
 
