@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.aikdna/kdna-mcp-server",
   "title": "KDNA Read MCP Server",
-  "description": "Local read-only stdio MCP server for selectively loading human judgment graphs (.kdna) with mandatory boundary closure, conditional exceptions, and conflict brakes.",
+  "description": "Local read-only stdio MCP server for selectively loading .kdna human judgment assets.",
   "version": "0.8.11",
   "repository": {
     "url": "https://github.com/aikdna/kdna-skills",

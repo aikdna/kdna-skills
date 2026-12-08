@@ -207,6 +207,7 @@ test("source Runtime 0.8.11 binds release-ready CLI Core and Read", () => {
   assert.equal(serverManifest.$schema, "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json");
   assert.equal(serverManifest.name, pkg.mcpName);
   assert.equal(serverManifest.version, pkg.version);
+  assert.ok(typeof serverManifest.description === "string" && serverManifest.description.length > 0 && serverManifest.description.length <= 100);
   assert.equal(serverManifest.websiteUrl, pkg.homepage);
   assert.equal(serverManifest.repository?.url, "https://github.com/aikdna/kdna-skills");
   assert.equal(serverManifest.repository?.source, "github");
