@@ -72,6 +72,8 @@ Try these directly in Claude Code, Cursor, Codex, OpenCode, Copilot, or Antigrav
 
 For MCP-capable clients that prefer structured tool calls over shell execution, [`mcp-server/`](./mcp-server/README.md) (`@aikdna/kdna-mcp-server@0.8.11`, running on CLI `0.47.7`+ / Core `0.37.16`+ / Read `0.13.10`+, Official MCP Registry ID `io.github.aikdna/kdna-mcp-server`) reads from an explicit operator-bound file allowlist — exposing `kdna.overview` / `kdna.overview_all`, `kdna.catalog` / `kdna.catalog_all`, `kdna.read`, and `kdna.expand` (`handle_id` and `expand_target` with `artifact_digest` bilingual disambiguation and `budget_strategy: "degrade"`). For multiple protected files, attach each file’s `--asset-password-file` or `--asset-password-fd` immediately after its `--asset`. Host setup and architecture guides live in [`docs/GETTING_STARTED.md`](./docs/GETTING_STARTED.md), [`docs/dual-layer-wiki-and-kdna.md`](./docs/dual-layer-wiki-and-kdna.md), [`docs/host-consumption-and-streaming.md`](./docs/host-consumption-and-streaming.md), and [`integrations/`](./integrations).
 
+[![aikdna/kdna-skills MCP server](https://glama.ai/mcp/servers/aikdna/kdna-skills/badges/score.svg)](https://glama.ai/mcp/servers/aikdna/kdna-skills) — Directory listing on [Glama MCP Servers](https://glama.ai/mcp/servers/aikdna/kdna-skills).
+
 ---
 
 ## Three Built-In Collaboration Guardrails
