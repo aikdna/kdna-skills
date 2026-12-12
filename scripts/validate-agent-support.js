@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const assert = require("node:assert/strict");
 const ROOT = path.resolve(__dirname, "..");
-const tools = ["kdna.binding-status", "kdna.inspect", "kdna.overview", "kdna.overview_all", "kdna.catalog", "kdna.catalog_all", "kdna.read", "kdna.expand", "kdna.audit", "kdna.cancel"];
+const tools = ["kdna.binding-status", "kdna.inspect", "kdna.overview", "kdna.overview_all", "kdna.catalog", "kdna.catalog_all", "kdna.read", "kdna.expand", "kdna.audit", "kdna.diff", "kdna.propose", "kdna.reload", "kdna.cancel"];
 const runtime = {"mcp":"0.8.11","cli":"0.47.7","core":"0.37.16","read":"0.13.10","read_contract":"kdna.read/0.7.0-candidate","private":false,"publication":"published","publication_scope":"MCP 0.8.11 pins exact CLI 0.47.7, Core 0.37.16, and Read 0.13.10 dependencies (with same-minor forward compatibility for CLI 0.47.8+). Companion CLI/Core/Read archives were verified from the official registry."};
 const expectedLocalVerification = {"date":"2026-12-02","node_version":"22.22.3","mcp_version":"0.8.6","cli_version":"0.47.1","assets_exercised":["kdna-whitepaper-1.0.2.en.kdna","kdna-whitepaper-1.0.2.zh-CN.kdna"],"stdio_tools_verified":["kdna.binding-status","kdna.inspect","kdna.catalog","kdna.catalog_all","kdna.read","kdna.cancel"],"skill_installer_verified":true,"scope":"Local stdio MCP server, direct CLI 0.47.1 read/inspect/validate, and install.sh skill placement verified; named interactive Host UI behavior remains governed by separate Host observations."};
 const binding = {control_channel:"operator_or_trusted_launcher_OS_argv",model_tools_can_bind:false,initialize_can_bind:false,finite_assets:"bounded_explicit_argv_allowlist",max_finite_assets:16,directory_scanning:false,persistent_permission:false,transport:"local_stdio_only"};
@@ -128,6 +128,26 @@ function validateAgentSupport(root = ROOT, supplied) {
   assert.equal(pkg.private, undefined);
   assert.deepEqual(matrix.local_stdio_cli_verification,expectedLocalVerification);
   assert.deepEqual(matrix.tool_surface,tools); assert.deepEqual(matrix.binding,binding);
+  assert.deepEqual(matrix.protocol_capabilities,{
+    mcp_protocol_version:"2024-11-05",
+    advertised:{tools:{},resources:{subscribe:true,listChanged:true}},
+    resource_uris:["kdna://asset/<asset_id>/overview","kdna://asset/<asset_id>/catalog","kdna://slot/<slot_index>/overview","kdna://slot/<slot_index>/catalog"],
+    hot_refresh:"safe_stat_rotation_on_activate_with_generation_handle_invalidation",
+    proposal_write_gate:"operator_startup_flag_only_auto_apply_false",
+    local_stdio_verified:true,
+    external_host_ui_verified:false
+  });
+  assert.deepEqual(matrix.lifecycle_hooks,{
+    runner:"scripts/kdna-agent-hook.mjs",
+    runtime:"pure_nodejs_zero_bash",
+    events:["session-start","pre-tool-use","stop"],
+    lockfile:"kdna.lock",
+    action_authorized:false,
+    local_unit_tests_verified:true,
+    external_desktop_host_hooks_verified:false,
+    note:"Local pure-Node hook runner and stdio resource/proposal/diff/reload behavior verified locally; external desktop Host hook execution and MCP resource subscription UI remain unverified on external Hosts."
+  });
+  if (fs.existsSync(path.join(root,"scripts"))) assert.ok(fs.statSync(path.join(root,matrix.lifecycle_hooks.runner)).isFile());
   assert.deepEqual(matrix.evidence_dimensions,dimensions);
   assert.deepEqual(matrix.presentation,presentation);
   assert.equal(matrix.evidence_scope,evidenceScope);

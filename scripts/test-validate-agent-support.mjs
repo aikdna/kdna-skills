@@ -37,7 +37,10 @@ test("support guide validator rejects authority or delivery escalation",async t=
     m=>m.evidence_dimensions.audit_named_model_use="passed",
     m=>m.agents[0].truncation_observation.result="ready follow-up read",
     m=>m.presentation.named_host_evidence.audit_named_model_use="passed",
-    m=>m.evidence_scope="All Hosts certified"
+    m=>m.evidence_scope="All Hosts certified",
+    m=>m.protocol_capabilities.external_host_ui_verified=true,
+    m=>m.lifecycle_hooks.external_desktop_host_hooks_verified=true,
+    m=>m.lifecycle_hooks.action_authorized=true
   ];
   for(const [index,change] of cases.entries()) await t.test("rejects changed claim "+index,()=>{
     const m=structuredClone(original); change(m);

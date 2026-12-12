@@ -136,6 +136,33 @@ Windows (`%USERPROFILE%\.config\opencode\opencode.json`, using `npx.cmd` or `C:\
 
 ### MCP Boundaries and Presentation Modes
 
-No model-supplied path or initialize approval can create a binding. Do not let the model rewrite launch arguments or automatically pick files. Read `kdna.catalog` once, then request the task's required `judgment_ids` together in one `kdna.read` with an explicit budget. Expand only using an actual issued handle when the task needs that detail. `kdna.inspect` is technical only. `kdna.cancel` ends further use and closes the binding; switching assets or opening a revised file requires a new operator-controlled launch.
+No model-supplied path or initialize approval can create a binding. Do not let the model rewrite launch arguments or automatically pick files. Read `kdna.catalog` once, then request the task's required `judgment_ids` together in one `kdna.read` with an explicit budget. Expand only using an actual issued handle when the task needs that detail. `kdna.inspect` is technical only. `kdna.cancel` ends further use and closes the binding; switching assets requires a new operator-controlled launch, while atomic replacements of an already-bound `--asset` via `kdna activate` hot-refresh safely via `kdna.reload` / `resources/subscribe` (`notifications/resources/updated`) and invalidate prior-generation handles.
+
+The server also advertises read-only MCP `resources` (`kdna://asset/<asset_id>/overview`, `kdna://asset/<asset_id>/catalog`), read-only `kdna.diff`, and non-destructive `kdna.propose` (`auto_apply_allowed: false`; writes `.proposal.json` only when `--proposal-out-dir` was explicitly configured at startup).
 
 For `kdna.catalog`, `kdna.read` and `kdna.expand`, omitted `presentation` returns the installed Read package's body view (authored content plus one fingerprint, supporting optional `budget_strategy: "degrade"`); for whole-asset/meta questions use `kdna.overview` or `kdna.overview_all`; when Read cannot project, the default is the complete official envelope, and an explicit `presentation: "body"` is refused. Explicit `presentation: "task"` requires `view_budget_bytes` in addition to the unchanged official `budget_bytes`; full and body reject the view budget. Task mode supplies the adapter's `kdna.mcp.task-presentation/0.1.0` representation: read all canonical content, states, `verification_summary` and external `content_aliases`; do not treat alias placeholders as missing author content. Expand accepts exactly one of `handle`, `handle_ref`, `handle_id`, or `expand_target` (with optional `asset_id` and `artifact_digest`). `kdna.audit` accepts only `audit_ref` and `budget_bytes` to retrieve one exact past full result; it adds no read permission or fresh verification. References are bound to the same live process/snapshot/asset/tuple/Host epoch and expire within 60 seconds, no later than the original expiry for short handles. See [presentation and capacity details](../../mcp-server/README.md#optional-task-presentation-and-exact-audit). Named Host delivery and semantic adoption on this Host remain unassessed in [`docs/agent-support-matrix.json`](../../docs/agent-support-matrix.json).
+
+## 5. Cross-Platform Lifecycle Hooks & `kdna.lock` (Zero-Bash)
+
+Use [`scripts/kdna-agent-hook.mjs`](../../scripts/kdna-agent-hook.mjs) (pure Node.js `>= 22`, zero bash; works on macOS, Linux, and Windows) with a project-level `kdna.lock` manifest:
+
+```json
+{
+  "schema": "kdna.lock/1.0.0",
+  "asset_id": "asset:team-standards",
+  "asset_version": "1.0.0",
+  "file": "./team-standards.kdna",
+  "artifact_digest": "sha256:<64-hex>",
+  "proposal_dir": ".kdna-proposals"
+}
+```
+
+Invoke the hook runner directly from OpenCode plugins or wrapper scripts (macOS/Linux/Windows):
+
+```sh
+node /absolute/installed/kdna-skills/scripts/kdna-agent-hook.mjs session-start --cwd .
+node /absolute/installed/kdna-skills/scripts/kdna-agent-hook.mjs pre-tool-use --cwd . --tool Bash --command "git push"
+node /absolute/installed/kdna-skills/scripts/kdna-agent-hook.mjs stop --cwd .
+```
+
+Hooks emit structured `additionalContext` / `systemMessage` reminders only (`action_authorized: false`); external Host hook execution remains unassessed in [`docs/agent-support-matrix.json`](../../docs/agent-support-matrix.json).
