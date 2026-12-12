@@ -6,15 +6,17 @@ import { fileURLToPath } from "node:url";
 
 const MAX_STDIN_BYTES = 1024 * 1024;
 const MAX_LOCK_BYTES = 1024 * 1024;
+const MAX_LOCK_ASSETS = 16;
 const MAX_ASSET_BYTES = 64 * 1024 * 1024;
 const MAX_SIDECAR_BYTES = 2 * 1024 * 1024;
 const DIGEST_RE = /^sha256:[0-9a-f]{64}$/i;
 const RAW_HEX_RE = /^[0-9a-f]{64}$/i;
+const CONTROL_CHAR_RE = /[\u0000-\u001f\u007f]/u;
 
 const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
 
 export function hasTraversalSegment(rawPath) {
-  if (typeof rawPath !== "string" || rawPath.length === 0 || rawPath.length > 4096 || rawPath.includes("\0")) {
+  if (typeof rawPath !== "string" || rawPath.length === 0 || rawPath.length > 4096 || CONTROL_CHAR_RE.test(rawPath)) {
     return true;
   }
   return rawPath.split(/[\\/]/u).includes("..");
@@ -25,7 +27,7 @@ export function isWindowsPathShape(rawPath) {
 }
 
 export function normalizeHookPath(rawPath, platform = process.platform) {
-  if (typeof rawPath !== "string" || rawPath.length === 0 || rawPath.length > 4096 || rawPath.includes("\0")) {
+  if (typeof rawPath !== "string" || rawPath.length === 0 || rawPath.length > 4096 || CONTROL_CHAR_RE.test(rawPath)) {
     return "";
   }
   const winMode = platform === "win32" || isWindowsPathShape(rawPath);
@@ -100,18 +102,42 @@ export function loadKdnaLock(cwd, explicitLockPath = null) {
     return { found: true, valid: false, lockPath, error: "KDNA_LOCK_TOO_LARGE", message: "kdna.lock exceeds 1 MiB.", entries: [], proposalDir: null };
   }
 
+  let rawText;
+  let fd;
+  try {
+    fd = fs.openSync(lockPath, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0));
+    const opened = fs.fstatSync(fd);
+    if (!opened.isFile() || opened.dev !== stat.dev || opened.ino !== stat.ino || opened.size !== stat.size || opened.size > MAX_LOCK_BYTES) {
+      return { found: true, valid: false, lockPath, error: "KDNA_LOCK_SYMLINK_REFUSED", message: "Refusing symlink or changed kdna.lock file.", entries: [], proposalDir: null };
+    }
+    rawText = fs.readFileSync(fd, "utf8");
+  } catch (err) {
+    if (err?.code === "ELOOP") {
+      return { found: true, valid: false, lockPath, error: "KDNA_LOCK_SYMLINK_REFUSED", message: "Refusing symlink kdna.lock file.", entries: [], proposalDir: null };
+    }
+    return { found: true, valid: false, lockPath, error: "KDNA_LOCK_UNREADABLE", message: `Cannot read kdna.lock: ${err?.code ?? "error"}`, entries: [], proposalDir: null };
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
+  }
+
   let parsed;
   try {
-    parsed = JSON.parse(fs.readFileSync(lockPath, "utf8"));
+    parsed = JSON.parse(rawText);
   } catch {
     return { found: true, valid: false, lockPath, error: "KDNA_LOCK_INVALID_JSON", message: "kdna.lock contains invalid JSON.", entries: [], proposalDir: null };
   }
   if (!isObject(parsed)) {
     return { found: true, valid: false, lockPath, error: "KDNA_LOCK_INVALID", message: "kdna.lock must be a JSON object.", entries: [], proposalDir: null };
   }
+  if (Object.hasOwn(parsed, "schema") && parsed.schema !== "kdna.lock/1.0.0") {
+    return { found: true, valid: false, lockPath, error: "KDNA_LOCK_INVALID_SCHEMA", message: `Unsupported kdna.lock schema: ${String(parsed.schema)} (expected "kdna.lock/1.0.0").`, entries: [], proposalDir: null };
+  }
 
   let proposalDir = null;
   if (typeof parsed.proposal_dir === "string" && parsed.proposal_dir.trim().length > 0) {
+    if (hasTraversalSegment(parsed.proposal_dir)) {
+      return { found: true, valid: false, lockPath, error: "KDNA_LOCK_PATH_TRAVERSAL", message: "kdna.lock proposal_dir contains an invalid path or '..' traversal segment.", entries: [], proposalDir: null };
+    }
     try {
       proposalDir = resolveLockTargetPath(cwd, parsed.proposal_dir.trim());
     } catch {
@@ -125,6 +151,9 @@ export function loadKdnaLock(cwd, explicitLockPath = null) {
   if (rawEntries.length === 0) {
     return { found: true, valid: false, lockPath, error: "KDNA_LOCK_EMPTY", message: "kdna.lock does not declare any locked .kdna file.", entries: [], proposalDir };
   }
+  if (rawEntries.length > MAX_LOCK_ASSETS) {
+    return { found: true, valid: false, lockPath, error: "KDNA_LOCK_TOO_MANY_ASSETS", message: `kdna.lock declares ${rawEntries.length} assets (maximum ${MAX_LOCK_ASSETS}).`, entries: [], proposalDir };
+  }
 
   const entries = [];
   for (const item of rawEntries) {
@@ -134,6 +163,9 @@ export function loadKdnaLock(cwd, explicitLockPath = null) {
     const rawFile = item.file ?? item.path ?? item.asset;
     if (typeof rawFile !== "string" || rawFile.trim().length === 0) {
       return { found: true, valid: false, lockPath, error: "KDNA_LOCK_MISSING_FILE", message: "kdna.lock entry is missing a file path.", entries: [], proposalDir };
+    }
+    if (hasTraversalSegment(rawFile)) {
+      return { found: true, valid: false, lockPath, error: "KDNA_LOCK_PATH_TRAVERSAL", message: `kdna.lock entry "${rawFile}" contains an invalid path, control character, or '..' traversal segment.`, entries: [], proposalDir };
     }
     let resolvedFile;
     try {
@@ -161,18 +193,26 @@ export function loadKdnaLock(cwd, explicitLockPath = null) {
     let status = "ok";
     let observedDigest = null;
     try {
-      if (!fs.existsSync(resolvedFile)) {
-        status = "missing";
-      } else {
-        const hashed = sha256File(resolvedFile);
-        if (hashed.error) {
-          status = hashed.error;
+      let fileStat = null;
+      try {
+        fileStat = fs.lstatSync(resolvedFile);
+      } catch (statErr) {
+        status = statErr?.code === "ENOENT" ? "missing" : "unreadable";
+      }
+      if (fileStat) {
+        if (fileStat.isSymbolicLink()) {
+          status = "symlink_refused";
         } else {
-          observedDigest = hashed.digest;
-          if (declaredDigest && observedDigest !== declaredDigest) {
-            status = "digest_mismatch";
-          } else if (!declaredDigest) {
-            status = "ok_unhashed";
+          const hashed = sha256File(resolvedFile);
+          if (hashed.error) {
+            status = hashed.error;
+          } else {
+            observedDigest = hashed.digest;
+            if (declaredDigest && observedDigest !== declaredDigest) {
+              status = "digest_mismatch";
+            } else if (!declaredDigest) {
+              status = "ok_unhashed";
+            }
           }
         }
       }
@@ -205,17 +245,26 @@ export function loadKdnaLock(cwd, explicitLockPath = null) {
 const HIGH_RISK_RULES = Object.freeze([
   {
     category: "git_push",
-    pattern: /\bgit\s+(?:-[^\s]+\s+)*push\b/i,
+    pattern: /\bgit\s+(?:(?:-[cC]|--git-dir|--work-tree|--namespace|--config-env)\s+(?:"[^"]*"|'[^']*'|\S+)\s+|-[^\s]+\s+)*push\b/i,
     label: "git push",
   },
   {
     category: "recursive_force_delete",
-    pattern: /(?:\brm\s+(?:-[a-zA-Z]*r[a-zA-Z]*f|-[a-zA-Z]*f[a-zA-Z]*r|--recursive\b.*\B--force\b|--force\b.*\B--recursive\b|-rf\b)|\bRemove-Item\b[^\r\n]*-Recurse[^\r\n]*-Force|\brmdir\s+\/s\b|\bdel\s+\/f\s+\/s\b)/i,
+    pattern: new RegExp(
+      [
+        String.raw`\brm\s+(?:-[a-zA-Z]*r[a-zA-Z]*f|-[a-zA-Z]*f[a-zA-Z]*r)(?=\s|$)`,
+        String.raw`\brm\b[^;\r\n&|]*(?:(?:^|\s)(?:-[a-zA-Z]*r[a-zA-Z]*|--recursive)(?=\s|$)[^;\r\n&|]*\s(?:-[a-zA-Z]*f[a-zA-Z]*|--force)(?=\s|$)|(?:^|\s)(?:-[a-zA-Z]*f[a-zA-Z]*|--force)(?=\s|$)[^;\r\n&|]*\s(?:-[a-zA-Z]*r[a-zA-Z]*|--recursive)(?=\s|$))`,
+        String.raw`\bRemove-Item\b[^;\r\n&|]*(?:-Recurse\b[^;\r\n&|]*-Force\b|-Force\b[^;\r\n&|]*-Recurse\b)`,
+        String.raw`\brmdir\b[^;\r\n&|]*\s\/s(?=\s|$)`,
+        String.raw`\bdel\b[^;\r\n&|]*(?:\s\/f\b[^;\r\n&|]*\s\/s\b|\s\/s\b[^;\r\n&|]*\s\/f\b)`,
+      ].join("|"),
+      "i",
+    ),
     label: "recursive force delete",
   },
   {
     category: "destructive_sql",
-    pattern: /\b(?:DROP\s+(?:TABLE|DATABASE|SCHEMA|INDEX)|TRUNCATE\s+TABLE)\b|\bDELETE\s+FROM\b(?![\s\S]*\bWHERE\b)/i,
+    pattern: /\b(?:DROP\s+(?:TABLE|DATABASE|SCHEMA|INDEX)|TRUNCATE\s+TABLE)\b|\bDELETE\s+FROM\b(?![^;]*\bWHERE\b)/i,
     label: "destructive SQL operation",
   },
   {
@@ -384,9 +433,15 @@ export function runPreToolUse({ cwd = process.cwd(), lockPath = null, payload = 
 
 export function runStop({ cwd = process.cwd(), lockPath = null, proposalDir = null } = {}) {
   const lock = loadKdnaLock(cwd, lockPath);
-  const targetDir = proposalDir
-    ? path.resolve(cwd, proposalDir)
-    : (lock.proposalDir ?? path.join(cwd, ".kdna-proposals"));
+  let targetDir;
+  if (proposalDir !== null && proposalDir !== undefined && proposalDir !== "") {
+    if (hasTraversalSegment(proposalDir)) {
+      throw new Error("KDNA_HOOK_PATH_TRAVERSAL");
+    }
+    targetDir = resolveLockTargetPath(cwd, proposalDir);
+  } else {
+    targetDir = lock.proposalDir ?? path.join(cwd, ".kdna-proposals");
+  }
 
   const pendingProposals = [];
   const invalidSidecars = [];
@@ -407,12 +462,25 @@ export function runStop({ cwd = process.cwd(), lockPath = null, proposalDir = nu
       try {
         const stat = fs.lstatSync(full);
         if (stat.isSymbolicLink() || !stat.isFile() || stat.size > MAX_SIDECAR_BYTES) continue;
-        const doc = JSON.parse(fs.readFileSync(full, "utf8"));
+        let rawSidecar;
+        let sidecarFd;
+        try {
+          sidecarFd = fs.openSync(full, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0));
+          const opened = fs.fstatSync(sidecarFd);
+          if (!opened.isFile() || opened.dev !== stat.dev || opened.ino !== stat.ino || opened.size !== stat.size || opened.size > MAX_SIDECAR_BYTES) {
+            continue;
+          }
+          rawSidecar = fs.readFileSync(sidecarFd, "utf8");
+        } finally {
+          if (sidecarFd !== undefined) fs.closeSync(sidecarFd);
+        }
+        const doc = JSON.parse(rawSidecar);
         if (!isObject(doc)) continue;
         if (doc.schema === "kdna.proposal/1.0.0") {
           const autoApplyBlocked = doc.auto_apply_allowed === false && !Object.hasOwn(doc, "confirmation_record");
           if (!autoApplyBlocked) {
             invalidSidecars.push({ file: entry.name, reason: "INVALID_PROPOSAL_SAFETY_GATE" });
+            continue;
           }
           pendingProposals.push({
             file: entry.name,

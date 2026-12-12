@@ -8,6 +8,7 @@ import {
   bindOperatorInput,
   hasTraversalSegment,
   normalizeOperatorPath,
+  resolvePinnedDirectory,
 } from "../bin/operator-binding.mjs";
 import { buildChildEnv } from "../bin/read-session.mjs";
 import { makeCanonicalTempRoot } from "./support/canonical-temp-root.mjs";
@@ -141,4 +142,36 @@ test("read-session buildChildEnv preserves Windows mixed-case runtime vars while
   assert.equal(sanitized.HOME, ["/Users", "/author"].join(""));
   assert.equal(sanitized.NPM_TOKEN, undefined);
   assert.equal(sanitized.OPENAI_API_KEY, undefined);
+});
+
+test("resolvePinnedDirectory rejects symlinked leaf directories while allowing canonical paths, and hot-reload refuses regular-to-symlink swap", (t) => {
+  const fixtureRoot = makeCanonicalTempRoot("kdna-pin-symlink-");
+  t.after(() => fs.rmSync(fixtureRoot, { recursive: true, force: true }));
+
+  const realDir = path.join(fixtureRoot, "out");
+  const symDir = path.join(fixtureRoot, "sym-out");
+  fs.mkdirSync(realDir, { mode: 0o700 });
+  fs.symlinkSync(realDir, symDir, "dir");
+
+  assert.equal(resolvePinnedDirectory(realDir), fs.realpathSync(realDir));
+  assert.throws(() => resolvePinnedDirectory(symDir), (err) => err.code === "MCP_BINDING_INVALID");
+  assert.throws(() => resolvePinnedDirectory(symDir + path.sep), (err) => err.code === "MCP_BINDING_INVALID");
+
+  // Regular bound file replaced on disk by a symlink pointing to another .kdna file must fail closed on checkDiskChange
+  const liveFile = path.join(fixtureRoot, "live.kdna");
+  const otherDir = path.join(fixtureRoot, "elsewhere");
+  fs.mkdirSync(otherDir, { mode: 0o700 });
+  const otherFile = path.join(otherDir, "other.kdna");
+  fs.copyFileSync(path.join(fixtures, "graph-cross.kdna"), liveFile);
+  fs.copyFileSync(path.join(fixtures, "graph-asset.kdna"), otherFile);
+
+  const binding = bindOperatorInput(["--asset", liveFile, "--allow-read"]);
+  try {
+    assert.equal(binding.assets[0].checkDiskChange().status, "unchanged");
+    fs.rmSync(liveFile);
+    fs.symlinkSync(otherFile, liveFile);
+    assert.equal(binding.assets[0].checkDiskChange({ force: true }).status, "unavailable");
+  } finally {
+    binding.close();
+  }
 });

@@ -60,6 +60,8 @@ jobs:
       - run: node --test scripts/test-validate-agent-support.mjs
       - run: node scripts/validate-creation-agent.js
       - run: node --test scripts/test-install-sh.mjs
+      - run: node --test scripts/test-install-cross-platform.mjs
+      - run: node --test scripts/test-kdna-agent-hook.mjs
       - run: node --test scripts/test-check-commit-emails.mjs
       - run: node --test kdna-creator/scripts/native-asset-review.test.mjs
       - run: node --test evals/boundary-fidelity/eval.test.mjs

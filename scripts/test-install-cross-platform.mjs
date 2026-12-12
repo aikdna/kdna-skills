@@ -241,6 +241,56 @@ test("install-cross-platform.mjs generates OS-specific MCP snippets and merges J
     assert.throws(() => mergeMcpConfigFile(badJsonPath, winWorkBuddy), (err) => err.code === "INSTALL_INVALID_JSON");
     assert.equal(fs.readFileSync(badJsonPath, "utf8"), "{ not valid json");
     assert.equal(fs.existsSync(path.join(skillDir, "kdna-loader", "SKILL.md")), true);
+
+    // Cross-generating win32 on POSIX must emit portable npx.cmd without local POSIX->UNC path leakage
+    if (process.platform !== "win32") {
+      assert.equal(updated.mcpServers.kdna.command, "npx.cmd");
+      assert.ok(!updated.mcpServers.kdna.args.some(arg => arg.startsWith("\\\\")));
+      const crossWin = buildMcpConfigSnippet({
+        hostId: "claude",
+        platform: "win32",
+        assets: ["C:\\Users\\author\\work.kdna"],
+        allowRead: true,
+      });
+      assert.equal(crossWin.entry.command, "npx.cmd");
+      assert.ok(!crossWin.entry.args.some(arg => arg.startsWith("\\\\")));
+    }
+
+    // mergeMcpConfigFile writes a .bak backup of the pre-existing file and refuses symlinked parent dirs
+    assert.equal(fs.existsSync(`${wbConfig}.bak`), true);
+    assert.deepEqual(JSON.parse(fs.readFileSync(`${wbConfig}.bak`, "utf8")).mcpServers.kdna, undefined);
+
+    const realParent = path.join(tmpRoot, "real-parent");
+    const symParent = path.join(tmpRoot, "sym-parent");
+    fs.mkdirSync(realParent, { recursive: true });
+    fs.symlinkSync(realParent, symParent, "dir");
+    assert.throws(
+      () => mergeMcpConfigFile(path.join(symParent, "mcp.json"), winWorkBuddy),
+      (err) => err.code === "INSTALL_SYMLINK_REFUSED",
+    );
+    assert.throws(
+      () => mergeMcpConfigFile(path.join(symParent, "nested", "mcp.json"), winWorkBuddy),
+      (err) => err.code === "INSTALL_SYMLINK_REFUSED",
+    );
+
+    // Legacy orphan pruning must refuse symlinks before fs.rmSync
+    const orphanTarget = path.join(tmpRoot, "precious.txt");
+    fs.writeFileSync(orphanTarget, "DO_NOT_DELETE\n", "utf8");
+    const orphanSymBase = path.join(tmpRoot, "orphan-sym-skills");
+    fs.mkdirSync(path.join(orphanSymBase, "kdna-loader", "references"), { recursive: true });
+    fs.symlinkSync(orphanTarget, path.join(orphanSymBase, "kdna-loader", "references", "current-cli-binding.json"));
+    const orphanSymRes = runNodeInstaller(["--dir", orphanSymBase, "--only", "loader", "--upgrade"]);
+    assert.equal(orphanSymRes.status, 2);
+    assert.match(orphanSymRes.stderr, /symlink \(refused\)/);
+    assert.equal(fs.readFileSync(orphanTarget, "utf8"), "DO_NOT_DELETE\n");
+
+    // Static checks on install.ps1 hardening (dangling symlink detection, pre-prune reparse check, backticks, ExecutionPolicy)
+    const ps1 = fs.readFileSync(path.join(REPO_ROOT, "install.ps1"), "utf8");
+    assert.match(ps1, /Get-Item -LiteralPath \$cur -Force -ErrorAction SilentlyContinue/);
+    assert.match(ps1, /Assert-NotReparsePoint \$SkillBase \$rel\r?\n\s*\$dst = Join-Path \$SkillBase \(\$rel -replace "\/", "\\"\)\r?\n\s*Remove-Item/);
+    assert.match(ps1, /Write-Host 'an asset\. Use `@aikdna\/kdna-cli@0\.47\.7`/);
+    assert.match(ps1, /-ExecutionPolicy Bypass/);
+    assert.ok(!winCodex.content.includes("required = true"));
   } finally {
     fs.rmSync(tmpRoot, { recursive: true, force: true });
   }

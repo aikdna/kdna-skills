@@ -1479,7 +1479,7 @@ test("kdna.propose builds and validates kdna.proposal/1.0.0 non-destructively an
   assert.equal(Buffer.compare(fs.readFileSync(assetPath), originalBytes), 0);
   await sWithDir.close();
 
-  // 3. Invalid --proposal-out-dir fails startup with exit 2
+  // 3. Invalid --proposal-out-dir fails startup with exit 2 (including symlinked directory)
   const linkOut = path.join(tempRoot, "link-out");
   fs.symlinkSync(outDir, linkOut);
   for (const badDir of [
@@ -1487,8 +1487,106 @@ test("kdna.propose builds and validates kdna.proposal/1.0.0 non-destructively an
     `${outDir}${path.sep}..${path.sep}proposals`,
     path.join(tempRoot, "does-not-exist"),
     assetPath,
+    linkOut,
+    linkOut + path.sep,
   ]) {
     const bad = launch(t, { argv: ["--asset", assetPath, "--allow-read", "--proposal-out-dir", badDir] });
     await bad.close(2);
   }
+});
+
+test("concurrent reads and kdna.diff survive kdna activate hot-refresh without MCP_READ_CANCELLED or generation contamination", async t => {
+  const tempRoot = makeCanonicalTempRoot("agent-stdio-hot-refresh-stress-");
+  t.after(() => fs.rmSync(tempRoot, { recursive: true, force: true }));
+  const seed = JSON.parse(fs.readFileSync(path.join(fixtures, "seed.authored.json"), "utf8"));
+  const initialAuthored = path.join(tempRoot, "initial.authored.json");
+  const updatedAuthored = path.join(tempRoot, "updated.authored.json");
+  const liveFile = path.join(tempRoot, "live.kdna");
+  const siblingFile = path.join(tempRoot, "sibling.kdna");
+  const candidateFile = path.join(tempRoot, "candidate.kdna");
+  const archiveDir = path.join(tempRoot, ".kdna-archive");
+
+  fs.writeFileSync(initialAuthored, JSON.stringify(seed));
+  assert.equal(spawnSync(process.execPath, [cli, "create", initialAuthored, "--output", liveFile, "--allow-create"], { encoding: "utf8", timeout: 30000 }).status, 0);
+  fs.copyFileSync(path.join(fixtures, "graph-asset.kdna"), siblingFile);
+
+  const nextSeed = structuredClone(seed);
+  nextSeed.manifest.version = "1.0.1";
+  nextSeed.payload.asset.asset_version = "1.0.1";
+  nextSeed.payload.judgments[0].focus = "Hot-refreshed focus under concurrent read stress.";
+  fs.writeFileSync(updatedAuthored, JSON.stringify(nextSeed));
+  assert.equal(spawnSync(process.execPath, [cli, "create", updatedAuthored, "--output", candidateFile, "--allow-create"], { encoding: "utf8", timeout: 30000 }).status, 0);
+
+  const s = launch(t, { argv: ["--asset", liveFile, "--asset", siblingFile, "--allow-read"] });
+  await s.initialize();
+
+  // Prime slot 0 & slot 1 and capture generation-1 task audit_ref & handle_ref
+  const catAll1 = decoded(await s.call("kdna.catalog_all", {}));
+  assert.equal(catAll1.status, "catalog_all");
+  const jid0 = catAll1.assets[0].catalog.content.catalog[0].judgment_id;
+  const selGen1 = { asset_id: "asset:bytes", asset_version: "1.0.0", judgment_id: jid0 };
+  const task1 = decoded(await s.call("kdna.read", { ...budget, selection: selGen1, presentation: "task", view_budget_bytes: 1000000 }));
+  assert.equal(task1.status, "ready");
+  const gen1AuditRef = task1.audit.audit_ref;
+
+  // Verify failed kdna.catalog_all(presentation:"task", tiny view_budget_bytes) does NOT wipe sibling live audit_ref
+  const failedTaskAll = await s.call("kdna.catalog_all", { ...budget, presentation: "task", view_budget_bytes: 50 });
+  assert.equal(failedTaskAll.result.isError, true);
+  assert.equal(decoded(failedTaskAll).code, "MCP_TASK_VIEW_BUDGET_EXCEEDED");
+  const auditStillLive = await s.call("kdna.audit", { ...budget, audit_ref: gen1AuditRef });
+  assert.notEqual(auditStillLive.result.isError, true, "catalog_all task budget failure must not wipe live sibling audit_ref");
+  assert.equal(decoded(auditStillLive).envelope.asset.asset_version, "1.0.0");
+
+  // Launch concurrent healthy reads + kdna.diff + an invalid-selection sibling request while activating candidate on disk
+  const inFlightReads = [
+    s.call("kdna.read", { ...budget, selection: selGen1 }),
+    s.call("kdna.catalog", { ...budget, asset_id: "asset:bytes" }),
+    s.call("kdna.diff", { base_slot_index: 0, target_slot_index: 1 }),
+    s.call("kdna.read", { ...budget, selection: { asset_id: "asset:bytes", asset_version: "1.0.0", judgment_id: "j:nonexistent-sibling" } }),
+  ];
+
+  // Atomically replace liveFile via official CLI `kdna activate` while reads & diff are in flight
+  const actRun = spawnSync(
+    process.execPath,
+    [cli, "activate", candidateFile, "--target", liveFile, "--archive-dir", archiveDir],
+    { encoding: "utf8", timeout: 30000 },
+  );
+  assert.equal(actRun.status, 0, actRun.stderr || actRun.stdout);
+
+  // Concurrently issue explicit kdna.reload + follow-up catalog read
+  const reloadP = s.call("kdna.reload");
+  const postCatalogP = s.call("kdna.catalog", { ...budget, asset_id: "asset:bytes" });
+
+  const [r1, r2, diffR, badSiblingR, reloadR, postCatR] = await Promise.all([...inFlightReads, reloadP, postCatalogP]);
+
+  // Zero spurious MCP_READ_CANCELLED on healthy in-flight reads or diff
+  for (const [label, resp] of [["r1", r1], ["r2", r2], ["diffR", diffR], ["postCatR", postCatR]]) {
+    const val = decoded(resp);
+    assert.notEqual(val.code, "MCP_READ_CANCELLED", `${label} must not fail with spurious MCP_READ_CANCELLED: ${JSON.stringify(val)}`);
+    assert.notEqual(val.code, "MCP_CLI_UNAVAILABLE", `${label} must not lose snapshot file mid-flight: ${JSON.stringify(val)}`);
+  }
+  // r2 (catalog) and diffR must succeed cleanly on either generation 1 or generation 2
+  assert.notEqual(r2.result.isError, true, JSON.stringify(r2));
+  assert.notEqual(diffR.result.isError, true, JSON.stringify(diffR));
+  assert.equal(decoded(diffR).format, "kdna.diff/1");
+  // Invalid sibling request returns its own selection error without poisoning healthy reads
+  assert.equal(badSiblingR.result.isError, true);
+  assert.notEqual(decoded(badSiblingR).code, "MCP_READ_CANCELLED");
+
+  // Reload rotated cleanly to generation 2 (whether triggered by reload itself or an interleaved request)
+  assert.notEqual(reloadR.result.isError, true, JSON.stringify(reloadR));
+  const statusAfter = decoded(await s.call("kdna.binding-status"));
+  assert.equal(statusAfter.bound_assets[0].generation, 2);
+
+  // Generation 2 identity and content must be uncontaminated (version 1.0.1, NOT overwritten back to 1.0.0)
+  const catGen2 = bodyView(await s.call("kdna.catalog", { ...budget, asset_id: "asset:bytes" }));
+  assert.equal(catGen2.fingerprint.asset.asset_version, "1.0.1");
+  assert.match(catGen2.content.catalog[0].focus, /Hot-refreshed focus under concurrent read stress/);
+  const ovGen2 = decoded(await s.call("kdna.overview", { asset_id: "asset:bytes" }));
+  assert.equal(ovGen2.asset.asset_version, "1.0.1");
+
+  // Generation 1 audit_ref MUST remain invalidated across generation 2
+  assert.equal(decoded(await s.call("kdna.audit", { ...budget, audit_ref: gen1AuditRef })).code, "MCP_REFERENCE_UNAVAILABLE");
+
+  await s.close();
 });

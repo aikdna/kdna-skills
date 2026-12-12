@@ -34,6 +34,8 @@ function Write-KdnaErr([string]$Message) {
 function Show-Usage {
   @"
 Usage: .\install.ps1 TARGET [-Only both|loader|creator] [-Check | -Upgrade | -Force] [-McpConfig]
+       powershell -ExecutionPolicy Bypass -File .\install.ps1 TARGET [options]
+       (use -ExecutionPolicy Bypass on default Windows Restricted execution policy setups)
 
 Install, check, or upgrade kdna-loader and kdna-creator (with references/,
 scripts/, and agents/) in one explicitly selected Host skills directory on Windows:
@@ -162,8 +164,8 @@ foreach ($rel in $RelFiles) {
 }
 
 function Assert-NotReparsePoint([string]$BaseDir, [string]$RelPath) {
-  if (Test-Path -LiteralPath $BaseDir) {
-    $baseItem = Get-Item -LiteralPath $BaseDir -Force
+  $baseItem = Get-Item -LiteralPath $BaseDir -Force -ErrorAction SilentlyContinue
+  if ($null -ne $baseItem) {
     if ($baseItem.Attributes -band [IO.FileAttributes]::ReparsePoint) {
       Write-KdnaErr "Destination skills root is a symlink/junction (refused): $BaseDir"
       exit 2
@@ -173,8 +175,8 @@ function Assert-NotReparsePoint([string]$BaseDir, [string]$RelPath) {
   foreach ($part in ($RelPath -split "/")) {
     if ([string]::IsNullOrEmpty($part)) { continue }
     $cur = Join-Path $cur $part
-    if (Test-Path -LiteralPath $cur) {
-      $item = Get-Item -LiteralPath $cur -Force
+    $item = Get-Item -LiteralPath $cur -Force -ErrorAction SilentlyContinue
+    if ($null -ne $item) {
       if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) {
         Write-KdnaErr "Destination path is a symlink/junction (refused): $cur"
         exit 2
@@ -215,7 +217,8 @@ function Get-FrontmatterField([string]$FilePath, [string]$Key) {
 $OrphanedFiles = @()
 foreach ($rel in $LegacyFiles) {
   $dst = Join-Path $SkillBase ($rel -replace "/", "\")
-  if (Test-Path -LiteralPath $dst) {
+  $orphanItem = Get-Item -LiteralPath $dst -Force -ErrorAction SilentlyContinue
+  if ($null -ne $orphanItem) {
     $OrphanedFiles += $rel
   }
 }
@@ -334,14 +337,16 @@ if (-not $NeedWrite -and ((-not $Upgrade) -or $OrphanedFiles.Count -eq 0)) {
 
   if ($Upgrade -and $OrphanedFiles.Count -gt 0) {
     foreach ($rel in $OrphanedFiles) {
+      Assert-NotReparsePoint $SkillBase $rel
       $dst = Join-Path $SkillBase ($rel -replace "/", "\")
       Remove-Item -LiteralPath $dst -Force
       Write-KdnaLog "Pruned orphaned legacy file: $rel"
       $PrunedCount += 1
     }
-    foreach ($dirRel in @("kdna-loader\scripts", "kdna-creator\scripts\fixtures")) {
-      $d = Join-Path $SkillBase $dirRel
-      if ((Test-Path -LiteralPath $d -PathType Container) -and ((Get-ChildItem -LiteralPath $d -Force).Count -eq 0)) {
+    foreach ($dirRel in @("kdna-loader/scripts", "kdna-creator/scripts/fixtures")) {
+      $d = Join-Path $SkillBase ($dirRel -replace "/", "\")
+      $dItem = Get-Item -LiteralPath $d -Force -ErrorAction SilentlyContinue
+      if ($null -ne $dItem -and -not ($dItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -and $dItem.PSIsContainer -and ((Get-ChildItem -LiteralPath $d -Force).Count -eq 0)) {
         Remove-Item -LiteralPath $d -Force
       }
     }
@@ -375,7 +380,6 @@ if ($McpConfig) {
     Write-Host "[mcp_servers.kdna]"
     Write-Host ("command = " + ($cmd | ConvertTo-Json))
     Write-Host "args = [$tomlArgs]"
-    Write-Host "required = true"
   } elseif ($HostId -eq "opencode") {
     $payload = @{ mcp = @{ kdna = @{ type = "local"; command = @($cmd) + $argsList; enabled = $true } } }
     Write-Host ($payload | ConvertTo-Json -Depth 6)
@@ -390,5 +394,5 @@ if ($McpConfig) {
 
 Write-Host ""
 Write-Host "Skill placement does not activate the Host or grant permission to read or create"
-Write-Host "an asset. Use `@aikdna/kdna-cli@0.47.7` as the primary direct CLI route (or run"
+Write-Host 'an asset. Use `@aikdna/kdna-cli@0.47.7` as the primary direct CLI route (or run'
 Write-Host "npm --prefix mcp-server ci --offline --ignore-scripts --omit=optional --no-audit --no-fund)."

@@ -88,7 +88,7 @@ export class ReadingViews {
     const scope = encode([this.binding.digest, e.snapshot_id, e.asset, e.tuple, e.receipt.host_id, e.receipt.host_epoch]);
     if (this.scope !== scope) { this.clear(); this.scope = scope; }
   }
-  task(value, viewBudget) {
+  prepareTask(value, viewBudget) {
     this.assertLive(); this.observe(value); this.prune();
     if (!Number.isSafeInteger(viewBudget) || viewBudget < 0 || viewBudget > 1000000) unavailable();
     // Complete official no-body controls/rejections keep every causal field.
@@ -98,7 +98,7 @@ export class ReadingViews {
     if (byteRejected || (value?.channel === "no_body_control") || (value?.status === "rejected" && value.body === null && value.body_bytes === 0) || (value?.status === "rejected" && typeof value?.code === "string" && (value.code.startsWith("KDNA_") || value.code.startsWith("PROTECTION_"))) || (value?.channel === "read_envelope" && value.envelope?.status === "rejected" && value.envelope.content === null)) {
       const model = { contract: { id: "kdna.mcp.task-presentation", version: "0.1.0" }, status: "rejected", official_result: value, authorization: { action_authorized: false }, audit: null, budget: { view_limit_bytes: viewBudget } };
       if (bytes(model) > viewBudget) fail("MCP_TASK_VIEW_BUDGET_EXCEEDED", "The complete refusal view requires " + bytes(model) + " UTF-8 bytes; no partial result was delivered.");
-      return model;
+      return { model, commit: () => {} };
     }
     if (!exact(value, ["channel", "envelope", "admission_rejection", "control", "transport_failure"]) || value.channel !== "read_envelope" || value.admission_rejection !== null || value.control !== null || value.transport_failure !== null) unavailable();
     const e = value.envelope;
@@ -138,13 +138,32 @@ export class ReadingViews {
     };
     const size = Buffer.byteLength(fullText), required = bytes(model);
     if (required > viewBudget) fail("MCP_TASK_VIEW_BUDGET_EXCEEDED", "The complete task view requires " + required + " UTF-8 bytes; no task body was delivered. Increase view_budget_bytes or explicitly request full presentation.");
-    const records = new Map(this.records), handles = new Map(this.handles);
-    records.set(ref, { fullText, expires, size, scope: this.scope });
-    for (const [key, handle] of handleRecords) handles.set(key, handle);
-    const storage = this.storageBytes(records, handles);
-    if (records.size > this.maxRecords || handles.size > this.maxHandles || storage > this.maxBytes) fail("MCP_REFERENCE_STORAGE_FULL", "The bounded in-memory audit/handle store is full. Request full presentation or start a new operator-controlled session.");
-    this.records = records; this.handles = handles; this.totalBytes = storage;
-    return model;
+    const preparedScope = this.scope;
+    const buildNextTables = () => {
+      const records = new Map(this.records), handles = new Map(this.handles);
+      records.set(ref, { fullText, expires, size, scope: preparedScope });
+      for (const [key, handle] of handleRecords) handles.set(key, handle);
+      const storage = this.storageBytes(records, handles);
+      if (records.size > this.maxRecords || handles.size > this.maxHandles || storage > this.maxBytes) fail("MCP_REFERENCE_STORAGE_FULL", "The bounded in-memory audit/handle store is full. Request full presentation or start a new operator-controlled session.");
+      return { records, handles, storage };
+    };
+    // Validate capacity up front before returning, without mutating live tables until commit().
+    buildNextTables();
+    return {
+      model,
+      commit: () => {
+        if (this.scope !== preparedScope) return;
+        const next = buildNextTables();
+        this.records = next.records;
+        this.handles = next.handles;
+        this.totalBytes = next.storage;
+      },
+    };
+  }
+  task(value, viewBudget) {
+    const prepared = this.prepareTask(value, viewBudget);
+    prepared.commit();
+    return prepared.model;
   }
   hasAudit(ref) {
     try { this.binding.assertReadable(); }
