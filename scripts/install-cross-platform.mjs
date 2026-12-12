@@ -232,25 +232,37 @@ export function buildMcpConfigSnippet({
   return { format: "json", content: JSON.stringify(obj, null, 2), entry: obj.mcpServers.kdna, containerKey: "mcpServers" };
 }
 
+const DARWIN_SYSTEM_SYMLINKS = new Map([
+  ["/var", "private/var"],
+  ["/tmp", "private/tmp"],
+  ["/etc", "private/etc"],
+]);
+
 function assertSafeConfigParent(configPath) {
   const parentDir = path.dirname(path.resolve(configPath));
-  let cur = parentDir;
-  while (true) {
+  const parsed = path.parse(parentDir);
+  const rel = parentDir.slice(parsed.root.length);
+  const segments = rel.split(path.sep).filter(Boolean);
+  let cursor = parsed.root;
+  for (const seg of segments) {
+    cursor = path.join(cursor, seg);
+    let st;
     try {
-      const st = fs.lstatSync(cur);
-      if (st.isSymbolicLink()) {
-        throw new InstallerError("INSTALL_SYMLINK_REFUSED", `Destination MCP config parent directory is a symlink (refused): ${cur}`, 2);
-      }
-      if (!st.isDirectory()) {
-        throw new InstallerError("INSTALL_NOT_DIRECTORY", `Destination MCP config parent is not a directory: ${cur}`, 2);
-      }
-      break;
+      st = fs.lstatSync(cursor);
     } catch (err) {
-      if (err instanceof InstallerError) throw err;
-      if (err?.code !== "ENOENT") throw err;
-      const next = path.dirname(cur);
-      if (next === cur) break;
-      cur = next;
+      if (err?.code === "ENOENT") return;
+      throw err;
+    }
+    if (st.isSymbolicLink()) {
+      if (process.platform === "darwin" && DARWIN_SYSTEM_SYMLINKS.has(cursor)) {
+        try {
+          if (fs.readlinkSync(cursor) === DARWIN_SYSTEM_SYMLINKS.get(cursor)) continue;
+        } catch { /* fall through to refuse */ }
+      }
+      throw new InstallerError("INSTALL_SYMLINK_REFUSED", `Destination MCP config parent directory is a symlink (refused): ${cursor}`, 2);
+    }
+    if (!st.isDirectory()) {
+      throw new InstallerError("INSTALL_NOT_DIRECTORY", `Destination MCP config parent is not a directory: ${cursor}`, 2);
     }
   }
 }
