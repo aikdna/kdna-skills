@@ -22,9 +22,9 @@ const packageRoot = path.resolve(
   "..",
 );
 const INTEGRITIES = Object.freeze({
-  [CLI]: "sha512-Yy1VBHiyXMxtBnKtPbrDDt7imDXqU2C3Y89egFfO4ejVGxYLFTZGKPAyyZHC42xhMndPinQh1z3q3OZ2Umi4Hg==",
-  [CORE]: "sha512-Olr2UOk7ok9ubGD3SHO2PpJbAi0ng3kvDiZf6LyA70sJAPQkWRbmweFcSxDL9g3iX+a0431znnnepqCWhb/DIQ==",
-  [READ]: "sha512-Ez+gomsEeucGVr2ZMR3BiNtUrzy69tSGUwGd22i6N4Yx9pBtA5VfdtOrbH3PvGwxTx/i4b/SucoOgKO0P7ONeg==",
+  [CLI]: "sha512-aeqoea/oSw/8saPp/70CpWslxQiEV0RSfY1ODLvZpMieK6IEhikQmUinYUZCoGNsy4UVbgd30ZBVYxDrcH56ow==",
+  [CORE]: "sha512-sOjSGfAr1o75kzq0aAIN/TYfOHVBcYuMgzDg/EZISDwGQbKeuOeETo5fFws5gip88LVeOVlX/uYaun1UUxvsiQ==",
+  [READ]: "sha512-m1VYnsm93YVANXpZPW2/TZqU3C8GcYXuyvk3w7GC5zAW2KEpDklaqCzRIsBinrnRdhmneTDXlYmW+WG2HjWycg==",
   [CBOR]: "sha512-TCT9XHLb" + "4iPGQ99fpQjcTRncbus6cXHvSD/RY+bPrDACBCJKiQLmAM6r7/BgQcI5i+8h4gwp4vjfb6S6T8bPGw==",
 });
 const SHASUM = "a".repeat(40);
@@ -114,7 +114,7 @@ test("release dependency guard rejects unbundled file candidates, ranges, shadow
     ["root lock drift", (facts) => { facts.lock.packages[""].dependencies[CLI] = "0.43.5"; }],
     ["CLI unbundled file resolution", (facts) => { facts.lock.packages[`node_modules/${CLI}`].resolved = "file:test/cli.tgz"; }],
     ["Core unbundled file resolution", (facts) => { facts.lock.packages[`node_modules/${CORE}`].resolved = "file:test/core.tgz"; }],
-    ["vendor archive double-shipped in published files", (facts) => { facts.packageJson.files = ["bin/", "vendor/aikdna-kdna-core-0.37.16.tgz"]; }],
+    ["vendor archive double-shipped in published files", (facts) => { facts.packageJson.files = ["bin/", "vendor/aikdna-kdna-core-0.37.17.tgz"]; }],
     ["CLI to Core edge drift", (facts) => { facts.lock.packages[`node_modules/${CLI}`].dependencies[CORE] = "0.37.9"; }],
     ["CLI Eval dependency reintroduced", (facts) => { facts.lock.packages[`node_modules/${CLI}`].dependencies["@aikdna/kdna-eval"] = "0.3.2"; }],
     ["shadow copy", (facts) => { facts.lock.packages[`node_modules/other/node_modules/${CLI}`] = { version: REQUIRED[CLI] }; }],
