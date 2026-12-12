@@ -27,16 +27,18 @@ Existing complete authorization needs no repeated internal approval. Missing
 substantive choices are resolved by the Host before startup. The server cannot
 attest human identity, local-only model processing or another Host's entitlement.
 
-Each operator-supplied `--asset` path (1 to 16 explicit absolute canonical
-non-symlink regular `.kdna` files, up to 64 MiB each; zero directory scanning)
-is opened read-only, checked against its file identity, and copied byte-for-byte
-into a mode-0700 private temporary directory with a mode-0600 file. No ZIP or
-payload is parsed by this adapter. Official CLI/Core/Read admit each private
-copy in its own isolated session. Later replacement of an original file cannot
-substitute another input in this process. Temporary copies are removed on normal
-EOF/cancel/signal shutdown; uncatchable termination can leave private local
-copies and needs operator cleanup. TMPDIR chooses storage, not authority. Use a
-private directory controlled by the operator.
+Each operator-supplied `--asset` path (1 to 16 explicit absolute
+non-traversal `.kdna` files, up to 64 MiB each; zero directory scanning) is
+safely resolved via `fs.realpathSync` (supporting macOS `/var/folders` aliases,
+POSIX symlinks, Windows Junctions, and drive-letter normalization), verified to
+target a regular `.kdna` file, opened read-only with `O_NOFOLLOW` and `dev`/`ino`
+identity checks, and copied byte-for-byte into a mode-0700 private temporary
+directory with a mode-0600 file. No ZIP or payload is parsed by this adapter.
+Official CLI/Core/Read admit each private copy in its own isolated session. Later
+replacement of an original file cannot substitute another input in this process.
+Temporary copies are removed on normal EOF/cancel/signal shutdown; uncatchable
+termination can leave private local copies and needs operator cleanup. TMPDIR
+chooses storage, not authority. Use a private directory controlled by the operator.
 
 No startup arguments, or --asset without --allow-read, leaves the server
 unbound; no selected path is opened. --allow-read without --asset is an
@@ -58,11 +60,13 @@ One server process serves one fixed, operator-bound asset allowlist for its whol
   flag the server stays unbound; no tool parameter, asset instruction or
   configuration edit establishes or widens it (see "Operator-controlled
   startup").
-- **Reads are serialized by design.** One read/inspect presentation runs at a
-  time. A second overlapping read is refused with `MCP_READ_BUSY` ("Wait for
-  the current local read or cancel it.") instead of being queued: wait for the
-  current result, or end it through `kdna.cancel` or the client's request
-  cancellation — cancelling closes the process binding.
+- **Reads are safely queued per bound asset session.** Overlapping or parallel
+  tool calls from multi-agent Hosts (e.g., `kdna.overview`, `kdna.catalog`,
+  `kdna.inspect`, and `kdna.read` dispatched concurrently) are serialized safely
+  through each bound asset's FIFO session queue with per-request isolation and
+  error boundaries instead of failing spuriously. `kdna.cancel` or a matching
+  `notifications/cancelled` aborts queued and in-flight reads cleanly and closes
+  the process binding.
 - **Every read call enforces a byte budget (with optional safety-first degradation).**
   `kdna.overview`, `kdna.overview_all`, `kdna.catalog`, and `kdna.catalog_all`
   accept an optional integer `budget_bytes` (0 through 1000000, defaulting to
@@ -143,8 +147,8 @@ cache, private file or raw payload to bypass the supplied result.
 
 Budget is an integer from 0 through 1000000 bytes. Request lines are bounded to
 1 MiB. Tools accept only their listed keys, never path/cwd/approved/allow_read.
-One read/inspect runs at a time; overlapping work returns MCP_READ_BUSY instead
-of queuing more asset reads. JSON/argument errors use JSON-RPC errors. Local
+Overlapping tool calls queue safely per bound asset session with per-request
+error isolation. JSON/argument errors use JSON-RPC errors. Local
 binding/process errors use an MCP_* tool error. Body presentation returns the
 official Read projection of the complete result — authored content plus one
 fingerprint whose `omitted`/`recovery` names what the full view restores, with

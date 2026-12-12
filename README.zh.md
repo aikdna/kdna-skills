@@ -4,7 +4,7 @@
 
 **面向 `.kdna` 判断作品共创、按需读取与持续演进的 Agent 技能包（`kdna-creator`、`kdna-loader`）及本地 MCP 服务。**
 
-在使用 Claude Code、Codex、Cursor、OpenCode、Copilot 或 Antigravity 时，这套技能让你的 Agent 懂得如何协助你把真实的选择、品味、经验、文稿或参考资料提炼成结构清晰的 `.kdna` 判断作品、如何在本地用口令加密保护敏感文件，以及如何在具体任务中只读取相关判断并完整保留它的前提、条件例外与停手边界。
+在使用 Claude Code、Codex、Cursor、OpenCode、Copilot、Antigravity 或 WorkBuddy 时，这套技能让你的 Agent 懂得如何协助你把真实的选择、品味、经验、文稿或参考资料提炼成结构清晰的 `.kdna` 判断作品、如何在本地用口令加密保护敏感文件，以及如何在具体任务中只读取相关判断并完整保留它的前提、条件例外与停手边界。
 
 本仓库全部流程**永久无需注册任何在线账号**，基于 **Node.js `>=22`** 在本地直接运行（`@aikdna/kdna-cli@0.47.7` · `@aikdna/kdna-mcp-server@0.8.11`）。
 
@@ -33,30 +33,39 @@
 
 ```sh
 git clone https://github.com/aikdna/kdna-skills && cd kdna-skills
-bash install.sh --claude      # 或选择：--codex | --cursor | --opencode | --copilot | --antigravity | --dir <目录>
+# macOS / Linux (bash):
+bash install.sh --claude      # 或选择：--codex | --cursor | --opencode | --copilot | --antigravity | --workbuddy | --dir <目录>
+# 跨平台零 bash 安装器（Windows 10/11、Linux、macOS 通用）：
+node scripts/install-cross-platform.mjs --workbuddy --mcp-config
 # 可选：为本地只读 MCP 服务（@aikdna/kdna-mcp-server@0.8.11）安装离线校验依赖图：
 bash install-cli.sh
 ```
 
-| Agent 客户端 | 安装命令（`install.sh` 会同时安装 `kdna-loader` 与完整 `kdna-creator`） |
-| --- | --- |
-| Claude Code | `bash install.sh --claude` (`~/.claude/skills/`) |
-| Codex | `bash install.sh --codex` (`~/.codex/skills/`) |
-| Cursor | `bash install.sh --cursor` (`~/.cursor/skills/`) |
-| OpenCode / Copilot | `bash install.sh --opencode` 或 `--copilot` (`~/.agents/skills/`) |
-| Antigravity | `bash install.sh --antigravity` (`~/.gemini/antigravity/skills/`) |
-| 自定义目录 | `bash install.sh --dir /path/to/skills` |
+```powershell
+# Windows 10/11 (PowerShell):
+.\install.ps1 -WorkBuddy -McpConfig   # 或：-Claude | -Codex | -Cursor | -OpenCode | -Copilot | -Antigravity | -Dir <目录>
+```
 
-- `install.sh` 会向你明确指定的客户端同时安装 [`kdna-loader`](./kdna-loader/SKILL.md)（按任务范围精确读取、`--password-env` 解锁与多资产冲突裁决）与 [`kdna-creator`](./kdna-creator/SKILL.md)（三路径共创、`draft.json` 单真相源修订、两层诚实校验与离线加密；进阶 `kdna.draft/1` 结构与 16 种形成方法参考见 [`kdna-creator/references/`](./kdna-creator/references/)）。重复执行且文件一致时返回 `0`；若本地已有修改则返回 `2` 并给出 `diff -u` 对比命令，除非显式传入 `--force`（亦支持 `--only loader|creator`）。
+| Agent 客户端 | 安装命令（`install.sh` / `install.ps1` / `scripts/install-cross-platform.mjs`） |
+| --- | --- |
+| Claude Code | `bash install.sh --claude` / `.\install.ps1 -Claude` (`~/.claude/skills/`) |
+| Codex | `bash install.sh --codex` / `.\install.ps1 -Codex` (`~/.codex/skills/`) |
+| Cursor | `bash install.sh --cursor` / `.\install.ps1 -Cursor` (`~/.cursor/skills/`) |
+| OpenCode / Copilot | `bash install.sh --opencode` 或 `--copilot` / `.\install.ps1 -OpenCode` (`~/.agents/skills/`) |
+| Antigravity | `bash install.sh --antigravity` / `.\install.ps1 -Antigravity` (`~/.gemini/antigravity/skills/`) |
+| WorkBuddy | `bash install.sh --workbuddy` / `.\install.ps1 -WorkBuddy` (`~/.workbuddy/skills/`) |
+| 自定义目录 | `bash install.sh --dir /path/to/skills` / `.\install.ps1 -Dir C:\path\to\skills` |
+
+- 安装器会向你明确指定的客户端同时安装 [`kdna-loader`](./kdna-loader/SKILL.md)（含 [`kdna-loader/references/`](./kdna-loader/references/cli-and-mcp-workflows.md) 按任务范围精确读取、`--password-env` 解锁与多资产冲突裁决）与 [`kdna-creator`](./kdna-creator/SKILL.md)（三路径共创、`draft.json` 单真相源修订、两层诚实校验与离线加密；进阶 `kdna.draft/1` 结构与 16 种形成方法参考见 [`kdna-creator/references/`](./kdna-creator/references/)）。重复执行且文件一致时返回 `0`；若本地已有修改则返回 `2`，除非显式传入 `--force` / `--upgrade`（亦支持 `--only loader|creator`）。
 
 ---
 
 ## 开箱即用的 Agent 协作提示词（一键复制）
 
-在 Claude Code、Cursor、Codex、OpenCode、Copilot 或 Antigravity 中直接粘贴即可使用（需 **Node.js `>=22`**）。若需在 macOS 桌面端亲自阅读 `.kdna` 作品，可前往 [`aikdna.com/zh/downloads`](https://aikdna.com/zh/downloads) 下载 **KDNA Reader（macOS 桌面版）**，或前往 [`aikdna.com/zh/explore/systems`](https://aikdna.com/zh/explore/systems) 免登录体验官方双语示范体系与 192 次无泄漏实测（[活人感写作 `v1.0.1`](https://aikdna.com/zh/explore/human-writing) · [代码审查 `v1.0.2`](https://aikdna.com/zh/explore/code-review)），亦可直接从主镜像 [`dl.aikdna.com`](https://dl.aikdna.com/whitepaper/2.1.0/kdna-whitepaper-2.1.0.zh-CN.kdna)（含 [`.sha256`](https://dl.aikdna.com/whitepaper/2.1.0/kdna-whitepaper-2.1.0.zh-CN.kdna.sha256)；GitHub 备用镜像：[`aikdna/kdna-assets`](https://github.com/aikdna/kdna-assets/releases/tag/kdna-whitepaper-2.1.0)）免登录获取官方示范判断作品 **《AIKDNA白皮书》`v2.1.0`**（张零 / Zhang Ling · `CC BY 4.0` · `40` 题，中英双语版）：
+在 Claude Code、Cursor、Codex、OpenCode、Copilot、Antigravity 或 WorkBuddy 中直接粘贴即可使用（需 **Node.js `>=22`**）。若需在 macOS 桌面端亲自阅读 `.kdna` 作品，可前往 [`aikdna.com/zh/downloads`](https://aikdna.com/zh/downloads) 下载 **KDNA Reader（macOS 桌面版）**，或前往 [`aikdna.com/zh/explore/systems`](https://aikdna.com/zh/explore/systems) 免登录体验官方双语示范体系与 192 次无泄漏实测（[活人感写作 `v1.0.1`](https://aikdna.com/zh/explore/human-writing) · [代码审查 `v1.0.2`](https://aikdna.com/zh/explore/code-review)），亦可直接从主镜像 [`dl.aikdna.com`](https://dl.aikdna.com/whitepaper/2.1.2/kdna-whitepaper-2.1.2.zh-CN.kdna)（含 [`.sha256`](https://dl.aikdna.com/whitepaper/2.1.2/kdna-whitepaper-2.1.2.zh-CN.kdna.sha256)；GitHub 备用镜像：[`aikdna/kdna-assets`](https://github.com/aikdna/kdna-assets/releases/tag/kdna-whitepaper-2.1.2)）免登录获取官方示范判断作品 **《AIKDNA白皮书》`v2.1.2`**（张零 / Zhang Ling · `CC BY 4.0` · `40` 题，中英双语版）：
 
-1. **免配置直接让 Agent 精读《AIKDNA白皮书》`v2.1.0`：**
-   > *“请下载或读取本地的 `kdna-whitepaper-2.1.0.zh-CN.kdna`（主镜像 `https://dl.aikdna.com/whitepaper/2.1.0/kdna-whitepaper-2.1.0.zh-CN.kdna` 并核验 `.sha256`，或来自 `aikdna/kdna-assets`），需要整体导览时用 `npx -y @aikdna/kdna-cli@0.47.7 read kdna-whitepaper-2.1.0.zh-CN.kdna --mode overview --budget-strategy degrade --format human --allow-read` 一次获取整份判断文件概览；针对具体问题时先用 `--mode catalog --format human --allow-read` 查看目录，再用 `--mode exact_selection --judgment-id <id1,id2> --format human --allow-read` 精读 1–5 条相关判断（切勿用 `whole_asset` 读正文）。”*
+1. **免配置直接让 Agent 精读《AIKDNA白皮书》`v2.1.2`：**
+   > *“请下载或读取本地的 `kdna-whitepaper-2.1.2.zh-CN.kdna`（主镜像 `https://dl.aikdna.com/whitepaper/2.1.2/kdna-whitepaper-2.1.2.zh-CN.kdna` 并核验 `.sha256`，或来自 `aikdna/kdna-assets`），需要整体导览时用 `npx -y @aikdna/kdna-cli@0.47.7 read kdna-whitepaper-2.1.2.zh-CN.kdna --mode overview --budget-strategy degrade --format human --allow-read` 一次获取整份判断文件概览；针对具体问题时先用 `--mode catalog --format human --allow-read` 查看目录，再用 `--mode exact_selection --judgment-id <id1,id2> --format human --allow-read` 精读 1–5 条相关判断（切勿用 `whole_asset` 读正文）。”*
 2. **在真实任务中采用本地 `.kdna` 判断作品（拒绝“判断污染”）：**
    > *“请按 `https://aikdna.cn/use.md`（或已安装的 `kdna-loader`）读取 `/绝对路径/work.kdna` 来协助完成这项任务：`<你的任务>`。先用 `--mode catalog --format human --allow-read` 查看目录，只选取真正相关的 1–5 条判断 ID（都不适用则选 0 条），用 `--mode exact_selection --format human --allow-read` 精读并完整保留边界与条件例外，最后告诉我采用了哪几条判断。”*
 3. **与 AI 共创你的第一份 `.kdna` 判断作品（免克隆 `/create.md` 或本地 `kdna-creator`）：**

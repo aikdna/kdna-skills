@@ -142,6 +142,8 @@ if (binding) {
       asset_version: null,
       artifact_digest: assetBinding.digest ?? null,
       identityChecked: false,
+      identityPromise: null,
+      identityAbort: null,
     };
   });
   const modelView = loadModelView(resolvedRuntime.read.directory);
@@ -232,13 +234,42 @@ if (binding) {
       throw new AdapterError("MCP_ARTIFACT_DIGEST_MISMATCH", "The requested artifact_digest does not match the bound asset's container digest.");
     }
   }
-  async function ensureSlotIdentities(signal) {
-    for (const slot of slots) {
-      if (slot.identityChecked) continue;
-      const inspected = await inspectBoundFile(slot.binding, signal);
-      slot.identityChecked = true;
-      observeIdentity(slot, inspected);
+  async function ensureSlotIdentity(slot, signal) {
+    if (slot.identityChecked) return;
+    if (!slot.identityPromise) {
+      const controller = new AbortController();
+      slot.identityAbort = controller;
+      slot.identityPromise = inspectBoundFile(slot.binding, controller.signal)
+        .then(inspected => {
+          slot.identityChecked = true;
+          observeIdentity(slot, inspected);
+        })
+        .catch(err => {
+          slot.identityPromise = null;
+          throw err;
+        })
+        .finally(() => {
+          if (slot.identityAbort === controller) slot.identityAbort = null;
+        });
     }
+    if (signal?.aborted) {
+      throw new AdapterError("MCP_READ_CANCELLED", "Local read presentation was cancelled; this process binding is closed.");
+    }
+    if (!signal) {
+      await slot.identityPromise;
+      return;
+    }
+    await new Promise((resolve, reject) => {
+      const onAbort = () => reject(new AdapterError("MCP_READ_CANCELLED", "Local read presentation was cancelled; this process binding is closed."));
+      signal.addEventListener("abort", onAbort, { once: true });
+      slot.identityPromise.then(
+        value => { signal.removeEventListener("abort", onAbort); resolve(value); },
+        err => { signal.removeEventListener("abort", onAbort); reject(err); },
+      );
+    });
+  }
+  async function ensureSlotIdentities(signal) {
+    await Promise.all(slots.map(slot => ensureSlotIdentity(slot, signal)));
   }
   async function resolveSlotByAsset(assetId, assetVersion, artifactDigest, signal) {
     binding.assertReadable();
@@ -273,7 +304,8 @@ if (binding) {
     if (idMatches.length > 1) throw new AdapterError("MCP_ASSET_AMBIGUOUS", "Multiple bound files declare the same asset_id; specify an unambiguous asset_version or artifact_digest.");
     throw new AdapterError("MCP_ASSET_NOT_BOUND", "The requested asset_id is not in this process's operator-bound allowlist.");
   }
-  let initialized = false, ready = false, active = null, shuttingDown = false, shutdownWork = null, outputFailed = false, writing = Promise.resolve();
+  let initialized = false, ready = false, shuttingDown = false, shutdownWork = null, outputFailed = false, writing = Promise.resolve();
+  const activeOperations = new Map();
   const outstanding = new Set();
   const write = message => {
     writing = writing.then(() => new Promise((resolve, reject) => {
@@ -288,17 +320,17 @@ if (binding) {
   const text = value => ({ content: [{ type: "text", text: JSON.stringify(value) }] });
   const toolError = cause => ({ ...text({ status: "unavailable", code: cause instanceof AdapterError ? cause.code : "MCP_LOCAL_READ_FAILED", message: cause instanceof AdapterError ? cause.message : "The bounded local read did not complete.", action_authorized: false }), isError: true });
   async function revoke() {
-    for (const slot of slots) { slot.views.clear(); slot.issuedHandleIds.clear(); slot.snapshotId = null; }
-    const current = active;
-    if (current) { current.cancelled = true; current.controller.abort(); }
+    for (const slot of slots) { slot.views.clear(); slot.issuedHandleIds.clear(); slot.snapshotId = null; slot.identityAbort?.abort(); }
+    const currentOps = [...activeOperations.values()];
+    for (const op of currentOps) { op.cancelled = true; op.controller.abort(); }
     await Promise.allSettled(slots.map(slot => slot.session.close(false)));
-    if (current) await Promise.allSettled([current.work]);
+    if (currentOps.length > 0) await Promise.allSettled(currentOps.map(op => op.work));
     binding.close();
   }
   async function shutdown(graceful) {
-    for (const slot of slots) { slot.views.clear(); slot.issuedHandleIds.clear(); slot.snapshotId = null; }
+    for (const slot of slots) { slot.views.clear(); slot.issuedHandleIds.clear(); slot.snapshotId = null; if (!graceful) slot.identityAbort?.abort(); }
     if (!graceful) {
-      if (active) { active.cancelled = true; active.controller.abort(); }
+      for (const op of activeOperations.values()) { op.cancelled = true; op.controller.abort(); }
       for (const slot of slots) void slot.session.close(false);
     }
     if (shutdownWork) return shutdownWork;
@@ -354,7 +386,7 @@ if (binding) {
   }
   function startRead(id, name, args) {
     const operation = { id, controller: new AbortController(), cancelled: false, work: null };
-    active = operation;
+    activeOperations.set(id, operation);
     operation.work = (async () => {
       try {
         binding.assertReadable();
@@ -382,7 +414,7 @@ if (binding) {
                 budget_bytes: perSlotBudget,
                 mode: "overview",
                 ...(strategy === "degrade" ? { budget_strategy: "degrade" } : {}),
-              });
+              }, operation.controller.signal);
               if (operation.cancelled) throw new AdapterError("MCP_READ_CANCELLED", "Local read presentation was cancelled; this process binding is closed.");
               observeIdentity(slot, value);
               observeIssuedHandles(slot, value);
@@ -461,7 +493,7 @@ if (binding) {
             budget_bytes: callerBudget,
             mode: "overview",
             ...(budgetStrategy === "degrade" ? { budget_strategy: "degrade" } : {}),
-          });
+          }, operation.controller.signal);
           if (operation.cancelled) throw new AdapterError("MCP_READ_CANCELLED", "Local read presentation was cancelled; this process binding is closed.");
           observeIdentity(slot, value);
           observeIssuedHandles(slot, value);
@@ -476,7 +508,7 @@ if (binding) {
           const entries = [];
           const rawEnvelopes = [];
           for (const slot of slots) {
-            const value = await slot.session.request({ request_id: "mcp:" + randomUUID(), tuple: publicBinding.tuple, budget_bytes: officialBudget, mode: "catalog", selection: null, handle: null });
+            const value = await slot.session.request({ request_id: "mcp:" + randomUUID(), tuple: publicBinding.tuple, budget_bytes: officialBudget, mode: "catalog", selection: null, handle: null }, operation.controller.signal);
             if (operation.cancelled) throw new AdapterError("MCP_READ_CANCELLED", "Local read presentation was cancelled; this process binding is closed.");
             slot.views.observe(value);
             observeIdentity(slot, value);
@@ -673,7 +705,7 @@ if (binding) {
         const rawTargetSpec = hasExpandTarget
           ? parseExpandTarget(args.expand_target)
           : (hasHandleId ? (slot.issuedHandleIds.get(args.handle_id)?.target ?? null) : null);
-        const value = name === "kdna.audit" ? slot.views.audit(args.audit_ref, args.budget_bytes) : name === "kdna.inspect" ? await inspectBoundFile(slot.binding, operation.controller.signal) : await slot.session.request(request);
+        const value = name === "kdna.audit" ? slot.views.audit(args.audit_ref, args.budget_bytes) : name === "kdna.inspect" ? await inspectBoundFile(slot.binding, operation.controller.signal) : await slot.session.request(request, operation.controller.signal);
         if (operation.cancelled) throw new AdapterError("MCP_READ_CANCELLED", "Local read presentation was cancelled; this process binding is closed.");
         const success = value.channel === "read_envelope" ? ["ready", "catalog_only"].includes(value.envelope.status) : value.status === "accepted";
         if (name !== "kdna.audit") { slot.views.observe(value); observeIdentity(slot, value); observeIssuedHandles(slot, value); }
@@ -728,7 +760,7 @@ if (binding) {
         await result(id, { ...text(presentation), ...(success ? {} : { isError: true }) });
       } catch (cause) {
         if (!outputFailed) await result(id, toolError(cause));
-      } finally { if (active === operation) active = null; }
+      } finally { if (activeOperations.get(id) === operation) activeOperations.delete(id); }
     })();
     outstanding.add(operation.work);
     operation.work.finally(() => outstanding.delete(operation.work)).catch(() => undefined);
@@ -739,7 +771,7 @@ if (binding) {
     let params = message.params === undefined ? {} : message.params;
     if (id === undefined) {
       if (method === "notifications/initialized" && initialized && keys(params, [])) ready = true;
-      if (method === "notifications/cancelled" && object(params) && active && params.requestId === active.id) await revoke();
+      if (method === "notifications/cancelled" && object(params) && activeOperations.has(params.requestId)) await revoke();
       return;
     }
     if (!object(params)) return error(id, -32602, "Invalid params");
@@ -761,7 +793,7 @@ if (binding) {
     if (method === "tools/list") return keys(params, []) ? result(id, { tools }) : error(id, -32602, "Invalid params");
     if (method !== "tools/call") return error(id, -32601, "Method not found");
     if (!keys(params, ["name", "arguments"]) || !names.has(params.name) || !validCall(params.name, params.arguments)) return error(id, -32602, "Invalid tool name or arguments");
-    if (active?.id === id) return error(id, -32600, "Request id is already active");
+    if (activeOperations.has(id)) return error(id, -32600, "Request id is already active");
     if (params.name === "kdna.binding-status") {
       return result(id, text({
         state: binding.state,
@@ -774,13 +806,12 @@ if (binding) {
         body_view_contract: modelView?.MODEL_VIEW_CONTRACT ?? null,
         compact_view_contract: compactView?.COMPACT_READ_CONTRACT ?? null,
         overview_view_contract: compactView?.OVERVIEW_READ_CONTRACT ?? null,
-        busy: active !== null,
+        busy: activeOperations.size > 0,
         action_authorized: false,
         creation_accepted: false,
       }));
     }
     if (params.name === "kdna.cancel") { await revoke(); return result(id, text({ state: "cancelled", binding_closed: true, action_authorized: false })); }
-    if (active) return result(id, toolError(new AdapterError("MCP_READ_BUSY", "Wait for the current local read or cancel it.")));
     startRead(id, params.name, params.arguments);
   }
   try {

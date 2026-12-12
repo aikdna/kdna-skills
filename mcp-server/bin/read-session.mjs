@@ -205,7 +205,14 @@ const unavailable = () => new AdapterError("MCP_CLI_UNAVAILABLE", "The official 
 const cancelled = () => new AdapterError("MCP_READ_CANCELLED", "Local read presentation was cancelled; this process binding is closed.");
 
 export class ReadSession {
-  constructor(binding) { this.binding = binding; this.child = null; this.pending = null; this.closing = null; this.stopped = false; }
+  constructor(binding) {
+    this.binding = binding;
+    this.child = null;
+    this.pending = null;
+    this.queue = [];
+    this.closing = null;
+    this.stopped = false;
+  }
   start() {
     this.binding.assertReadable();
     if (this.stopped) throw unavailable();
@@ -219,42 +226,107 @@ export class ReadSession {
     const sessionArgs = [cliEntry, "read", this.binding.file, "--session", "--allow-read", "--view", "raw", ...(this.binding.passwordFile ? ["--password-file", this.binding.passwordFile] : [])];
     const child = spawn(process.execPath, sessionArgs, { env: childEnv, stdio: ["pipe", "pipe", "pipe"], shell: false });
     this.child = child; this.buffer = Buffer.alloc(0); this.stderrBytes = 0;
-    this.exited = new Promise(resolve => child.once("close", (code, signal) => { this.stopped = true; this.rejectPending(unavailable()); resolve({ code, signal }); }));
-    child.on("error", () => { this.rejectPending(unavailable()); void this.close(false); });
-    child.stdin.on("error", () => { this.rejectPending(unavailable()); void this.close(false); });
-    child.stderr.on("data", chunk => { this.stderrBytes += chunk.length; if (this.stderrBytes > 65536) { this.rejectPending(unavailable()); void this.close(false); } });
+    this.exited = new Promise(resolve => child.once("close", (code, signal) => { this.stopped = true; this.rejectAll(unavailable()); resolve({ code, signal }); }));
+    child.on("error", () => { this.rejectAll(unavailable()); void this.close(false); });
+    child.stdin.on("error", () => { this.rejectAll(unavailable()); void this.close(false); });
+    child.stderr.on("data", chunk => { this.stderrBytes += chunk.length; if (this.stderrBytes > 65536) { this.rejectAll(unavailable()); void this.close(false); } });
     child.stdout.on("data", chunk => {
       this.buffer = Buffer.concat([this.buffer, chunk]);
-      if (this.buffer.length > 8 * 1024 * 1024) { this.rejectPending(unavailable()); void this.close(false); return; }
+      if (this.buffer.length > 8 * 1024 * 1024) { this.rejectAll(unavailable()); void this.close(false); return; }
       let newline;
       while ((newline = this.buffer.indexOf(10)) !== -1) {
         const bytes = this.buffer.subarray(0, newline); this.buffer = this.buffer.subarray(newline + 1);
         const pending = this.pending;
         if (!pending) { void this.close(false); return; }
-        this.pending = null; clearTimeout(pending.timer);
+        this.pending = null;
+        pending.cleanup();
         try { pending.resolve(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes))); }
-        catch { pending.reject(unavailable()); void this.close(false); }
+        catch { pending.reject(unavailable()); this.rejectQueue(unavailable()); void this.close(false); return; }
+        this.pump();
       }
     });
   }
+  rejectQueue(error) {
+    while (this.queue.length > 0) {
+      const queued = this.queue.shift();
+      queued.cleanup();
+      queued.reject(error);
+    }
+  }
   rejectPending(error) {
     if (!this.pending) return;
-    const pending = this.pending; this.pending = null; clearTimeout(pending.timer); pending.reject(error);
+    const pending = this.pending;
+    this.pending = null;
+    pending.cleanup();
+    pending.reject(error);
   }
-  request(value) {
+  rejectAll(error) {
+    this.rejectPending(error);
+    this.rejectQueue(error);
+  }
+  pump() {
+    if (this.pending || this.stopped) return;
+    while (this.queue.length > 0) {
+      const next = this.queue.shift();
+      if (next.signal?.aborted) {
+        next.cleanup();
+        next.reject(cancelled());
+        continue;
+      }
+      this.pending = next;
+      next.timer = setTimeout(() => {
+        if (this.pending === next) {
+          this.rejectAll(new AdapterError("MCP_READ_TIMEOUT", "The bounded local CLI read timed out."));
+          void this.close(false);
+        }
+      }, 30000);
+      this.child.stdin.write(JSON.stringify(next.value) + "\n", error => {
+        if (error && this.pending === next) {
+          this.rejectAll(unavailable());
+          void this.close(false);
+        }
+      });
+      return;
+    }
+  }
+  request(value, signal = null) {
     this.start();
-    if (this.pending) throw new AdapterError("MCP_READ_BUSY", "Wait for the current local read or cancel it.");
+    if (signal?.aborted) return Promise.reject(cancelled());
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => { this.rejectPending(new AdapterError("MCP_READ_TIMEOUT", "The bounded local CLI read timed out.")); void this.close(false); }, 30000);
-      this.pending = { resolve, reject, timer };
-      this.child.stdin.write(JSON.stringify(value) + "\n", error => { if (error) { this.rejectPending(unavailable()); void this.close(false); } });
+      let timer = null;
+      const onAbort = () => {
+        const idx = this.queue.indexOf(entry);
+        if (idx !== -1) {
+          this.queue.splice(idx, 1);
+          entry.cleanup();
+          reject(cancelled());
+        } else if (this.pending === entry) {
+          this.rejectAll(cancelled());
+          void this.close(false);
+        }
+      };
+      const entry = {
+        value,
+        resolve,
+        reject,
+        signal,
+        set timer(t) { timer = t; },
+        get timer() { return timer; },
+        cleanup() {
+          if (timer) { clearTimeout(timer); timer = null; }
+          if (signal) signal.removeEventListener("abort", onAbort);
+        },
+      };
+      if (signal) signal.addEventListener("abort", onAbort, { once: true });
+      this.queue.push(entry);
+      this.pump();
     });
   }
   async close(graceful = true) {
     if (this.closing) return this.closing;
     this.stopped = true;
     this.closing = (async () => {
-      this.rejectPending(cancelled());
+      this.rejectAll(cancelled());
       if (!this.child) return;
       if (graceful) this.child.stdin.end(); else this.child.kill("SIGTERM");
       const timer = setTimeout(() => this.child.kill("SIGKILL"), 1000);

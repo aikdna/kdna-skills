@@ -50,14 +50,14 @@ become permission to revise, publish, call another provider or act on advice.
    lock and archive bytes, install the twelve local dependencies offline with
    hooks disabled, and print the exact local CLI path. It neither installs a
    global CLI nor starts an MCP server.
-4. **Optional persistent Skill placement (`bash install.sh`)**: Places **both**
-   `kdna-loader` and the complete `kdna-creator` directory (`SKILL.md`,
+4. **Optional persistent Skill placement (`install.sh` / `install.ps1` / `scripts/install-cross-platform.mjs`)**: Places **both**
+   `kdna-loader` (`SKILL.md` and `references/*.md`) and the complete `kdna-creator` directory (`SKILL.md`,
    `agents/`, all four active `references/*.md` files, and
    `scripts/native-asset-review.mjs`) for one explicitly selected Host
    (`--codex`, `--claude`, `--opencode`, `--cursor`, `--copilot`,
-   `--antigravity` or `--dir <skills-root>`, with optional
-   `--only loader|creator` and `--force`). Without `--force`, modified
-   destination files return exit `2` with a `diff -u` hint rather than being
+   `--antigravity`, `--workbuddy`, or `--dir <skills-root>`, with optional
+   `--only loader|creator` and `--force`/`--upgrade`). Without `--force`/`--upgrade`, modified
+   destination files return exit `2` rather than being
    overwritten. Skill placement never activates MCP or grants asset permission.
 5. **Default to direct CLI; use MCP only when structured tool calls are required**:
    If a task specifically needs MCP, prepare the Host-specific configuration

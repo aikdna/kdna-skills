@@ -5,15 +5,23 @@ Current local MCP runtime coordinates: MCP 0.8.11 / vendored CLI 0.47.7 / Core 0
 
 ## 1. Install Both KDNA Skills (`kdna-loader` + `kdna-creator`)
 
-From a `kdna-skills` checkout, install both Skills into Cursor (`~/.cursor/skills/`):
+From a `kdna-skills` checkout, install both Skills into Cursor (`~/.cursor/skills/` on macOS/Linux; `%USERPROFILE%\.cursor\skills\` on Windows):
 
 ```sh
+# macOS / Linux:
 bash install.sh --cursor
+# Cross-platform zero-bash Node.js (macOS / Linux / Windows):
+node scripts/install-cross-platform.mjs --cursor
 ```
 
-- Pass `--only loader` or `--only creator` to install a single Skill.
-- Pass `--force` to update existing Skill files when upgrading a local checkout.
-- Skill placement places `kdna-loader/SKILL.md` and `kdna-creator/` (`SKILL.md`, `agents/openai.yaml`, `references/co-creation-craft.md`, `references/draft-schema-and-methods.md`, `references/authoring-and-protection.md`, `references/native-asset-authoring.md`, and `scripts/native-asset-review.mjs`) under `~/.cursor/skills/`. It does not automatically grant permission to read or create `.kdna` assets.
+```powershell
+# Windows PowerShell:
+.\install.ps1 -Cursor
+```
+
+- Pass `--only loader` (`-Only loader`) or `--only creator` (`-Only creator`) to install a single Skill.
+- Pass `--upgrade` (`-Upgrade`) or `--force` (`-Force`) when updating an existing checkout.
+- Skill placement places `kdna-loader/` (`SKILL.md`, `references/cli-and-mcp-workflows.md`, `references/multi-asset-and-epistemic-rules.md`) and `kdna-creator/` (`SKILL.md`, `agents/openai.yaml`, `references/*.md`, and `scripts/native-asset-review.mjs`) under `~/.cursor/skills/` (or `%USERPROFILE%\.cursor\skills\`). It does not automatically grant permission to read or create `.kdna` assets.
 
 ## 2. Install or Verify the Official KDNA CLI
 
@@ -45,7 +53,8 @@ kdna read /absolute/selected.kdna --expand-target example:<id> --allow-read --fo
 ```
 
 - Use `--mode overview` for whole-asset/meta questions, or read `catalog` first and select only the 1–5 judgment IDs relevant to the current task (`0` is valid when none apply).
-- Pass `--format human` or `--compact` (with `--budget-strategy degrade` under tight context budgets) on multi-judgment works (such as the *AIKDNA Whitepaper* `v2.1.0`) so output stays compact while preserving full `scope`, `boundaries`, conditional `exceptions`, `misuse`, and `closure`.
+- Pass `--format human` or `--compact` (with `--budget-strategy degrade` under tight context budgets) on multi-judgment works (such as the *AIKDNA Whitepaper* `v2.1.2`) so output stays compact while preserving full `scope`, `boundaries`, conditional `exceptions`, `misuse`, and `closure`.
+- On Windows PowerShell, use `npx.cmd -y @aikdna/kdna-cli@0.47.7 ...` (and `$env:KDNA_PASS = "..."` outside chat for `--password-env KDNA_PASS`).
 - For password-protected `0.6.0` assets, pass `--password-env <VAR>` (user exports outside chat), `--password-prompt` (interactive TTY), `--password-file /path/to/0600-passphrase.txt`, or `--password-fd <n>` (`n >= 3`) — never pass a password in `argv` or chat, and never use `/dev/stdin` with `--session`.
 
 ### Co-Creating, Revising, and Protecting a `.kdna` Asset (`kdna-creator`)
@@ -87,6 +96,25 @@ Add the `kdna` server entry to `.cursor/mcp.json` (or `~/.cursor/mcp.json`; for 
         "/absolute/installed/mcp-server/bin/kdna-mcp.mjs",
         "--asset",
         "/absolute/selected.kdna",
+        "--allow-read"
+      ]
+    }
+  }
+}
+```
+
+Windows (`%USERPROFILE%\.cursor\mcp.json` or `.cursor\mcp.json`, using `npx.cmd` or `C:\\Program Files\\nodejs\\node.exe` and JSON-escaped `C:\\...` paths):
+
+```json
+{
+  "mcpServers": {
+    "kdna": {
+      "command": "npx.cmd",
+      "args": [
+        "-y",
+        "@aikdna/kdna-mcp-server@0.8.11",
+        "--asset",
+        "C:\\Users\\<you>\\Documents\\selected.kdna",
         "--allow-read"
       ]
     }

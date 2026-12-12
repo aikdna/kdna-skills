@@ -403,11 +403,34 @@ test("technical inspection does not promote declared writer/read/action/Creation
   const status = decoded(await s.call("kdna.binding-status")); assert.equal(status.creation_accepted, false); assert.equal(status.action_authorized, false);
 });
 
-test("overlapping reads fail busy without changing selection or issuing an extra read", async t => {
+test("overlapping and parallel reads queue safely per slot with identical snapshot and per-request error isolation", async t => {
   const s = launch(t, { fixture: "graph-cross.kdna" }); await s.initialize();
-  const first = s.call("kdna.catalog", budget), second = s.call("kdna.catalog", budget);
-  assert.equal(decoded(await second).code, "MCP_READ_BUSY"); const accepted = bodyView(await first);
-  assert.equal(bodyView(await s.call("kdna.catalog", budget)).fingerprint.snapshot_id, accepted.fingerprint.snapshot_id);
+  // Fire overview, catalog, inspect, and a failing selection read in parallel
+  const ovP = s.call("kdna.overview", {});
+  const cat1P = s.call("kdna.catalog", budget);
+  const cat2P = s.call("kdna.catalog", budget);
+  const inspP = s.call("kdna.inspect", {});
+  const [ovResp, cat1Resp, cat2Resp, inspResp] = await Promise.all([ovP, cat1P, cat2P, inspP]);
+  assert.notEqual(ovResp.result.isError, true, JSON.stringify(ovResp));
+  assert.equal(decoded(ovResp).overview, "kdna.read.overview/1.0.0");
+  const cat1 = bodyView(cat1Resp);
+  const cat2 = bodyView(cat2Resp);
+  assert.equal(cat1.fingerprint.snapshot_id, cat2.fingerprint.snapshot_id);
+  assert.equal(decoded(inspResp).status, "accepted");
+
+  // Parallel kdna.read where one fails (READ_SELECTION_NOT_FOUND) must not poison sibling reads
+  const validId = cat1.content.catalog[0].judgment_id;
+  const asset = { asset_id: cat1.fingerprint.asset.asset_id, asset_version: cat1.fingerprint.asset.asset_version };
+  const badReadP = s.call("kdna.read", { ...budget, selection: { ...asset, judgment_id: "j:missing-parallel" } });
+  const goodReadP = s.call("kdna.read", { ...budget, selection: { ...asset, judgment_id: validId } });
+  const ov2P = s.call("kdna.overview", { budget_strategy: "degrade" });
+  const [badResp, goodResp, ov2Resp] = await Promise.all([badReadP, goodReadP, ov2P]);
+  assert.equal(badResp.result.isError, true);
+  assert.equal(decoded(badResp).diagnostic.code, "READ_SELECTION_NOT_FOUND");
+  const goodRead = bodyView(goodResp);
+  assert.equal(goodRead.fingerprint.snapshot_id, cat1.fingerprint.snapshot_id);
+  assert.equal(decoded(ov2Resp).status, "ready");
+  await s.close();
 });
 
 for (const method of ["tool", "notification"]) {
@@ -426,6 +449,21 @@ for (const method of ["tool", "notification"]) {
     await s.close();
   });
 }
+
+test("cancelling while multiple reads are queued aborts both active and queued requests cleanly", async t => {
+  const s = launch(t, { fixture: "graph-cross.kdna" }); await s.initialize();
+  const r1 = s.call("kdna.catalog", budget);
+  const r2 = s.call("kdna.overview", {});
+  const r3 = s.call("kdna.catalog", budget);
+  const cancelResp = await s.call("kdna.cancel");
+  assert.equal(decoded(cancelResp).binding_closed, true);
+  for (const resp of await Promise.all([r1, r2, r3])) {
+    if (resp.result.isError) {
+      assert.ok(["MCP_READ_CANCELLED", "MCP_BINDING_CANCELLED"].includes(decoded(resp).code), JSON.stringify(resp));
+    }
+  }
+  await s.close();
+});
 
 test("EOF waits for the accepted read and releases its real CLI child", async t => {
   const s = launch(t, { fixture: "graph-cross.kdna" }); await s.initialize();
@@ -449,12 +487,23 @@ test("malformed UTF-8/JSON and over-limit stdio inputs fail boundedly", async t 
   const large = launch(t); large.raw(Buffer.alloc(1048577, 120)); large.child.stdin.end(); await large.close(1);
 });
 
-test("operator binding rejects symlinks, directories, non-kdna and relative files", async t => {
+test("operator binding resolves valid symlinks safely while rejecting dangling links, non-kdna links, traversal, directories, and relative files", async t => {
   const temporary = makeCanonicalTempRoot("binding-policy-"); t.after(() => fs.rmSync(temporary, { recursive: true, force: true }));
   const target = path.join(temporary, "data.kdna"); fs.copyFileSync(path.join(fixtures, "graph-cross.kdna"), target);
-  const link = path.join(temporary, "link.kdna"); fs.symlinkSync(target, link);
+  const validLink = path.join(temporary, "valid-link.kdna"); fs.symlinkSync(target, validLink);
   const json = path.join(temporary, "data.json"); fs.copyFileSync(target, json);
-  for (const selected of [link, temporary, json, "./relative.kdna"]) {
+  const linkToJson = path.join(temporary, "evil-link.kdna"); fs.symlinkSync(json, linkToJson);
+  const danglingLink = path.join(temporary, "dangling.kdna"); fs.symlinkSync(path.join(temporary, "missing.kdna"), danglingLink);
+  const traversalPath = `${temporary}${path.sep}sub${path.sep}..${path.sep}data.kdna`;
+
+  // Valid symlink to a real .kdna file succeeds safely via realpathSync + O_NOFOLLOW
+  const ok = launch(t, { argv: ["--asset", validLink, "--allow-read"] });
+  await ok.initialize();
+  const cat = bodyView(await ok.call("kdna.catalog", budget));
+  assert.ok(cat.content.catalog.length > 0);
+  await ok.close();
+
+  for (const selected of [linkToJson, danglingLink, traversalPath, temporary, json, "./relative.kdna"]) {
     const s = launch(t, { argv: ["--asset", selected, "--allow-read"] }); await s.close(2);
   }
 });
@@ -870,11 +919,19 @@ test("repeatable --asset explicit allowlist supports kdna.catalog_all, asset_id-
   assert.equal(inspectB.status, "accepted");
   assert.equal(inspectB.asset.asset_id, "asset:teaching");
 
-  // 8. asset_id-routed kdna.read preserves independent per-asset snapshots and exact CLI parity
+  // 8. asset_id-routed kdna.read preserves independent per-asset snapshots and exact CLI parity (including parallel multi-asset reads)
   const selA = { asset_id: "asset:bytes", asset_version: "1.0.0", judgment_ids: [allBody.assets[0].catalog.content.catalog[0].judgment_id] };
   const selB = { asset_id: "asset:teaching", asset_version: "1.0.0", judgment_ids: [allBody.assets[1].catalog.content.catalog[0].judgment_id] };
-  const readAFull = ready(await s.call("kdna.read", { ...budget, selection: selA, presentation: "full" }));
-  const readBFull = ready(await s.call("kdna.read", { ...budget, selection: selB, presentation: "full" }));
+  const [readAFullResp, readBFullResp, ovAResp, inspBParallelResp] = await Promise.all([
+    s.call("kdna.read", { ...budget, selection: selA, presentation: "full" }),
+    s.call("kdna.read", { ...budget, selection: selB, presentation: "full" }),
+    s.call("kdna.overview", { asset_id: "asset:bytes" }),
+    s.call("kdna.inspect", { asset_id: "asset:teaching" }),
+  ]);
+  const readAFull = ready(readAFullResp);
+  const readBFull = ready(readBFullResp);
+  assert.equal(decoded(ovAResp).asset.asset_id, "asset:bytes");
+  assert.equal(decoded(inspBParallelResp).asset.asset_id, "asset:teaching");
   assert.equal(readAFull.snapshot_id, allBody.assets[0].catalog.fingerprint.snapshot_id);
   assert.equal(readBFull.snapshot_id, allBody.assets[1].catalog.fingerprint.snapshot_id);
   assert.notEqual(readAFull.snapshot_id, readBFull.snapshot_id);
@@ -927,12 +984,12 @@ test("multi-asset startup and runtime boundaries fail closed on duplicates, >16 
   const assetB = path.join(tempRoot, "b.kdna");
   const corrupt = path.join(tempRoot, "corrupt.kdna");
   const passFile = path.join(tempRoot, "pass.txt");
-  const symlinkAsset = path.join(tempRoot, "link.kdna");
+  const danglingSymlink = path.join(tempRoot, "dangling.kdna");
   fs.copyFileSync(path.join(fixtures, "graph-cross.kdna"), assetA);
   fs.copyFileSync(path.join(fixtures, "graph-same.kdna"), assetB);
   fs.copyFileSync(path.join(fixtures, "hostile-native-truncated.kdna"), corrupt);
   fs.writeFileSync(passFile, "secret-passphrase\n", { mode: 0o600 });
-  fs.symlinkSync(assetA, symlinkAsset);
+  fs.symlinkSync(path.join(tempRoot, "does-not-exist.kdna"), danglingSymlink);
 
   // 1. Duplicate --asset, multi-asset + --password-file, and >16 assets fail with exit 2
   const dup = launch(t, { argv: ["--asset", assetA, "--asset", assetA, "--allow-read"] });
@@ -948,8 +1005,8 @@ test("multi-asset startup and runtime boundaries fail closed on duplicates, >16 
   const tooMany = launch(t, { argv: [...tooManyArgs, "--allow-read"] });
   await tooMany.close(2);
 
-  // 2. Valid asset + symlink/invalid second asset fails atomically with exit 2 and zero temp leftovers
-  const partialBad = launch(t, { argv: ["--asset", assetA, "--asset", symlinkAsset, "--allow-read"] });
+  // 2. Valid asset + dangling/invalid second asset fails atomically with exit 2 and zero temp leftovers
+  const partialBad = launch(t, { argv: ["--asset", assetA, "--asset", danglingSymlink, "--allow-read"] });
   await partialBad.close(2);
 
   // 3. Repeatable --asset without --allow-read stays unbound and never opens files

@@ -8,7 +8,7 @@ import validation from "./validate-agent-support.js";
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const original=JSON.parse(fs.readFileSync(path.join(root,"docs/agent-support-matrix.json"),"utf8"));
 test("eight-tool guide structure separates frozen full, bounded task and truncation-stop observations",()=>{
-  assert.equal(validation.validateAgentSupport(root).guide_vectors.length,6);
+  assert.equal(validation.validateAgentSupport(root).guide_vectors.length,7);
 });
 test("support guide validator rejects authority or delivery escalation",async t=>{
   const cases=[

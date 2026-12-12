@@ -40,6 +40,8 @@ test('install.sh --dir installs kdna-loader and active kdna-creator files withou
     const first = runInstall(['--dir', targetDir]);
     assert.equal(first.status, 0, first.stdout + first.stderr);
     assert.equal(fs.existsSync(path.join(targetDir, 'kdna-loader', 'SKILL.md')), true);
+    assert.equal(fs.existsSync(path.join(targetDir, 'kdna-loader', 'references', 'cli-and-mcp-workflows.md')), true);
+    assert.equal(fs.existsSync(path.join(targetDir, 'kdna-loader', 'references', 'multi-asset-and-epistemic-rules.md')), true);
     assert.equal(fs.existsSync(path.join(targetDir, 'kdna-creator', 'SKILL.md')), true);
     assert.equal(fs.existsSync(path.join(targetDir, 'kdna-creator', 'references', 'authoring-and-protection.md')), true);
     assert.equal(fs.existsSync(path.join(targetDir, 'kdna-creator', 'references', 'co-creation-craft.md')), true);
@@ -98,6 +100,7 @@ test('install.sh supports all 6 Host flags under isolated HOME, --only filter, a
       ['--opencode', ['.agents', 'skills']],
       ['--copilot', ['.agents', 'skills']],
       ['--antigravity', ['.gemini', 'antigravity', 'skills']],
+      ['--workbuddy', ['.workbuddy', 'skills']],
     ];
     for (const [flag, relSegments] of hostTargets) {
       const res = runInstall([flag], { HOME: fakeHome });
@@ -195,7 +198,8 @@ test('install.sh --check detects legacy 0.42.0-rc.local-agent.1 drift/orphans an
       assert.equal(fs.existsSync(path.join(targetDir, rel)), false, `expected orphan pruned: ${rel}`);
     }
     assert.equal(fs.existsSync(path.join(targetDir, 'kdna-loader', 'scripts')), false);
-    assert.equal(fs.existsSync(path.join(targetDir, 'kdna-loader', 'references')), false);
+    assert.equal(fs.existsSync(path.join(targetDir, 'kdna-loader', 'references', 'cli-and-mcp-workflows.md')), true);
+    assert.equal(fs.existsSync(path.join(targetDir, 'kdna-loader', 'references', 'multi-asset-and-epistemic-rules.md')), true);
     assert.equal(fs.existsSync(path.join(targetDir, 'kdna-creator', 'scripts', 'fixtures')), false);
 
     // Upgraded files match upstream checkout byte-for-byte with version & cli_target frontmatter

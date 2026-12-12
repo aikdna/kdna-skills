@@ -4,7 +4,7 @@ English | [简体中文](./README.zh.md) · [Website](https://aikdna.com) · [Ca
 
 **Agent Skills (`kdna-creator`, `kdna-loader`) and local MCP server for co-creating, reading, and evolving `.kdna` judgment works.**
 
-When you work with Claude Code, Codex, Cursor, OpenCode, Copilot, or Antigravity, these skills help your agent turn your real choices, taste, lived experience, writings, or reference corpora into structured `.kdna` judgment works, protect sensitive files locally with a passphrase, and read only the judgments relevant to a task with their premises, conditional exceptions, and stop-boundaries intact.
+When you work with Claude Code, Codex, Cursor, OpenCode, Copilot, Antigravity, or WorkBuddy, these skills help your agent turn your real choices, taste, lived experience, writings, or reference corpora into structured `.kdna` judgment works, protect sensitive files locally with a passphrase, and read only the judgments relevant to a task with their premises, conditional exceptions, and stop-boundaries intact.
 
 Every workflow here is **permanently account-free** and runs locally on **Node.js `>=22`** (`@aikdna/kdna-cli@0.47.7` · `@aikdna/kdna-mcp-server@0.8.11`).
 
@@ -33,30 +33,39 @@ Install both Skills locally when you want persistent Host skill discovery, multi
 
 ```sh
 git clone https://github.com/aikdna/kdna-skills && cd kdna-skills
-bash install.sh --claude      # or: --codex | --cursor | --opencode | --copilot | --antigravity | --dir <skills-root>
+# macOS / Linux (bash):
+bash install.sh --claude      # or: --codex | --cursor | --opencode | --copilot | --antigravity | --workbuddy | --dir <skills-root>
+# Cross-platform zero-bash Node.js (Windows 10/11, Linux, macOS):
+node scripts/install-cross-platform.mjs --workbuddy --mcp-config
 # Optional: offline vendored read-only graph for local MCP server (@aikdna/kdna-mcp-server@0.8.11):
 bash install-cli.sh
 ```
 
-| Agent Host | Install Command (`install.sh` places both `kdna-loader` and `kdna-creator`) |
-| --- | --- |
-| Claude Code | `bash install.sh --claude` (`~/.claude/skills/`) |
-| Codex | `bash install.sh --codex` (`~/.codex/skills/`) |
-| Cursor | `bash install.sh --cursor` (`~/.cursor/skills/`) |
-| OpenCode / Copilot | `bash install.sh --opencode` or `--copilot` (`~/.agents/skills/`) |
-| Antigravity | `bash install.sh --antigravity` (`~/.gemini/antigravity/skills/`) |
-| Custom directory | `bash install.sh --dir /path/to/skills` |
+```powershell
+# Windows 10/11 (PowerShell):
+.\install.ps1 -WorkBuddy -McpConfig   # or: -Claude | -Codex | -Cursor | -OpenCode | -Copilot | -Antigravity | -Dir <skills-root>
+```
 
-- `install.sh` installs **both** [`kdna-loader`](./kdna-loader/SKILL.md) (task-scoped selective reading, `--password-env` unlock, multi-asset conflict arbitration) and [`kdna-creator`](./kdna-creator/SKILL.md) (3-path craft, large-corpus `.kdna-work/` staging, honest 2-tier verification, single-source `draft.json` revision, offline protection, plus optional advanced `kdna.draft/1` schema & 16-method role references under [`kdna-creator/references/`](./kdna-creator/references/)). Re-running with identical files exits `0`; modified local files exit `2` with a `diff -u` hint unless `--force` is passed (`--only loader|creator` is also supported).
+| Agent Host | Install Command (`install.sh` / `install.ps1` / `scripts/install-cross-platform.mjs`) |
+| --- | --- |
+| Claude Code | `bash install.sh --claude` / `.\install.ps1 -Claude` (`~/.claude/skills/`) |
+| Codex | `bash install.sh --codex` / `.\install.ps1 -Codex` (`~/.codex/skills/`) |
+| Cursor | `bash install.sh --cursor` / `.\install.ps1 -Cursor` (`~/.cursor/skills/`) |
+| OpenCode / Copilot | `bash install.sh --opencode` or `--copilot` / `.\install.ps1 -OpenCode` (`~/.agents/skills/`) |
+| Antigravity | `bash install.sh --antigravity` / `.\install.ps1 -Antigravity` (`~/.gemini/antigravity/skills/`) |
+| WorkBuddy | `bash install.sh --workbuddy` / `.\install.ps1 -WorkBuddy` (`~/.workbuddy/skills/`) |
+| Custom directory | `bash install.sh --dir /path/to/skills` / `.\install.ps1 -Dir C:\path\to\skills` |
+
+- The installers place **both** [`kdna-loader`](./kdna-loader/SKILL.md) (plus [`kdna-loader/references/`](./kdna-loader/references/cli-and-mcp-workflows.md) for task-scoped selective reading, `--password-env` unlock, and multi-asset conflict arbitration) and [`kdna-creator`](./kdna-creator/SKILL.md) (3-path craft, large-corpus `.kdna-work/` staging, honest 2-tier verification, single-source `draft.json` revision, offline protection, plus optional advanced `kdna.draft/1` schema & 16-method role references under [`kdna-creator/references/`](./kdna-creator/references/)). Re-running with identical files exits `0`; modified local files exit `2` unless `--force`/`--upgrade` is passed (`--only loader|creator` is also supported).
 
 ---
 
 ## Starter Prompts (Copy & Paste to Your Agent)
 
-Try these directly in Claude Code, Cursor, Codex, OpenCode, Copilot, or Antigravity (requires **Node.js `>=22`**). For human reading on macOS, download **KDNA Reader (macOS Desktop)** at [`aikdna.com/en/downloads`](https://aikdna.com/en/downloads), explore our official bilingual domain exemplars and 192-run clean benchmarks at [`aikdna.com/en/explore/systems`](https://aikdna.com/en/explore/systems) ([Human-Sounding Writing `v1.0.1`](https://aikdna.com/en/explore/human-writing) · [Code Review `v1.0.2`](https://aikdna.com/en/explore/code-review)), or grab the canonical **AIKDNA Whitepaper `v2.1.0`** (*《AIKDNA白皮书》* by Zhang Ling / 张零, `CC BY 4.0`, `40` judgments, `en` & `zh-CN`) directly from [`dl.aikdna.com`](https://dl.aikdna.com/whitepaper/2.1.0/kdna-whitepaper-2.1.0.en.kdna) ([`.sha256`](https://dl.aikdna.com/whitepaper/2.1.0/kdna-whitepaper-2.1.0.en.kdna.sha256); GitHub fallback: [`aikdna/kdna-assets`](https://github.com/aikdna/kdna-assets/releases/tag/kdna-whitepaper-2.1.0)):
+Try these directly in Claude Code, Cursor, Codex, OpenCode, Copilot, Antigravity, or WorkBuddy (requires **Node.js `>=22`**). For human reading on macOS, download **KDNA Reader (macOS Desktop)** at [`aikdna.com/en/downloads`](https://aikdna.com/en/downloads), explore our official bilingual domain exemplars and 192-run clean benchmarks at [`aikdna.com/en/explore/systems`](https://aikdna.com/en/explore/systems) ([Human-Sounding Writing `v1.0.1`](https://aikdna.com/en/explore/human-writing) · [Code Review `v1.0.2`](https://aikdna.com/en/explore/code-review)), or grab the canonical **AIKDNA Whitepaper `v2.1.2`** (*《AIKDNA白皮书》* by Zhang Ling / 张零, `CC BY 4.0`, `40` judgments, `en` & `zh-CN`) directly from [`dl.aikdna.com`](https://dl.aikdna.com/whitepaper/2.1.2/kdna-whitepaper-2.1.2.en.kdna) ([`.sha256`](https://dl.aikdna.com/whitepaper/2.1.2/kdna-whitepaper-2.1.2.en.kdna.sha256); GitHub fallback: [`aikdna/kdna-assets`](https://github.com/aikdna/kdna-assets/releases/tag/kdna-whitepaper-2.1.2)):
 
-1. **Direct-read the official *AIKDNA Whitepaper* `v2.1.0` (zero repo setup):**
-   > *"Download `https://dl.aikdna.com/whitepaper/2.1.0/kdna-whitepaper-2.1.0.en.kdna` (verifying its `.sha256`, or from `aikdna/kdna-assets`), run `npx -y @aikdna/kdna-cli@0.47.7 read kdna-whitepaper-2.1.0.en.kdna --mode overview --budget-strategy degrade --format human --allow-read` for a 1-call whole-work overview, or run `--mode catalog --format human --allow-read` and read only the 1–5 relevant judgments for my question via `--mode exact_selection --judgment-id <id1,id2> --format human --allow-read` (never call `--mode whole_asset` expecting judgment prose)."*
+1. **Direct-read the official *AIKDNA Whitepaper* `v2.1.2` (zero repo setup):**
+   > *"Download `https://dl.aikdna.com/whitepaper/2.1.2/kdna-whitepaper-2.1.2.en.kdna` (verifying its `.sha256`, or from `aikdna/kdna-assets`), run `npx -y @aikdna/kdna-cli@0.47.7 read kdna-whitepaper-2.1.2.en.kdna --mode overview --budget-strategy degrade --format human --allow-read` for a 1-call whole-work overview, or run `--mode catalog --format human --allow-read` and read only the 1–5 relevant judgments for my question via `--mode exact_selection --judgment-id <id1,id2> --format human --allow-read` (never call `--mode whole_asset` expecting judgment prose)."*
 2. **Apply any local `.kdna` work to a real task (using `/use.md` or `kdna-loader`):**
    > *"Follow `https://aikdna.com/use.md` (or `kdna-loader`) with `/absolute/path/work.kdna` for this task: `<your task>`. Read `--mode catalog --format human --allow-read` first, select only the 1–5 relevant judgment IDs via `--mode exact_selection --format human` (`0` is valid if none apply), preserve boundaries and conditional exceptions, and tell me which judgments shaped your answer."*
 3. **Co-create a new `.kdna` judgment work (zero-clone `/create.md` or installed `kdna-creator`):**

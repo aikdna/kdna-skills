@@ -29,6 +29,7 @@ scripts/, and agents/) in one explicitly selected Host skills directory:
   --opencode           OpenCode (~/.agents/skills)
   --copilot            GitHub Copilot-compatible agents (~/.agents/skills)
   --antigravity        Antigravity (~/.gemini/antigravity/skills)
+  --workbuddy          WorkBuddy (~/.workbuddy/skills)
   --dir <skills-root>  Explicit target skills directory
 
 Options:
@@ -99,6 +100,7 @@ while [ "$#" -gt 0 ]; do
     --opencode) set_target "OpenCode" "$HOME/.agents/skills"; shift ;;
     --copilot) set_target "GitHub Copilot-compatible agents" "$HOME/.agents/skills"; shift ;;
     --antigravity) set_target "Antigravity" "$HOME/.gemini/antigravity/skills"; shift ;;
+    --workbuddy) set_target "WorkBuddy" "$HOME/.workbuddy/skills"; shift ;;
     --dir)
       if [ "$#" -lt 2 ] || [ -z "${2:-}" ] || [[ "${2:-}" == -* ]]; then
         err "--dir requires a non-empty target path."
@@ -142,13 +144,19 @@ LEGACY_FILES=()
 SELECTED_SKILLS=()
 
 collect_loader_files() {
-  if [ ! -f "$SCRIPT_DIR/kdna-loader/SKILL.md" ]; then
-    err "Missing source file: kdna-loader/SKILL.md"
-    err "Run this installer from a complete kdna-skills checkout."
-    exit 1
-  fi
+  local rel
   SELECTED_SKILLS+=("kdna-loader")
-  REL_FILES+=("kdna-loader/SKILL.md")
+  for rel in \
+    "kdna-loader/SKILL.md" \
+    "kdna-loader/references/cli-and-mcp-workflows.md" \
+    "kdna-loader/references/multi-asset-and-epistemic-rules.md"; do
+    if [ ! -f "$SCRIPT_DIR/$rel" ]; then
+      err "Missing source file: $rel"
+      err "Run this installer from a complete kdna-skills checkout."
+      exit 1
+    fi
+    REL_FILES+=("$rel")
+  done
   LEGACY_FILES+=(
     "kdna-loader/scripts/verify-cli-installation.mjs"
     "kdna-loader/references/current-cli-binding.json"
@@ -373,11 +381,9 @@ if [ "$UPGRADE" -eq 1 ] && [ "${#ORPHANED_FILES[@]}" -gt 0 ]; then
     PRUNED_COUNT=$((PRUNED_COUNT + 1))
   done
   if [ "$ONLY_WHICH" = "loader" ] || [ "$ONLY_WHICH" = "both" ]; then
-    for dir in "$SKILL_BASE/kdna-loader/scripts" "$SKILL_BASE/kdna-loader/references"; do
-      if [ -d "$dir" ]; then
-        rmdir "$dir" 2>/dev/null || true
-      fi
-    done
+    if [ -d "$SKILL_BASE/kdna-loader/scripts" ]; then
+      rmdir "$SKILL_BASE/kdna-loader/scripts" 2>/dev/null || true
+    fi
   fi
   if [ "$ONLY_WHICH" = "creator" ] || [ "$ONLY_WHICH" = "both" ]; then
     if [ -d "$SKILL_BASE/kdna-creator/scripts/fixtures" ]; then

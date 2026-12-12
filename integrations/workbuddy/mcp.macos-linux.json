@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "kdna": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@aikdna/kdna-mcp-server@0.8.11",
+        "--asset",
+        "/absolute/selected.kdna",
+        "--allow-read"
+      ]
+    }
+  }
+}
