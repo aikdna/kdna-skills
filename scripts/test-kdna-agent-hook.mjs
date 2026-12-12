@@ -278,15 +278,102 @@ test("cross-platform Windows path shapes normalize safely and reject traversal",
     "c:\\Projects\\TeamA\\assets\\policy.kdna",
   );
   assert.equal(
+    resolveLockTargetPath("C:\\Projects\\TeamA", "./assets/policy.kdna", "win32"),
+    "c:\\Projects\\TeamA\\assets\\policy.kdna",
+  );
+  assert.equal(
     resolveLockTargetPath("D:/Work/Repo", "D:/Shared/policy.kdna", "win32"),
     "d:\\Shared\\policy.kdna",
+  );
+  assert.equal(
+    resolveLockTargetPath("/srv/work/repo", ".\\assets\\policy.kdna", "linux"),
+    "/srv/work/repo/assets/policy.kdna",
+  );
+  assert.equal(
+    resolveLockTargetPath("/srv/work/repo", "./assets/policy.kdna", "darwin"),
+    "/srv/work/repo/assets/policy.kdna",
   );
   assert.throws(
     () => resolveLockTargetPath("C:\\Projects\\TeamA", "..\\secret.kdna", "win32"),
     /KDNA_HOOK_PATH_TRAVERSAL/,
   );
   assert.throws(
+    () => resolveLockTargetPath("C:\\Projects\\TeamA", "../secret.kdna", "win32"),
+    /KDNA_HOOK_PATH_TRAVERSAL/,
+  );
+  assert.throws(
     () => resolveLockTargetPath("/srv/work/repo", "../secret.kdna", "linux"),
     /KDNA_HOOK_PATH_TRAVERSAL/,
   );
+  assert.throws(
+    () => resolveLockTargetPath("/srv/work/repo", "..\\secret.kdna", "linux"),
+    /KDNA_HOOK_PATH_TRAVERSAL/,
+  );
+});
+
+test("kdna.lock/1.0.0 assets array preserves ir_digest and validates across POSIX and Windows path shapes", t => {
+  const dir = makeTempWorkspace();
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+  const subDir = path.join(dir, "assets");
+  fs.mkdirSync(subDir, { mode: 0o700 });
+  const assetPath = path.join(subDir, "team.kdna");
+  fs.copyFileSync(FIXTURE_KDNA, assetPath);
+  const artifactDigest = sha256Prefixed(assetPath);
+  const irDigest = "sha256:" + "B".repeat(64);
+
+  // Desktop-reader export schema: { schema: "kdna.lock/1.0.0", assets: [{ asset_id, asset_version, file, artifact_digest, ir_digest }] }
+  fs.writeFileSync(
+    path.join(dir, "kdna.lock"),
+    JSON.stringify({
+      schema: "kdna.lock/1.0.0",
+      assets: [
+        {
+          asset_id: "asset:bytes",
+          asset_version: "1.0.0",
+          file: ".\\assets\\team.kdna",
+          artifact_digest: artifactDigest.toUpperCase(),
+          ir_digest: irDigest,
+        },
+      ],
+    }),
+  );
+
+  const loaded = loadKdnaLock(dir);
+  assert.equal(loaded.found, true);
+  assert.equal(loaded.valid, true);
+  assert.equal(loaded.schema, "kdna.lock/1.0.0");
+  assert.equal(loaded.entries.length, 1);
+  assert.equal(loaded.entries[0].asset_id, "asset:bytes");
+  assert.equal(loaded.entries[0].asset_version, "1.0.0");
+  assert.equal(loaded.entries[0].declared_digest, artifactDigest);
+  assert.equal(loaded.entries[0].observed_digest, artifactDigest);
+  assert.equal(loaded.entries[0].ir_digest, irDigest.toLowerCase());
+  assert.equal(loaded.entries[0].status, "ok");
+
+  const startRes = runSessionStart({ cwd: dir });
+  assert.equal(startRes.status, "ok");
+  assert.equal(startRes.action_authorized, false);
+  assert.equal(startRes.locked_assets[0].ir_digest, irDigest.toLowerCase());
+
+  // Invalid ir_digest fails closed with KDNA_LOCK_INVALID_DIGEST
+  fs.writeFileSync(
+    path.join(dir, "kdna.lock"),
+    JSON.stringify({
+      schema: "kdna.lock/1.0.0",
+      assets: [
+        {
+          asset_id: "asset:bytes",
+          asset_version: "1.0.0",
+          file: "./assets/team.kdna",
+          artifact_digest: artifactDigest,
+          ir_digest: "sha256:not-hex",
+        },
+      ],
+    }),
+  );
+  const badIr = runSessionStart({ cwd: dir });
+  assert.equal(badIr.status, "lock_invalid");
+  assert.equal(badIr.error, "KDNA_LOCK_INVALID_DIGEST");
+  assert.equal(badIr.action_authorized, false);
 });

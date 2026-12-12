@@ -43,7 +43,7 @@ export function resolveLockTargetPath(cwd, targetFile, platform = process.platfo
   }
   const winMode = platform === "win32" || isWindowsPathShape(cwd) || isWindowsPathShape(targetFile);
   const pathImpl = winMode ? path.win32 : path.posix;
-  const cleanedTarget = winMode ? targetFile.replace(/\//gu, "\\") : targetFile;
+  const cleanedTarget = winMode ? targetFile.replace(/\//gu, "\\") : targetFile.replace(/\\/gu, "/");
   const cleanedCwd = winMode ? cwd.replace(/\//gu, "\\") : cwd;
   if (pathImpl.isAbsolute(cleanedTarget)) {
     return normalizeHookPath(cleanedTarget, winMode ? "win32" : "posix");
@@ -149,6 +149,14 @@ export function loadKdnaLock(cwd, explicitLockPath = null) {
         return { found: true, valid: false, lockPath, error: "KDNA_LOCK_INVALID_DIGEST", message: `kdna.lock entry "${rawFile}" declares an invalid SHA-256 digest.`, entries: [], proposalDir };
       }
     }
+    const declaredIrDigestRaw = item.ir_digest ?? null;
+    let declaredIrDigest = null;
+    if (declaredIrDigestRaw !== null) {
+      declaredIrDigest = normalizeDigest(declaredIrDigestRaw);
+      if (!declaredIrDigest) {
+        return { found: true, valid: false, lockPath, error: "KDNA_LOCK_INVALID_DIGEST", message: `kdna.lock entry "${rawFile}" declares an invalid SHA-256 ir_digest.`, entries: [], proposalDir };
+      }
+    }
 
     let status = "ok";
     let observedDigest = null;
@@ -178,6 +186,7 @@ export function loadKdnaLock(cwd, explicitLockPath = null) {
       file: rawFile.trim(),
       resolved_file: resolvedFile,
       declared_digest: declaredDigest,
+      ir_digest: declaredIrDigest,
       observed_digest: observedDigest,
       status,
     });
