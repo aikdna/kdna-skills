@@ -1,0 +1,35 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node /absolute/installed/kdna-skills/scripts/kdna-agent-hook.mjs session-start"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node /absolute/installed/kdna-skills/scripts/kdna-agent-hook.mjs pre-tool-use"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node /absolute/installed/kdna-skills/scripts/kdna-agent-hook.mjs stop"
+          }
+        ]
+      }
+    ]
+  }
+}

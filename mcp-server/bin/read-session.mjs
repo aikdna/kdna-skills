@@ -336,6 +336,68 @@ export class ReadSession {
   }
 }
 
+export function loadCliSidecars() {
+  try {
+    const cliRequire = createRequire(resolvedRuntime.cli.pkgPath);
+    const mod = cliRequire("./src/sidecars.js");
+    if (
+      typeof mod.validateProposalEnvelope === "function" &&
+      typeof mod.validateAttributionTrace === "function" &&
+      typeof mod.compileProposalsFromAttribution === "function" &&
+      typeof mod.bumpPatchSemver === "function"
+    ) {
+      return mod;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function diffBoundFiles(leftBinding, rightBinding, { format = "json", verbose = false } = {}, signal = null) {
+  leftBinding.assertReadable();
+  rightBinding.assertReadable();
+  return new Promise((resolve, reject) => {
+    const diffArgs = [
+      cliEntry,
+      "diff",
+      leftBinding.file,
+      rightBinding.file,
+      "--format",
+      format,
+      ...(verbose ? ["--verbose"] : []),
+      ...(leftBinding.passwordFile ? ["--left-password-file", leftBinding.passwordFile] : []),
+      ...(rightBinding.passwordFile ? ["--right-password-file", rightBinding.passwordFile] : []),
+    ];
+    const child = spawn(process.execPath, diffArgs, { env: childEnv, stdio: ["ignore", "pipe", "pipe"], shell: false });
+    let output = Buffer.alloc(0), errorBytes = 0, failure, killTimer;
+    const stop = error => { failure ??= error; child.kill("SIGTERM"); killTimer ??= setTimeout(() => child.kill("SIGKILL"), 1000); };
+    const aborted = () => stop(cancelled());
+    if (signal) signal.addEventListener("abort", aborted, { once: true });
+    const timer = setTimeout(() => stop(new AdapterError("MCP_READ_TIMEOUT", "The bounded local CLI diff timed out.")), 30000);
+    child.on("error", () => { failure ??= unavailable(); });
+    child.stdout.on("data", chunk => { output = Buffer.concat([output, chunk]); if (output.length > 8 * 1024 * 1024) stop(unavailable()); });
+    child.stderr.on("data", chunk => { errorBytes += chunk.length; if (errorBytes > 65536) stop(unavailable()); });
+    child.once("close", code => {
+      clearTimeout(timer); clearTimeout(killTimer);
+      if (signal) signal.removeEventListener("abort", aborted);
+      if (failure) { reject(failure); return; }
+      if (code !== 0 && code !== 1) { reject(unavailable()); return; }
+      try {
+        const text = new TextDecoder("utf-8", { fatal: true }).decode(output);
+        if (format === "human") {
+          resolve({ ok: code === 0, format: "human", text });
+        } else {
+          resolve({ ok: code === 0, format: "json", result: JSON.parse(text) });
+        }
+      } catch {
+        reject(unavailable());
+      }
+    });
+    if (signal?.aborted) aborted();
+  });
+}
+
 export function inspectBoundFile(binding, signal) {
   binding.assertReadable();
   return new Promise((resolve, reject) => {
@@ -344,17 +406,18 @@ export function inspectBoundFile(binding, signal) {
     let output = Buffer.alloc(0), errorBytes = 0, failure, killTimer;
     const stop = error => { failure ??= error; child.kill("SIGTERM"); killTimer ??= setTimeout(() => child.kill("SIGKILL"), 1000); };
     const aborted = () => stop(cancelled());
-    signal.addEventListener("abort", aborted, { once: true });
+    if (signal) signal.addEventListener("abort", aborted, { once: true });
     const timer = setTimeout(() => stop(unavailable()), 30000);
     child.on("error", () => { failure ??= unavailable(); });
     child.stdout.on("data", chunk => { output = Buffer.concat([output, chunk]); if (output.length > 8 * 1024 * 1024) stop(unavailable()); });
     child.stderr.on("data", chunk => { errorBytes += chunk.length; if (errorBytes > 65536) stop(unavailable()); });
     child.once("close", code => {
-      clearTimeout(timer); clearTimeout(killTimer); signal.removeEventListener("abort", aborted);
+      clearTimeout(timer); clearTimeout(killTimer);
+      if (signal) signal.removeEventListener("abort", aborted);
       if (failure) { reject(failure); return; }
       if (code !== 0 && code !== 1) { reject(unavailable()); return; }
       try { resolve(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(output))); } catch { reject(unavailable()); }
     });
-    if (signal.aborted) aborted();
+    if (signal?.aborted) aborted();
   });
 }

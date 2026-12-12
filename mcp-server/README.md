@@ -12,6 +12,8 @@ node /absolute/installed/mcp-server/bin/kdna-mcp.mjs --asset /absolute/first.kdn
 node /absolute/installed/mcp-server/bin/kdna-mcp.mjs --asset /absolute/selected.kdna --allow-read --password-file /absolute/passphrase.txt
 # Mix protected and public files, with a passphrase source scoped to one file:
 node /absolute/installed/mcp-server/bin/kdna-mcp.mjs --asset /absolute/protected.kdna --asset-password-file /absolute/passphrase.txt --asset /absolute/public.kdna --allow-read
+# Optional: allow kdna.propose to write validated .proposal.json files into an explicit operator directory:
+node /absolute/installed/mcp-server/bin/kdna-mcp.mjs --asset /absolute/selected.kdna --allow-read --proposal-out-dir /absolute/proposals
 ```
 
 The **OS process argv**, supplied by an actual local operator or trusted
@@ -34,9 +36,15 @@ POSIX symlinks, Windows Junctions, and drive-letter normalization), verified to
 target a regular `.kdna` file, opened read-only with `O_NOFOLLOW` and `dev`/`ino`
 identity checks, and copied byte-for-byte into a mode-0700 private temporary
 directory with a mode-0600 file. No ZIP or payload is parsed by this adapter.
-Official CLI/Core/Read admit each private copy in its own isolated session. Later
-replacement of an original file cannot substitute another input in this process.
-Temporary copies are removed on normal EOF/cancel/signal shutdown; uncatchable
+Official CLI/Core/Read admit each private copy in its own isolated session. When an
+original bound `--asset` file is atomically replaced on disk (e.g., via
+`kdna activate`), the adapter tracks `(dev, ino, mtimeMs, size)` on the
+operator-bound path (zero directory scanning), verifies the staged replacement
+via `realpathSync` + `O_NOFOLLOW` + CLI `inspect` admission (rejecting corrupt
+replacements while preserving the active snapshot), atomically rotates to a new
+`0o600` snapshot copy, increments `generation`, invalidates prior-generation
+handles and audits, and emits `notifications/resources/updated` and
+`notifications/resources/list_changed`. Temporary copies are removed on normal EOF/cancel/signal shutdown; uncatchable
 termination can leave private local copies and needs operator cleanup. TMPDIR
 chooses storage, not authority. Use a private directory controlled by the operator.
 
@@ -90,8 +98,8 @@ containing string `name` and `version` fields. The adapter supports MCP
 `2024-11-05` and returns that version even when a client requests a newer one,
 following [MCP version negotiation](https://modelcontextprotocol.io/specification/2025-06-18/basic/lifecycle#version-negotiation).
 This does not enable newer protocol features or client-offered capabilities;
-the server still advertises only `tools: {}`. A client that supports the returned
-version sends `notifications/initialized` before calling tools; a client that
+the server advertises `tools: {}` and `resources: { subscribe: true, listChanged: true }`. A client that supports the returned
+version sends `notifications/initialized` before calling tools or reading resources; a client that
 cannot use it should disconnect. Initialization never grants file or action
 permission. Malformed initialization and tool requests before readiness remain
 errors.
@@ -114,7 +122,19 @@ argument or method parameter beyond request-level `_meta`.
 | kdna.read | `selection` (optional `selection.artifact_digest`), `budget_bytes`, optional `budget_strategy`; optional `presentation` | Exact selection and mandatory closure (`selection.asset_id` + `selection.asset_version` + optional `selection.artifact_digest` routes strictly to the matching bound asset's isolated CLI session in multi-asset mode) |
 | kdna.expand | exactly one of `handle`, `handle_ref`, `handle_id`, or `expand_target` (`"<kind>:<id>"`), optional `asset_id`, optional `artifact_digest`, `budget_bytes`, optional `budget_strategy`; optional `presentation` | Expands an issued handle, task `handle_ref`, session `handle_id` (`retained-handle:<uuid>` from `body` or `overview`), or direct `expand_target` (e.g. `example:origins`, `source:s1`, `revision:2.1.0`) in the owning CLI session (target-scoped compact projection in default `body` mode; fails closed with `MCP_ARTIFACT_DIGEST_MISMATCH` if `artifact_digest` disagrees) |
 | kdna.audit | `audit_ref`, `budget_bytes` | Exact original full result of an earlier task delivery |
+| kdna.diff | `base_asset_id` / `target_asset_id` (or `asset_id`, `base_artifact_digest` / `target_artifact_digest`, `base_slot_index` / `target_slot_index`; omitted on 2-asset binding compares slot 0 vs 1), optional `format` (`"json"` / `"human"`), optional `verbose` | Read-only structural comparison (`kdna.diff/1` or human diff) of two operator-bound assets via official CLI `diff` |
+| kdna.propose | `proposals` or `attribution` (plus optional `asset_id`, `artifact_digest`, `target_version`, `summary`, `rationale`, `trace_id`; `auto_apply_allowed` locked to `false`) | Builds and validates a non-destructive `kdna.proposal/1.0.0` artifact (never modifies `.kdna`). Writes `.proposal.json` only if `--proposal-out-dir` was set at startup; otherwise returns `written_path: null` |
+| kdna.reload | {} | Checks bound `--asset` file stats (`dev`, `ino`, `mtimeMs`, `size`; zero directory scanning), rotates any valid `kdna activate` update, bumps `generation`, invalidates prior handles, and emits resource notifications |
 | kdna.cancel | {} | Closes every bound asset's session and revokes the entire process binding |
+
+### Read-Only MCP Resources & Hot-Refresh
+
+Every operator-bound `--asset` is also exposed as read-only JSON MCP resources via `resources/list`, `resources/read`, `resources/subscribe`, and `resources/unsubscribe`:
+
+- `kdna://asset/<asset_id>/overview` (and `kdna://slot/<slot_index>/overview` when bound files share an `asset_id` or before identity admission)
+- `kdna://asset/<asset_id>/catalog` (and `kdna://slot/<slot_index>/catalog`)
+
+When an operator-bound file is replaced atomically on disk (for example via `kdna activate`), both the background stat watcher and pre-call/`kdna.reload` checks stage and admit the replacement, bump `generation`, clear prior-generation handles/audits (`MCP_REFERENCE_UNAVAILABLE` / `READ_HANDLE_STALE`), and emit `notifications/resources/updated` (for subscribed URIs) plus `notifications/resources/list_changed`.
 
 For catalog/read/expand, `presentation` is `"body"`, `"full"` or `"task"`.
 Omission means `"body"` whenever the installed Read package provides the body

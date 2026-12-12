@@ -23,6 +23,9 @@
     "kdna.read",
     "kdna.expand",
     "kdna.audit",
+    "kdna.diff",
+    "kdna.propose",
+    "kdna.reload",
     "kdna.cancel"
   ],
   "binding": {
@@ -316,5 +319,39 @@
     ],
     "skill_installer_verified": true,
     "scope": "Local stdio MCP server, direct CLI 0.47.1 read/inspect/validate, and install.sh skill placement verified; named interactive Host UI behavior remains governed by separate Host observations."
+  },
+  "protocol_capabilities": {
+    "mcp_protocol_version": "2024-11-05",
+    "advertised": {
+      "tools": {},
+      "resources": {
+        "subscribe": true,
+        "listChanged": true
+      }
+    },
+    "resource_uris": [
+      "kdna://asset/<asset_id>/overview",
+      "kdna://asset/<asset_id>/catalog",
+      "kdna://slot/<slot_index>/overview",
+      "kdna://slot/<slot_index>/catalog"
+    ],
+    "hot_refresh": "safe_stat_rotation_on_activate_with_generation_handle_invalidation",
+    "proposal_write_gate": "operator_startup_flag_only_auto_apply_false",
+    "local_stdio_verified": true,
+    "external_host_ui_verified": false
+  },
+  "lifecycle_hooks": {
+    "runner": "scripts/kdna-agent-hook.mjs",
+    "runtime": "pure_nodejs_zero_bash",
+    "events": [
+      "session-start",
+      "pre-tool-use",
+      "stop"
+    ],
+    "lockfile": "kdna.lock",
+    "action_authorized": false,
+    "local_unit_tests_verified": true,
+    "external_desktop_host_hooks_verified": false,
+    "note": "Local pure-Node hook runner and stdio resource/proposal/diff/reload behavior verified locally; external desktop Host hook execution and MCP resource subscription UI remain unverified on external Hosts."
   }
 }

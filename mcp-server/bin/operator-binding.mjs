@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
 export const MAX_BOUND_ASSETS = 16;
 
@@ -9,9 +9,11 @@ export class AdapterError extends Error {
   constructor(code, message) { super(message); this.code = code; }
 }
 const invalid = () => new AdapterError("MCP_BINDING_INVALID", "The operator-selected local file is unavailable or changed.");
+const invalidProposalDir = () => new AdapterError("MCP_BINDING_INVALID", "The operator-supplied --proposal-out-dir directory is unavailable or invalid.");
 const invalidPassword = () => new AdapterError("MCP_BINDING_INVALID", "The operator-supplied password source is unavailable or invalid.");
-const invalidArguments = () => new AdapterError("MCP_ARGUMENT_INVALID", "Use --asset /absolute/selected.kdna [--asset-password-file /absolute/passphrase | --asset-password-fd <fd>=3..] [--asset ...] --allow-read, or start without a binding.");
+const invalidArguments = () => new AdapterError("MCP_ARGUMENT_INVALID", "Use --asset /absolute/selected.kdna [--asset-password-file /absolute/passphrase | --asset-password-fd <fd>=3..] [--asset ...] [--proposal-out-dir /absolute/dir] --allow-read, or start without a binding.");
 const sameFile = (a, b) => a.isFile() && b.isFile() && a.dev === b.dev && a.ino === b.ino && a.size === b.size && a.mtimeMs === b.mtimeMs && a.ctimeMs === b.ctimeMs;
+const sameDiskStat = (a, b) => Boolean(a && b && a.dev === b.dev && a.ino === b.ino && a.mtimeMs === b.mtimeMs && a.size === b.size);
 
 export function hasTraversalSegment(rawPath) {
   if (typeof rawPath !== "string" || rawPath.length === 0 || rawPath.length > 4096 || rawPath.includes("\0")) return true;
@@ -59,6 +61,32 @@ function resolvePinnedRegularFile(rawPath, { expectedExt = null, onError }) {
     throw onError();
   }
   return canonicalPath;
+}
+
+export function resolvePinnedDirectory(rawPath, { onError = invalidProposalDir } = {}) {
+  if (hasTraversalSegment(rawPath) || !isAbsoluteForCurrentPlatform(rawPath)) {
+    throw onError();
+  }
+  let canonicalDir;
+  try {
+    canonicalDir = fs.realpathSync(rawPath);
+  } catch {
+    throw onError();
+  }
+  if (typeof canonicalDir !== "string" || canonicalDir.length === 0 || canonicalDir.length > 4096) {
+    throw onError();
+  }
+  try {
+    const stat = fs.lstatSync(canonicalDir);
+    if (!stat.isDirectory() || stat.isSymbolicLink() || !sameCanonicalPath(fs.realpathSync(canonicalDir), canonicalDir)) {
+      throw onError();
+    }
+    fs.accessSync(canonicalDir, fs.constants.W_OK | fs.constants.X_OK);
+  } catch (error) {
+    if (error instanceof AdapterError) throw error;
+    throw onError();
+  }
+  return canonicalDir;
 }
 
 function stripTrailingNewline(bytes) {
@@ -122,7 +150,7 @@ function readPasswordFd(fdNumber) {
   }
 }
 
-function copyAssetFile(selectedPath, destinationPath) {
+function readBoundedRegularAsset(selectedPath) {
   const canonicalPath = resolvePinnedRegularFile(selectedPath, { expectedExt: ".kdna", onError: invalid });
   let descriptor;
   try {
@@ -141,11 +169,12 @@ function copyAssetFile(selectedPath, destinationPath) {
       count += read;
     }
     if (fs.readSync(descriptor, Buffer.alloc(1), 0, 1, null) !== 0 || !sameFile(opened, fs.fstatSync(descriptor))) throw invalid();
-    fs.writeFileSync(destinationPath, bytes, { flag: "wx", mode: 0o600 });
     return {
       name: path.basename(selectedPath),
       canonicalPath,
+      bytes,
       digest: "sha256:" + createHash("sha256").update(bytes).digest("hex"),
+      stat: { dev: opened.dev, ino: opened.ino, mtimeMs: opened.mtimeMs, size: opened.size },
     };
   } catch (error) {
     if (error instanceof AdapterError) throw error;
@@ -155,10 +184,21 @@ function copyAssetFile(selectedPath, destinationPath) {
   }
 }
 
+function copyAssetFile(selectedPath, destinationPath) {
+  const loaded = readBoundedRegularAsset(selectedPath);
+  fs.writeFileSync(destinationPath, loaded.bytes, { flag: "wx", mode: 0o600 });
+  return {
+    name: loaded.name,
+    canonicalPath: loaded.canonicalPath,
+    digest: loaded.digest,
+    stat: loaded.stat,
+  };
+}
+
 // Only the local operator/trusted launcher supplies argv, never MCP input.
 export function bindOperatorInput(argv) {
   const selected = [];
-  let allowed = false, sharedCredential;
+  let allowed = false, sharedCredential, proposalOutDirRaw;
   for (let i = 0; i < argv.length; i++) {
     const flag = argv[i], value = argv[i + 1];
     if (flag === "--asset" && typeof value === "string" && value.length > 0) {
@@ -171,6 +211,11 @@ export function bindOperatorInput(argv) {
       i++;
     } else if (flag === "--allow-read" && !allowed) {
       allowed = true;
+    } else if (flag === "--proposal-out-dir") {
+      if (proposalOutDirRaw !== undefined) throw invalidArguments();
+      if (typeof value !== "string" || value.length === 0) throw invalidArguments();
+      proposalOutDirRaw = value;
+      i++;
     } else if (["--password-file", "--password-fd", "--asset-password-file", "--asset-password-fd"].includes(flag)) {
       const forAsset = flag.startsWith("--asset-"), asset = selected.at(-1);
       if (forAsset ? !asset || asset.credential : sharedCredential) throw invalidArguments();
@@ -195,10 +240,15 @@ export function bindOperatorInput(argv) {
   const descriptors = selected.map(asset => asset.credential?.fd).filter(fd => fd !== undefined);
   if (new Set(descriptors).size !== descriptors.length) throw invalidArguments();
 
+  const validatedProposalOutDir = proposalOutDirRaw !== undefined
+    ? resolvePinnedDirectory(proposalOutDirRaw, { onError: invalidProposalDir })
+    : null;
+
   const passwordCopies = new Set();
   let directory = null, identity = null, closed = false;
   const binding = {
     state: "unbound", file: null, passwordFile: null, name: null, digest: null, assets: [],
+    proposalOutDir: validatedProposalOutDir,
     assertReadable() {
       if (closed) throw new AdapterError("MCP_BINDING_CANCELLED", "This process binding is closed. The operator must start a new process to select again.");
       if (this.assets.length === 0) throw new AdapterError("MCP_BINDING_REQUIRED", "The local operator must select at least one file and permit local read before starting this process.");
@@ -208,6 +258,7 @@ export function bindOperatorInput(argv) {
       for (const entry of this.assets) { entry.file = null; entry.passwordFile = null; }
       this.assets = [];
       this.passwordFile = null;
+      this.proposalOutDir = null;
       if (directory !== null) {
         const current = fs.lstatSync(directory);
         if (!current.isDirectory() || current.isSymbolicLink() || current.dev !== identity.dev || current.ino !== identity.ino) throw new AdapterError("MCP_CLEANUP_FAILED", "The private binding directory changed.");
@@ -256,6 +307,77 @@ export function bindOperatorInput(argv) {
         passwordFile: passwordCopy,
         name: copied.name,
         digest: copied.digest,
+        generation: 1,
+        sourcePath: selectedAsset.path,
+        canonicalSourcePath: copied.canonicalPath,
+        sourceStat: copied.stat,
+        lastCandidateStat: copied.stat,
+        checkDiskChange({ force = false } = {}) {
+          if (closed || directory === null || !this.file) return { status: "closed" };
+          let canonicalPath;
+          let curStat;
+          try {
+            canonicalPath = resolvePinnedRegularFile(this.sourcePath, { expectedExt: ".kdna", onError: invalid });
+            curStat = fs.lstatSync(canonicalPath);
+            if (!curStat.isFile() || curStat.isSymbolicLink() || curStat.size > 64 * 1024 * 1024 || !sameCanonicalPath(fs.realpathSync(canonicalPath), canonicalPath)) {
+              return { status: "unavailable" };
+            }
+          } catch {
+            return { status: "unavailable" };
+          }
+          if (sameDiskStat(curStat, this.sourceStat)) return { status: "unchanged" };
+          if (!force && sameDiskStat(curStat, this.lastCandidateStat)) return { status: "unchanged" };
+          let loaded;
+          try {
+            loaded = readBoundedRegularAsset(this.sourcePath);
+          } catch {
+            return { status: "unavailable" };
+          }
+          if (loaded.digest === this.digest) {
+            this.sourceStat = loaded.stat;
+            this.lastCandidateStat = loaded.stat;
+            this.canonicalSourcePath = loaded.canonicalPath;
+            return { status: "unchanged" };
+          }
+          const stagedFile = path.join(directory, `asset-${index}-gen-${this.generation + 1}-${randomUUID().slice(0, 8)}.kdna`);
+          fs.writeFileSync(stagedFile, loaded.bytes, { flag: "wx", mode: 0o600 });
+          return {
+            status: "staged",
+            stagedFile,
+            digest: loaded.digest,
+            stat: loaded.stat,
+            canonicalPath: loaded.canonicalPath,
+          };
+        },
+        commitStagedSnapshot({ stagedFile, digest, stat, canonicalPath }) {
+          if (closed || directory === null || !this.file) {
+            try { fs.rmSync(stagedFile, { force: true }); } catch { /* ignore */ }
+            throw new AdapterError("MCP_BINDING_CANCELLED", "This process binding is closed. The operator must start a new process to select again.");
+          }
+          const oldFile = this.file;
+          this.file = stagedFile;
+          this.digest = digest;
+          this.sourceStat = stat;
+          this.lastCandidateStat = stat;
+          this.canonicalSourcePath = canonicalPath;
+          this.generation += 1;
+          if (binding.assets.length === 1) {
+            binding.file = this.file;
+            binding.digest = this.digest;
+          } else {
+            binding.digest = "sha256:" + createHash("sha256").update(binding.assets.map(entry => entry.digest).join("\n")).digest("hex");
+          }
+          return oldFile;
+        },
+        rejectStagedSnapshot(stagedFile, stat) {
+          try { fs.rmSync(stagedFile, { force: true }); } catch { /* ignore */ }
+          if (stat) this.lastCandidateStat = stat;
+        },
+        removeSnapshotFile(oldFile) {
+          if (!oldFile || directory === null) return;
+          if (path.dirname(oldFile) !== directory) return;
+          try { fs.rmSync(oldFile, { force: true }); } catch { /* ignore */ }
+        },
         assertReadable() {
           binding.assertReadable();
           if (!this.file) throw new AdapterError("MCP_BINDING_CANCELLED", "This process binding is closed. The operator must start a new process to select again.");

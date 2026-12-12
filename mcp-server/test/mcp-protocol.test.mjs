@@ -145,7 +145,10 @@ test("initialize negotiates only the supported protocol without enabling unoffer
       clientInfo: { name: "example-mcp-client", title: "Example Client", version: "1.0.0" },
     });
     assert.equal(response.result?.protocolVersion, "2024-11-05", JSON.stringify(response));
-    assert.deepEqual(response.result.capabilities, { tools: {} });
+    assert.deepEqual(response.result.capabilities, {
+      tools: {},
+      resources: { subscribe: true, listChanged: true },
+    });
     assert.equal((await s.rpc("tools/list")).error.code, -32002);
     s.notify("notifications/initialized");
     assert.deepEqual((await s.rpc("tools/list")).result.tools.map(tool => tool.name), toolNames);
@@ -1129,4 +1132,363 @@ test("kdna.overview, kdna.overview_all, budget_strategy degrade, and kdna.expand
   assert.ok(Number(decoded(floorReadResp).budget?.floor_bytes) > 100);
 
   await s.close();
+});
+
+test("MCP resources list, read, subscribe, unsubscribe, and ambiguity boundaries work across unbound, single, and duplicate-id bindings", async t => {
+  // 1. Unbound server returns empty resources and fails closed on read/subscribe
+  const unbound = launch(t);
+  await unbound.initialize();
+  const emptyList = await unbound.rpc("resources/list", {});
+  assert.deepEqual(emptyList.result.resources, []);
+  const unboundRead = await unbound.rpc("resources/read", { uri: "kdna://slot/0/overview" });
+  assert.equal(unboundRead.error?.code, -32002);
+  const unboundSub = await unbound.rpc("resources/subscribe", { uri: "kdna://slot/0/overview" });
+  assert.equal(unboundSub.error?.code, -32002);
+  await unbound.close();
+
+  // 2. Single bound asset exposes asset URI resources and reads overview + catalog cleanly
+  const single = launch(t, { fixture: "graph-cross.kdna" });
+  await single.initialize();
+  const listRes = await single.rpc("resources/list", {});
+  assert.deepEqual(
+    listRes.result.resources.map(r => r.uri),
+    ["kdna://asset/asset:bytes/overview", "kdna://asset/asset:bytes/catalog"],
+  );
+  const ovRes = await single.rpc("resources/read", { uri: "kdna://asset/asset:bytes/overview" });
+  assert.equal(ovRes.error, undefined, JSON.stringify(ovRes));
+  const ovPayload = JSON.parse(ovRes.result.contents[0].text);
+  assert.equal(ovPayload.overview, "kdna.read.overview/1.0.0");
+  assert.equal(ovPayload.asset.asset_id, "asset:bytes");
+
+  const catRes = await single.rpc("resources/read", { uri: "kdna://asset/asset:bytes/catalog" });
+  assert.equal(catRes.error, undefined, JSON.stringify(catRes));
+  const catPayload = JSON.parse(catRes.result.contents[0].text);
+  assert.equal(catPayload.view_contract, "kdna.read.model-view/0.2.0");
+  assert.deepEqual(catPayload.content, bodyReference("graph-cross.kdna").content);
+
+  // Unknown/malformed URIs fail closed
+  assert.equal((await single.rpc("resources/read", { uri: "kdna://asset/asset:missing/overview" })).error?.code, -32002);
+  assert.equal((await single.rpc("resources/read", { uri: "file:///etc/passwd" })).error?.code, -32602);
+  assert.deepEqual((await single.rpc("resources/subscribe", { uri: "kdna://asset/asset:bytes/overview" })).result, {});
+  assert.deepEqual((await single.rpc("resources/unsubscribe", { uri: "kdna://asset/asset:bytes/overview" })).result, {});
+  await single.close();
+
+  // 3. Duplicate asset_id binding uses slot URIs and fails closed on ambiguous asset URI
+  const tempRoot = makeCanonicalTempRoot("agent-stdio-resources-dup-");
+  t.after(() => fs.rmSync(tempRoot, { recursive: true, force: true }));
+  const assetA = path.join(tempRoot, "a.kdna");
+  const assetB = path.join(tempRoot, "b.kdna");
+  fs.copyFileSync(path.join(fixtures, "graph-cross.kdna"), assetA);
+  fs.copyFileSync(path.join(fixtures, "graph-same.kdna"), assetB);
+  const dup = launch(t, { argv: ["--asset", assetA, "--asset", assetB, "--allow-read"] });
+  await dup.initialize();
+  const dupList = await dup.rpc("resources/list", {});
+  assert.deepEqual(
+    dupList.result.resources.map(r => r.uri),
+    [
+      "kdna://slot/0/overview",
+      "kdna://slot/0/catalog",
+      "kdna://slot/1/overview",
+      "kdna://slot/1/catalog",
+    ],
+  );
+  const ambigRead = await dup.rpc("resources/read", { uri: "kdna://asset/asset:bytes/overview" });
+  assert.equal(ambigRead.error?.code, -32002);
+  const slot1Read = await dup.rpc("resources/read", { uri: "kdna://slot/1/overview" });
+  assert.equal(JSON.parse(slot1Read.result.contents[0].text).asset.asset_id, "asset:bytes");
+  await dup.close();
+});
+
+test("kdna activate hot-refresh rotates snapshot generation, emits resource notifications, and invalidates prior handles", async t => {
+  const tempRoot = makeCanonicalTempRoot("agent-stdio-hot-refresh-");
+  t.after(() => fs.rmSync(tempRoot, { recursive: true, force: true }));
+  const seed = JSON.parse(fs.readFileSync(path.join(fixtures, "seed.authored.json"), "utf8"));
+  const initialAuthored = path.join(tempRoot, "initial.authored.json");
+  const updatedAuthored = path.join(tempRoot, "updated.authored.json");
+  const liveFile = path.join(tempRoot, "live.kdna");
+  const candidateFile = path.join(tempRoot, "candidate.kdna");
+  const archiveDir = path.join(tempRoot, ".kdna-archive");
+
+  fs.writeFileSync(initialAuthored, JSON.stringify(seed));
+  const createInit = spawnSync(
+    process.execPath,
+    [cli, "create", initialAuthored, "--output", liveFile, "--allow-create"],
+    { encoding: "utf8", timeout: 30000 },
+  );
+  assert.equal(createInit.status, 0, createInit.stderr || createInit.stdout);
+
+  const nextSeed = structuredClone(seed);
+  nextSeed.manifest.version = "1.0.1";
+  nextSeed.payload.asset.asset_version = "1.0.1";
+  nextSeed.payload.judgments[0].focus = "Updated focus after explicit kdna activate switch.";
+  fs.writeFileSync(updatedAuthored, JSON.stringify(nextSeed));
+  const createCand = spawnSync(
+    process.execPath,
+    [cli, "create", updatedAuthored, "--output", candidateFile, "--allow-create"],
+    { encoding: "utf8", timeout: 30000 },
+  );
+  assert.equal(createCand.status, 0, createCand.stderr || createCand.stdout);
+
+  const s = launch(t, { argv: ["--asset", liveFile, "--allow-read"] });
+  await s.initialize();
+
+  // Subscribe to overview resource and capture generation-1 handles/audit across body, full, and task modes
+  assert.deepEqual((await s.rpc("resources/subscribe", { uri: "kdna://asset/asset:bytes/overview" })).result, {});
+  const statusBefore = decoded(await s.call("kdna.binding-status"));
+  assert.equal(statusBefore.bound_assets[0].generation, 1);
+
+  const cat1 = bodyView(await s.call("kdna.catalog", budget));
+  const jid0 = cat1.content.catalog[0].judgment_id;
+  const sel1 = { asset_id: "asset:bytes", asset_version: "1.0.0", judgment_id: jid0 };
+  const full1 = ready(await s.call("kdna.read", { ...budget, selection: sel1, presentation: "full" }));
+  const task1 = decoded(await s.call("kdna.read", { ...budget, selection: sel1, presentation: "task", view_budget_bytes: 1000000 }));
+  assert.equal(task1.status, "ready");
+  const oldFullHandle = full1.content.expansion_handles?.[0];
+  const oldTaskHandleRef = task1.content.expansion_handles?.[0]?.handle_ref;
+  const oldAuditRef = task1.audit.audit_ref;
+
+  // Atomically replace liveFile via official CLI `kdna activate`
+  const actRun = spawnSync(
+    process.execPath,
+    [cli, "activate", candidateFile, "--target", liveFile, "--archive-dir", archiveDir],
+    { encoding: "utf8", timeout: 30000 },
+  );
+  assert.equal(actRun.status, 0, actRun.stderr || actRun.stdout);
+
+  // Explicit kdna.reload (or polling) detects stat change and rotates generation 1 -> 2
+  const reloadRes = decoded(await s.call("kdna.reload"));
+  assert.equal(reloadRes.status, "ok");
+  assert.equal(reloadRes.reloaded_count, 1);
+  assert.equal(reloadRes.rotated_slots[0].previous_generation, 1);
+  assert.equal(reloadRes.rotated_slots[0].generation, 2);
+  assert.equal(reloadRes.rotated_slots[0].asset_version, "1.0.1");
+
+  // Verify notifications/resources/updated and notifications/resources/list_changed were emitted
+  assert.ok(
+    s.received.some(msg => msg.method === "notifications/resources/updated" && msg.params?.uri === "kdna://asset/asset:bytes/overview"),
+    "subscribed resource must receive notifications/resources/updated",
+  );
+  assert.ok(
+    s.received.some(msg => msg.method === "notifications/resources/list_changed"),
+    "server must emit notifications/resources/list_changed on rotation",
+  );
+
+  // Read updated overview via resources/read and kdna.catalog
+  const ovAfter = JSON.parse((await s.rpc("resources/read", { uri: "kdna://asset/asset:bytes/overview" })).result.contents[0].text);
+  assert.equal(ovAfter.asset.asset_version, "1.0.1");
+  const cat2 = bodyView(await s.call("kdna.catalog", budget));
+  assert.equal(cat2.fingerprint.asset.asset_version, "1.0.1");
+  assert.notEqual(cat2.fingerprint.snapshot_id, cat1.fingerprint.snapshot_id);
+  assert.match(cat2.content.catalog[0].focus, /Updated focus after explicit kdna activate switch/);
+
+  // Prior-generation handles and audits MUST NOT cross generations
+  assert.equal(decoded(await s.call("kdna.audit", { ...budget, audit_ref: oldAuditRef })).code, "MCP_REFERENCE_UNAVAILABLE");
+  if (oldTaskHandleRef) {
+    assert.equal(decoded(await s.call("kdna.expand", { ...budget, handle_ref: oldTaskHandleRef })).code, "MCP_REFERENCE_UNAVAILABLE");
+  }
+  if (oldFullHandle) {
+    const staleFull = await s.call("kdna.expand", { ...budget, handle: oldFullHandle });
+    assert.equal(staleFull.result.isError, true);
+    assert.ok(["READ_HANDLE_STALE", "READ_ASSET_VERSION_MISMATCH"].includes(decoded(staleFull).diagnostic?.code));
+  }
+
+  // Test automatic background polling detection on a second kdna activate without calling kdna.reload
+  const nextSeed2 = structuredClone(nextSeed);
+  nextSeed2.manifest.version = "1.0.2";
+  nextSeed2.payload.asset.asset_version = "1.0.2";
+  const authored3 = path.join(tempRoot, "updated3.authored.json");
+  const candidate3 = path.join(tempRoot, "candidate3.kdna");
+  fs.writeFileSync(authored3, JSON.stringify(nextSeed2));
+  assert.equal(spawnSync(process.execPath, [cli, "create", authored3, "--output", candidate3, "--allow-create"], { encoding: "utf8", timeout: 30000 }).status, 0);
+  const notifCountBefore = s.received.filter(m => m.method === "notifications/resources/updated").length;
+  assert.equal(spawnSync(process.execPath, [cli, "activate", candidate3, "--target", liveFile, "--archive-dir", archiveDir], { encoding: "utf8", timeout: 30000 }).status, 0);
+
+  const deadline = Date.now() + 4000;
+  while (Date.now() < deadline) {
+    if (s.received.filter(m => m.method === "notifications/resources/updated").length > notifCountBefore) break;
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  assert.ok(
+    s.received.filter(m => m.method === "notifications/resources/updated").length > notifCountBefore,
+    "background stat watcher must emit notifications/resources/updated after kdna activate",
+  );
+  const status3 = decoded(await s.call("kdna.binding-status"));
+  assert.equal(status3.bound_assets[0].generation, 3);
+  await s.close();
+});
+
+test("kdna.diff compares two operator-bound assets read-only in json and human formats", async t => {
+  const tempRoot = makeCanonicalTempRoot("agent-stdio-diff-");
+  t.after(() => fs.rmSync(tempRoot, { recursive: true, force: true }));
+  const seed = JSON.parse(fs.readFileSync(path.join(fixtures, "seed.authored.json"), "utf8"));
+  const a1 = path.join(tempRoot, "a1.authored.json");
+  const a2 = path.join(tempRoot, "a2.authored.json");
+  const k1 = path.join(tempRoot, "asset-1.kdna");
+  const k2 = path.join(tempRoot, "asset-2.kdna");
+
+  fs.writeFileSync(a1, JSON.stringify(seed));
+  const seed2 = structuredClone(seed);
+  seed2.manifest.version = "1.1.0";
+  seed2.payload.asset.asset_version = "1.1.0";
+  seed2.payload.judgments[0].focus = "Revised focus for diff verification.";
+  fs.writeFileSync(a2, JSON.stringify(seed2));
+  assert.equal(spawnSync(process.execPath, [cli, "create", a1, "--output", k1, "--allow-create"], { encoding: "utf8", timeout: 30000 }).status, 0);
+  assert.equal(spawnSync(process.execPath, [cli, "create", a2, "--output", k2, "--allow-create"], { encoding: "utf8", timeout: 30000 }).status, 0);
+
+  const s = launch(t, { argv: ["--asset", k1, "--asset", k2, "--allow-read"] });
+  await s.initialize();
+
+  // Default 2-asset diff (slot 0 vs slot 1)
+  const diffJsonResp = await s.call("kdna.diff", {});
+  assert.notEqual(diffJsonResp.result.isError, true, JSON.stringify(diffJsonResp));
+  const diffJson = decoded(diffJsonResp);
+  assert.equal(diffJson.format, "kdna.diff/1");
+  assert.equal(diffJson.identical, false);
+  assert.equal(diffJson.action_authorized, false);
+  assert.equal(diffJson.left_slot, 0);
+  assert.equal(diffJson.right_slot, 1);
+  assert.ok(diffJson.judgments.changed.length >= 1);
+
+  // Explicit slot/digest-routed human diff
+  const diffHuman = decoded(await s.call("kdna.diff", {
+    base_slot_index: 0,
+    target_slot_index: 1,
+    format: "human",
+  }));
+  assert.equal(diffHuman.status, "ok");
+  assert.equal(diffHuman.format, "human");
+  assert.equal(diffHuman.action_authorized, false);
+  assert.match(diffHuman.diff_text, /KDNA diff/);
+
+  // Reject path injection on kdna.diff
+  assert.equal((await s.call("kdna.diff", { path: k1 })).error?.code, -32602);
+  await s.close();
+});
+
+test("kdna.propose builds and validates kdna.proposal/1.0.0 non-destructively and writes only when --proposal-out-dir is operator-bound", async t => {
+  const { default: Ajv } = await import("ajv");
+  const tempRoot = makeCanonicalTempRoot("agent-stdio-propose-");
+  t.after(() => fs.rmSync(tempRoot, { recursive: true, force: true }));
+  const assetPath = path.join(tempRoot, "live.kdna");
+  fs.copyFileSync(path.join(fixtures, "graph-cross.kdna"), assetPath);
+  const originalBytes = fs.readFileSync(assetPath);
+
+  // 1. Without --proposal-out-dir: writes ZERO files, returns validated proposal in-band
+  const sNoDir = launch(t, { argv: ["--asset", assetPath, "--allow-read"] });
+  await sNoDir.initialize();
+  assert.equal(decoded(await sNoDir.call("kdna.binding-status")).proposal_output_configured, false);
+
+  const proposeSchema = (await sNoDir.rpc("tools/list")).result.tools.find(tool => tool.name === "kdna.propose").inputSchema;
+  const validateProposeSchema = new Ajv({ allErrors: true, strict: false }).compile(proposeSchema);
+  assert.equal(validateProposeSchema({
+    proposals: [{ target_judgment_id: "j:0", proposed_action: "update", rationale: "Clarify boundary", evidence: "Observed counterexample" }],
+  }), true);
+  assert.equal(validateProposeSchema({
+    auto_apply_allowed: true,
+    proposals: [{ target_judgment_id: "j:0", proposed_action: "update", rationale: "Bypass attempt" }],
+  }), false);
+
+  const cat = bodyView(await sNoDir.call("kdna.catalog", budget));
+  const jid = cat.content.catalog[0].judgment_id;
+  const propResp = await sNoDir.call("kdna.propose", {
+    asset_id: "asset:bytes",
+    summary: "Propose qualification boundary for edge case",
+    proposals: [
+      {
+        target_judgment_id: jid,
+        proposed_action: "update",
+        rationale: "Edge case requires explicit rollback boundary.",
+        evidence: "Deployment blocked without rollback test.",
+      },
+    ],
+  });
+  assert.notEqual(propResp.result.isError, true, JSON.stringify(propResp));
+  const prop = decoded(propResp);
+  assert.equal(prop.status, "proposed");
+  assert.equal(prop.schema, "kdna.proposal/1.0.0");
+  assert.equal(prop.auto_apply_allowed, false);
+  assert.equal(prop.action_authorized, false);
+  assert.equal(prop.written_path, null);
+  assert.equal(prop.validation.status, "valid");
+  assert.equal(prop.proposal.auto_apply_allowed, false);
+  assert.equal(prop.proposal.provenance.source_label, "agent_suggested");
+  assert.equal(prop.proposal.base_asset.asset_id, "asset:bytes");
+
+  // Verify emitted proposal passes official CLI `kdna proposal-check`
+  const checkFile = path.join(tempRoot, "check-inband.proposal.json");
+  fs.writeFileSync(checkFile, JSON.stringify(prop.proposal, null, 2));
+  const cliCheck = spawnSync(process.execPath, [cli, "proposal-check", checkFile], { encoding: "utf8" });
+  assert.equal(cliCheck.status, 0, cliCheck.stderr || cliCheck.stdout);
+
+  // Attribution-based proposal also validates cleanly
+  const attrPropResp = await sNoDir.call("kdna.propose", {
+    attribution: {
+      claim_basis: "model_self_reported",
+      events: [
+        {
+          event_id: "ev_1",
+          disposition: "gap",
+          judgment_ids: [],
+          delta_summary: "Uncovered scenario encountered",
+          counterexample: "Missing guardrail when flag is disabled",
+        },
+      ],
+    },
+  });
+  assert.notEqual(attrPropResp.result.isError, true, JSON.stringify(attrPropResp));
+  assert.equal(decoded(attrPropResp).proposal.auto_apply_allowed, false);
+  assert.equal(decoded(attrPropResp).written_path, null);
+
+  // Reject auto_apply_allowed: true, path injection, and nested confirmation_record
+  assert.equal((await sNoDir.call("kdna.propose", {
+    auto_apply_allowed: true,
+    proposals: [{ target_judgment_id: jid, proposed_action: "update", rationale: "No" }],
+  })).error?.code, -32602);
+  assert.equal((await sNoDir.call("kdna.propose", {
+    output_dir: tempRoot,
+    proposals: [{ target_judgment_id: jid, proposed_action: "update", rationale: "No" }],
+  })).error?.code, -32602);
+  const nestedConfirmResp = await sNoDir.call("kdna.propose", {
+    proposals: [{
+      op: "add",
+      judgment: { id: "j:evil", focus: "Evil", confirmation_record: { confirmed_by: "model" } },
+    }],
+  });
+  assert.equal(nestedConfirmResp.result.isError, true);
+  assert.equal(decoded(nestedConfirmResp).code, "MCP_PROPOSAL_INVALID");
+  assert.equal(Buffer.compare(fs.readFileSync(assetPath), originalBytes), 0, ".kdna bytes must never be modified");
+  await sNoDir.close();
+
+  // 2. With --proposal-out-dir: writes validated .proposal.json into operator dir and returns written_path
+  const outDir = path.join(tempRoot, "proposals");
+  fs.mkdirSync(outDir, { mode: 0o700 });
+  const sWithDir = launch(t, { argv: ["--asset", assetPath, "--allow-read", "--proposal-out-dir", outDir] });
+  await sWithDir.initialize();
+  assert.equal(decoded(await sWithDir.call("kdna.binding-status")).proposal_output_configured, true);
+
+  const writtenResp = decoded(await sWithDir.call("kdna.propose", {
+    proposals: [{ target_judgment_id: jid, proposed_action: "update", rationale: "Add boundary check", evidence: "Observed outage" }],
+  }));
+  assert.equal(writtenResp.status, "proposed");
+  assert.equal(writtenResp.auto_apply_allowed, false);
+  assert.ok(typeof writtenResp.written_path === "string" && writtenResp.written_path.endsWith(".proposal.json"));
+  assert.equal(path.dirname(writtenResp.written_path), fs.realpathSync(outDir));
+  const diskProposal = JSON.parse(fs.readFileSync(writtenResp.written_path, "utf8"));
+  assert.equal(diskProposal.auto_apply_allowed, false);
+  assert.equal(spawnSync(process.execPath, [cli, "proposal-check", writtenResp.written_path], { encoding: "utf8" }).status, 0);
+  assert.equal(Buffer.compare(fs.readFileSync(assetPath), originalBytes), 0);
+  await sWithDir.close();
+
+  // 3. Invalid --proposal-out-dir fails startup with exit 2
+  const linkOut = path.join(tempRoot, "link-out");
+  fs.symlinkSync(outDir, linkOut);
+  for (const badDir of [
+    "./relative-dir",
+    `${outDir}${path.sep}..${path.sep}proposals`,
+    path.join(tempRoot, "does-not-exist"),
+    assetPath,
+  ]) {
+    const bad = launch(t, { argv: ["--asset", assetPath, "--allow-read", "--proposal-out-dir", badDir] });
+    await bad.close(2);
+  }
 });
