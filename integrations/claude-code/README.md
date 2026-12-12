@@ -160,7 +160,7 @@ Merge [`hooks.json`](./hooks.json) into `.claude/settings.json` (or `.claude/set
       { "hooks": [{ "type": "command", "command": "node /absolute/installed/kdna-skills/scripts/kdna-agent-hook.mjs session-start" }] }
     ],
     "PreToolUse": [
-      { "matcher": "Bash", "hooks": [{ "type": "command", "command": "node /absolute/installed/kdna-skills/scripts/kdna-agent-hook.mjs pre-tool-use" }] }
+      { "matcher": "Bash", "hooks": [{ "type": "command", "command": "node /absolute/installed/kdna-skills/scripts/kdna-agent-hook.mjs pre-tool-use --strict" }] }
     ],
     "Stop": [
       { "hooks": [{ "type": "command", "command": "node /absolute/installed/kdna-skills/scripts/kdna-agent-hook.mjs stop" }] }
@@ -170,3 +170,16 @@ Merge [`hooks.json`](./hooks.json) into `.claude/settings.json` (or `.claude/set
 ```
 
 Hooks emit structured `additionalContext` / `systemMessage` reminders only (`action_authorized: false`); external Claude Code desktop hook execution remains unverified in [`docs/agent-support-matrix.json`](../../docs/agent-support-matrix.json).
+
+**`--strict` behavior.** The shipped [`hooks.json`](./hooks.json) passes `--strict` on `pre-tool-use`, so a high-risk command (`git push`, recursive force delete, destructive SQL, package publish, cloud deploy, production migration/delete) exits `2` and is refused when the project baseline cannot be verified. The blocking statuses are:
+
+| Condition | `pre-tool-use --strict` status | Exit |
+| --- | --- | --- |
+| valid `kdna.lock` and matching digests | `high_risk_reminder` (reminder only) | `0` |
+| non-high-risk command | `ok` | `0` |
+| no `kdna.lock` in `--cwd` | `missing_asset` | `2` |
+| invalid/unreadable/symlinked `kdna.lock` | `lock_invalid` | `2` |
+| locked `.kdna` bytes missing/unreadable | `missing_asset` | `2` |
+| locked `.kdna` digest mismatch | `digest_mismatch` | `2` |
+
+Without `--strict` the same conditions still emit structured warnings but always exit `0`; `high_risk_reminder` never blocks by itself. Use `--lock <path>` to point at a lock outside `--cwd`. Other Host guides show the reminder-only invocation; append `--strict` to their `pre-tool-use` command to make that Host fail closed where its hook runner honors exit code `2`.

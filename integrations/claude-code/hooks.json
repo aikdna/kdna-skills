@@ -16,7 +16,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node /absolute/installed/kdna-skills/scripts/kdna-agent-hook.mjs pre-tool-use"
+            "command": "node /absolute/installed/kdna-skills/scripts/kdna-agent-hook.mjs pre-tool-use --strict"
           }
         ]
       }

@@ -91,6 +91,12 @@ For MCP-capable clients that prefer structured tool calls over shell execution, 
 2. **Never unzip `.kdna` containers as raw text.** `kdna-loader` always enters through `kdna read` (`catalog` → `exact_selection`) so supporting premises, boundaries, conditional exceptions, and conflict brakes stay attached.
 3. **Explicit user choice per task.** Installing a skill or keeping a `.kdna` file on disk never activates it silently across unrelated sessions, and reading content never grants file-write, network, or external execution authority.
 
+### Optional Host Hooks (`kdna.lock`)
+
+`scripts/kdna-agent-hook.mjs` is a pure-Node, zero-bash hook runner for `session-start`, `pre-tool-use`, and `stop`. Run `node scripts/kdna-agent-hook.mjs --help` for every flag. `pre-tool-use` detects high-risk commands (`git push`, recursive force delete, destructive SQL, package publish, cloud deploy, production migration/delete) and emits a conflict-brake reminder; the reminder itself never blocks (`action_authorized: false`).
+
+Add `--strict` to make the hook fail closed: a high-risk command exits `2` when the `kdna.lock` baseline is absent, invalid, or reports missing/digest-mismatched asset bytes, and a valid baseline still returns `high_risk_reminder` with exit `0`. The shipped [`integrations/claude-code/hooks.json`](./integrations/claude-code/hooks.json) enables `--strict` for `pre-tool-use`; other Host guides use the reminder-only invocation and explain how to opt in where the Host honors exit code `2`.
+
 ---
 
 ## Repository Verification & License

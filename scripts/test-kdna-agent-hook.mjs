@@ -7,6 +7,7 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import {
+  deriveLockBlockingStatus,
   detectHighRiskAction,
   loadKdnaLock,
   normalizeHookPath,
@@ -200,6 +201,117 @@ test("pre-tool-use distinguishes safe commands from high-risk actions and cites 
 
   // Unit check for detectHighRiskAction
   assert.equal(detectHighRiskAction({ commandText: "git log -n 5" }).high_risk, false);
+});
+
+test("pre-tool-use --strict fails closed on invalid lock, digest mismatch, missing asset, and absent lock while high-risk reminders stay non-blocking", t => {
+  const dir = makeTempWorkspace();
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+  const assetPath = path.join(dir, "review.kdna");
+  fs.copyFileSync(FIXTURE_KDNA, assetPath);
+  const digest = sha256Prefixed(assetPath);
+  const writeLock = payload => fs.writeFileSync(path.join(dir, "kdna.lock"), JSON.stringify(payload));
+  const highRisk = ["pre-tool-use", "--cwd", dir, "--tool", "Bash", "--command", "git push origin main"];
+  const runStrict = args => spawnSync(process.execPath, [HOOK_SCRIPT, ...args, "--strict"], { encoding: "utf8" });
+
+  // Valid lock: high-risk reminder is non-blocking, safe commands stay quiet.
+  writeLock({
+    schema: "kdna.lock/1.0.0",
+    asset_id: "asset:bytes",
+    asset_version: "1.0.0",
+    file: "review.kdna",
+    artifact_digest: digest,
+  });
+  const valid = runStrict(highRisk);
+  assert.equal(valid.status, 0, valid.stderr);
+  assert.equal(JSON.parse(valid.stdout).status, "high_risk_reminder");
+  assert.equal(JSON.parse(valid.stdout).action_authorized, false);
+  const safe = runStrict(["pre-tool-use", "--cwd", dir, "--tool", "Bash", "--command", "git status"]);
+  assert.equal(safe.status, 0, safe.stderr);
+  assert.equal(JSON.parse(safe.stdout).status, "ok");
+
+  // 1. Invalid lock JSON -> lock_invalid -> exit 2 under --strict (exit 0 without it).
+  fs.writeFileSync(path.join(dir, "kdna.lock"), "{not-json");
+  assert.equal(deriveLockBlockingStatus(loadKdnaLock(dir)), "lock_invalid");
+  const invalidLock = runStrict(highRisk);
+  assert.equal(invalidLock.status, 2, invalidLock.stderr);
+  assert.equal(JSON.parse(invalidLock.stdout).status, "lock_invalid");
+  const invalidLockNonStrict = spawnSync(process.execPath, [HOOK_SCRIPT, ...highRisk], { encoding: "utf8" });
+  assert.equal(invalidLockNonStrict.status, 0);
+  assert.equal(JSON.parse(invalidLockNonStrict.stdout).status, "lock_invalid");
+  assert.equal(JSON.parse(invalidLockNonStrict.stdout).lock_blocking_status, "lock_invalid");
+
+  // 2. Digest mismatch -> digest_mismatch -> exit 2 under --strict.
+  writeLock({
+    schema: "kdna.lock/1.0.0",
+    asset_id: "asset:bytes",
+    asset_version: "1.0.0",
+    file: "review.kdna",
+    artifact_digest: "sha256:" + "0".repeat(64),
+  });
+  assert.equal(deriveLockBlockingStatus(loadKdnaLock(dir)), "digest_mismatch");
+  const mismatch = runStrict(highRisk);
+  assert.equal(mismatch.status, 2, mismatch.stderr);
+  assert.equal(JSON.parse(mismatch.stdout).status, "digest_mismatch");
+  assert.match(JSON.parse(mismatch.stdout).additionalContext, /digest-mismatched/i);
+
+  // 3. Missing locked asset -> missing_asset -> exit 2 under --strict.
+  fs.rmSync(assetPath);
+  writeLock({
+    schema: "kdna.lock/1.0.0",
+    asset_id: "asset:bytes",
+    file: "review.kdna",
+    artifact_digest: digest,
+  });
+  assert.equal(deriveLockBlockingStatus(loadKdnaLock(dir)), "missing_asset");
+  const missing = runStrict(highRisk);
+  assert.equal(missing.status, 2, missing.stderr);
+  assert.equal(JSON.parse(missing.stdout).status, "missing_asset");
+
+  // 4. No lock at all -> missing_asset baseline -> exit 2 under --strict.
+  fs.rmSync(path.join(dir, "kdna.lock"));
+  assert.equal(deriveLockBlockingStatus(loadKdnaLock(dir)), "missing_asset");
+  const noLock = runStrict(highRisk);
+  assert.equal(noLock.status, 2, noLock.stderr);
+  assert.equal(JSON.parse(noLock.stdout).status, "missing_asset");
+  assert.match(JSON.parse(noLock.stdout).additionalContext, /no kdna\.lock baseline/i);
+  const noLockNonStrict = spawnSync(process.execPath, [HOOK_SCRIPT, ...highRisk], { encoding: "utf8" });
+  assert.equal(noLockNonStrict.status, 0);
+
+  // 5. Non-high-risk commands never consult the lock and never block.
+  const safeNoLock = spawnSync(
+    process.execPath,
+    [HOOK_SCRIPT, "pre-tool-use", "--cwd", dir, "--tool", "Bash", "--command", "git status", "--strict"],
+    { encoding: "utf8" },
+  );
+  assert.equal(safeNoLock.status, 0, safeNoLock.stderr);
+  assert.equal(JSON.parse(safeNoLock.stdout).status, "ok");
+
+  // Direct unit assertions keep the derivation independent of subprocess plumbing.
+  assert.equal(deriveLockBlockingStatus({ found: false, valid: true, entries: [] }), "missing_asset");
+  assert.equal(deriveLockBlockingStatus({ found: true, valid: false, entries: [] }), "lock_invalid");
+  assert.equal(deriveLockBlockingStatus({ found: true, valid: true, entries: [{ status: "ok_unhashed" }] }), null);
+  assert.equal(deriveLockBlockingStatus({ found: true, valid: true, entries: [{ status: "missing" }] }), "missing_asset");
+  assert.equal(
+    deriveLockBlockingStatus({ found: true, valid: true, entries: [{ status: "missing" }, { status: "digest_mismatch" }] }),
+    "digest_mismatch",
+  );
+});
+
+test("shipped Claude Code hooks enable pre-tool-use --strict and CLI help documents the contract", () => {
+  const hooksPath = fileURLToPath(new URL("../integrations/claude-code/hooks.json", import.meta.url));
+  const hooks = JSON.parse(fs.readFileSync(hooksPath, "utf8"));
+  const preToolCommands = hooks.hooks.PreToolUse.flatMap(entry => entry.hooks.map(h => h.command));
+  assert.ok(preToolCommands.length > 0);
+  for (const command of preToolCommands) {
+    assert.match(command, /kdna-agent-hook\.mjs pre-tool-use --strict$/u, command);
+  }
+
+  const help = spawnSync(process.execPath, [HOOK_SCRIPT, "--help"], { encoding: "utf8" });
+  assert.equal(help.status, 0, help.stderr);
+  assert.match(help.stdout, /--strict/u);
+  assert.match(help.stdout, /lock_invalid, digest_mismatch, or missing_asset/u);
+  assert.match(help.stdout, /absent kdna\.lock also reports missing_asset/u);
 });
 
 test("stop inspects pending proposals and actionable attribution sidecars and reminds human operator to diff + activate", t => {

@@ -148,7 +148,7 @@ function validateAgentSupport(root = ROOT, supplied) {
     action_authorized:false,
     local_unit_tests_verified:true,
     external_desktop_host_hooks_verified:false,
-    note:"Local pure-Node hook runner and stdio resource/proposal/diff/reload behavior verified locally; external desktop Host hook execution and MCP resource subscription UI remain unverified on external Hosts."
+    note:"Local pure-Node hook runner and stdio resource/proposal/diff/reload behavior verified locally; pre-tool-use --strict fails closed (exit 2) on absent or invalid kdna.lock and on missing or digest-mismatched asset bytes, while reminder-only mode still exits 0. External desktop Host hook execution and MCP resource subscription UI remain unverified on external Hosts."
   });
   if (fs.existsSync(path.join(root,"scripts"))) assert.ok(fs.statSync(path.join(root,matrix.lifecycle_hooks.runner)).isFile());
   assert.deepEqual(matrix.evidence_dimensions,dimensions);
