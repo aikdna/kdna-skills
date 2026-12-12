@@ -201,7 +201,7 @@ test("runtime guard still fails closed with MCP_RUNTIME_INVALID on diamond Core 
     }],
     ["CLI/Core binding mismatch", ({ cliDir }) => {
       const b = path.join(cliDir, "public-contract-binding.json");
-      const bm = JSON.parse(fs.readFileSync(b, "utf8")); bm.accepted_core.version = "0.37.17"; fs.writeFileSync(b, JSON.stringify(bm));
+      const bm = JSON.parse(fs.readFileSync(b, "utf8")); bm.accepted_core.version = "0.37.18"; fs.writeFileSync(b, JSON.stringify(bm));
     }],
   ]) {
     await t.test(label, () => {

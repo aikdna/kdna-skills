@@ -17,8 +17,8 @@ const DIRECT_REQUIRED = Object.freeze({
   [CLI]: "0.47.8",
 });
 const REQUIRED = Object.freeze({
-  [CORE]: "0.37.16",
-  [READ]: "0.13.10",
+  [CORE]: "0.37.17",
+  [READ]: "0.13.11",
   "ajv": "8.20.0",
   "ajv-formats": "3.0.1",
   [CBOR]: "1.6.9",

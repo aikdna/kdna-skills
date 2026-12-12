@@ -218,7 +218,7 @@ test("source Runtime 0.9.0 binds release-ready CLI Core and Read", () => {
     version: pkg.version,
     transport: { type: "stdio" },
   }]);
-  const versions = {cli:"0.47.8",core:"0.37.16",read:"0.13.10"};
+  const versions = {cli:"0.47.8",core:"0.37.17",read:"0.13.11"};
   assert.deepEqual(pkg.dependencies, { "@aikdna/kdna-cli": versions.cli });
   assert.equal(pkg.overrides, undefined);
   assert.deepEqual(lock.packages[""].dependencies, pkg.dependencies);
@@ -230,8 +230,8 @@ test("source Runtime 0.9.0 binds release-ready CLI Core and Read", () => {
     assert.equal(installed.version,version);
     assert.deepEqual(Object.keys(lock.packages).filter(k=>k.endsWith(key)),[key]);
   }
-  assert.equal(lock.packages["node_modules/@aikdna/kdna-cli"].dependencies["@aikdna/kdna-core"],"0.37.16");
-  assert.equal(lock.packages["node_modules/@aikdna/kdna-cli"].dependencies["@aikdna/kdna-read"],"0.13.10");
+  assert.equal(lock.packages["node_modules/@aikdna/kdna-cli"].dependencies["@aikdna/kdna-core"],"0.37.17");
+  assert.equal(lock.packages["node_modules/@aikdna/kdna-cli"].dependencies["@aikdna/kdna-read"],"0.13.11");
   assert.equal(lock.packages["node_modules/fast-uri"].version,"3.1.9");
 });
 

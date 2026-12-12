@@ -1,6 +1,6 @@
 # KDNA with Claude Code
 
-Current 0.9.0 candidate runtime coordinates (0.9.0 candidate — unpublished to npm): MCP 0.9.0 / vendored CLI 0.47.8 / Core 0.37.16 / Read 0.13.10 (contract kdna.read/0.7.0-candidate). The published npm baseline remains MCP 0.8.11 / CLI 0.47.7, so keep using the pinned `@aikdna/kdna-mcp-server@0.8.11` / `@aikdna/kdna-cli@0.47.7` install commands below until 0.9.0 ships. Candidate install commands after publication: `npx -y @aikdna/kdna-cli@0.47.8 --help`, `npm install -g @aikdna/kdna-cli@0.47.8`, and `CLI 0.47.8 for MCP 0.9.0`.
+Current 0.9.0 candidate runtime coordinates (0.9.0 candidate — unpublished to npm): MCP 0.9.0 / vendored CLI 0.47.8 / Core 0.37.17 / Read 0.13.11 (contract kdna.read/0.7.0-candidate). The published npm baseline remains MCP 0.8.11 / CLI 0.47.7, so keep using the pinned `@aikdna/kdna-mcp-server@0.8.11` / `@aikdna/kdna-cli@0.47.7` install commands below until 0.9.0 ships. Candidate install commands after publication: `npx -y @aikdna/kdna-cli@0.47.8 --help`, `npm install -g @aikdna/kdna-cli@0.47.8`, and `CLI 0.47.8 for MCP 0.9.0`.
 
 ## 1. Install Both KDNA Skills (`kdna-loader` + `kdna-creator`)
 
