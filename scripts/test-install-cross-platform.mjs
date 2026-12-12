@@ -261,8 +261,9 @@ test("install-cross-platform.mjs generates OS-specific MCP snippets and merges J
     assert.deepEqual(JSON.parse(fs.readFileSync(`${wbConfig}.bak`, "utf8")).mcpServers.kdna, undefined);
 
     const realParent = path.join(tmpRoot, "real-parent");
+    const realExistingSub = path.join(realParent, "existing-sub");
     const symParent = path.join(tmpRoot, "sym-parent");
-    fs.mkdirSync(realParent, { recursive: true });
+    fs.mkdirSync(realExistingSub, { recursive: true });
     fs.symlinkSync(realParent, symParent, "dir");
     assert.throws(
       () => mergeMcpConfigFile(path.join(symParent, "mcp.json"), winWorkBuddy),
@@ -272,6 +273,11 @@ test("install-cross-platform.mjs generates OS-specific MCP snippets and merges J
       () => mergeMcpConfigFile(path.join(symParent, "nested", "mcp.json"), winWorkBuddy),
       (err) => err.code === "INSTALL_SYMLINK_REFUSED",
     );
+    assert.throws(
+      () => mergeMcpConfigFile(path.join(symParent, "existing-sub", "mcp.json"), winWorkBuddy),
+      (err) => err.code === "INSTALL_SYMLINK_REFUSED",
+    );
+    assert.equal(fs.existsSync(path.join(realExistingSub, "mcp.json")), false);
 
     // Legacy orphan pruning must refuse symlinks before fs.rmSync
     const orphanTarget = path.join(tmpRoot, "precious.txt");
