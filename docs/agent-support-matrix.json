@@ -4,14 +4,14 @@
   "mcp_server": "mcp-server/",
   "overall_status": "local_stdio_adapter",
   "candidate_runtime": {
-    "mcp": "0.8.11",
-    "cli": "0.47.7",
+    "mcp": "0.9.0",
+    "cli": "0.47.8",
     "core": "0.37.16",
     "read": "0.13.10",
     "read_contract": "kdna.read/0.7.0-candidate",
     "private": false,
-    "publication": "published",
-    "publication_scope": "Published baseline MCP 0.8.11 pins exact CLI 0.47.7, Core 0.37.16, and Read 0.13.10 dependencies (with same-minor forward compatibility for CLI 0.47.8+). Companion CLI/Core/Read archives were verified from the official registry. Local source checkout adds next-release (0.9.0 candidate, unpublished to npm) kdna.diff, kdna.propose, kdna.reload, and MCP resources capabilities."
+    "publication": "candidate_unpublished",
+    "publication_scope": "Local release candidate @aikdna/kdna-mcp-server@0.9.0 (0.9.0 candidate — unpublished to npm) pins exact CLI 0.47.8, Core 0.37.16, and Read 0.13.10 dependencies. Same-minor forward compatibility keeps the runtime guard accepting CLI 0.47.8+ (MIN_RUNTIME_VERSIONS.cli stays 0.47.7); CLI 0.48.0 remains excluded. The published npm baseline remains MCP 0.8.11 / CLI 0.47.7. The local source checkout also adds the 0.9.0-candidate kdna.diff, kdna.propose, kdna.reload, and MCP resources capabilities."
   },
   "tool_surface": [
     "kdna.binding-status",
