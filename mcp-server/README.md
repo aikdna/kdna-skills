@@ -1,6 +1,6 @@
-# KDNA MCP 0.8.11 — local stdio Read adapter
+# KDNA MCP 0.9.0 — local stdio Read adapter (0.9.0 candidate — unpublished to npm)
 
-This local stdio MCP server (`@aikdna/kdna-mcp-server@0.8.11`) delegates native container `0.6.0` admission and scoped Read operations to the locally resolved CLI `0.47.7`+ / Core `0.37.16`+ / Read `0.13.10`+ graph (`kdna.read/0.7.0-candidate`). Historical MCP `0.5.0`–`0.5.1` and CLI `0.36.x` workspace flows are superseded by this operator-bound native `0.6.0` adapter.
+This local stdio MCP server (`@aikdna/kdna-mcp-server@0.9.0`, 0.9.0 candidate — unpublished to npm) delegates native container `0.6.0` admission and scoped Read operations to the locally resolved CLI `0.47.8`+ / Core `0.37.16`+ / Read `0.13.10`+ graph (`kdna.read/0.7.0-candidate`). The published npm baseline remains MCP `0.8.11` / CLI `0.47.7`; the runtime guard still accepts CLI `0.47.8`+ under same-minor forward compatibility. Historical MCP `0.5.0`–`0.5.1` and CLI `0.36.x` workspace flows are superseded by this operator-bound native `0.6.0` adapter.
 
 ## Operator-controlled startup
 
@@ -12,7 +12,7 @@ node /absolute/installed/mcp-server/bin/kdna-mcp.mjs --asset /absolute/first.kdn
 node /absolute/installed/mcp-server/bin/kdna-mcp.mjs --asset /absolute/selected.kdna --allow-read --password-file /absolute/passphrase.txt
 # Mix protected and public files, with a passphrase source scoped to one file:
 node /absolute/installed/mcp-server/bin/kdna-mcp.mjs --asset /absolute/protected.kdna --asset-password-file /absolute/passphrase.txt --asset /absolute/public.kdna --allow-read
-# Optional: allow kdna.propose to write validated .proposal.json files into an explicit operator directory:
+# Optional (0.9.0 candidate — unpublished to npm): allow kdna.propose to write validated .proposal.json files into an explicit operator directory:
 node /absolute/installed/mcp-server/bin/kdna-mcp.mjs --asset /absolute/selected.kdna --allow-read --proposal-out-dir /absolute/proposals
 ```
 
@@ -122,14 +122,14 @@ argument or method parameter beyond request-level `_meta`.
 | kdna.read | `selection` (optional `selection.artifact_digest`), `budget_bytes`, optional `budget_strategy`; optional `presentation` | Exact selection and mandatory closure (`selection.asset_id` + `selection.asset_version` + optional `selection.artifact_digest` routes strictly to the matching bound asset's isolated CLI session in multi-asset mode) |
 | kdna.expand | exactly one of `handle`, `handle_ref`, `handle_id`, or `expand_target` (`"<kind>:<id>"`), optional `asset_id`, optional `artifact_digest`, `budget_bytes`, optional `budget_strategy`; optional `presentation` | Expands an issued handle, task `handle_ref`, session `handle_id` (`retained-handle:<uuid>` from `body` or `overview`), or direct `expand_target` (e.g. `example:origins`, `source:s1`, `revision:2.1.0`) in the owning CLI session (target-scoped compact projection in default `body` mode; fails closed with `MCP_ARTIFACT_DIGEST_MISMATCH` if `artifact_digest` disagrees) |
 | kdna.audit | `audit_ref`, `budget_bytes` | Exact original full result of an earlier task delivery |
-| kdna.diff | `base_asset_id` / `target_asset_id` (or `asset_id`, `base_artifact_digest` / `target_artifact_digest`, `base_slot_index` / `target_slot_index`; omitted on 2-asset binding compares slot 0 vs 1), optional `format` (`"json"` / `"human"`), optional `verbose` | Read-only structural comparison (`kdna.diff/1` or human diff) of two operator-bound assets via official CLI `diff` |
-| kdna.propose | `proposals` or `attribution` (plus optional `asset_id`, `artifact_digest`, `target_version`, `summary`, `rationale`, `trace_id`; `auto_apply_allowed` locked to `false`) | Builds and validates a non-destructive `kdna.proposal/1.0.0` artifact (never modifies `.kdna`). Writes `.proposal.json` only if `--proposal-out-dir` was set at startup; otherwise returns `written_path: null` |
+| kdna.diff (0.9.0 candidate — unpublished to npm) | `base_asset_id` / `target_asset_id` (or `asset_id`, `base_artifact_digest` / `target_artifact_digest`, `base_slot_index` / `target_slot_index`; omitted on 2-asset binding compares slot 0 vs 1), optional `format` (`"json"` / `"human"`), optional `verbose` | Read-only structural comparison (`kdna.diff/1` or human diff) of two operator-bound assets via official CLI `diff` |
+| kdna.propose (0.9.0 candidate — unpublished to npm) | `proposals` or `attribution` (plus optional `asset_id`, `artifact_digest`, `target_version`, `summary`, `rationale`, `trace_id`; `auto_apply_allowed` locked to `false`) | Builds and validates a non-destructive `kdna.proposal/1.0.0` artifact (never modifies `.kdna`). Writes `.proposal.json` only if `--proposal-out-dir` was set at startup; otherwise returns `written_path: null` |
 | kdna.reload | {} | Checks bound `--asset` file stats (`dev`, `ino`, `mtimeMs`, `size`; zero directory scanning), rotates any valid `kdna activate` update, bumps `generation`, invalidates prior handles, and emits resource notifications |
 | kdna.cancel | {} | Closes every bound asset's session and revokes the entire process binding |
 
-### Read-Only MCP Resources & Hot-Refresh
+### Read-Only MCP Resources & Hot-Refresh (0.9.0 candidate — unpublished to npm)
 
-Every operator-bound `--asset` is also exposed as read-only JSON MCP resources via `resources/list`, `resources/read`, `resources/subscribe`, and `resources/unsubscribe`:
+Every operator-bound `--asset` is also exposed as read-only JSON MCP resources via `resources/list`, `resources/read`, `resources/subscribe`, and `resources/unsubscribe` (0.9.0 candidate — unpublished to npm):
 
 - `kdna://asset/<asset_id>/overview` (and `kdna://slot/<slot_index>/overview` when bound files share an `asset_id` or before identity admission)
 - `kdna://asset/<asset_id>/catalog` (and `kdna://slot/<slot_index>/catalog`)
@@ -341,7 +341,7 @@ The script verifies the source runtime, packs the current MCP implementation and
 writes a consumer manifest, lock, archive hashes and thirteen archives. It
 refuses an existing destination. Each runtime archive is an exact root `file:`
 dependency, with a matching root override. This lets npm resolve dependencies
-before extracting the MCP package. The published MCP manifest declares `@aikdna/kdna-cli@0.47.7` as its sole direct dependency (without duplicated transitive pins or `overrides`), while `@aikdna/kdna-core`, `@aikdna/kdna-read`, and `@aikdna/kdna-cli` use 3-package exact-pin atomic lockstep releases until `1.0` ABI stabilization; this explicit companion graph supplies the same checked bytes for offline use without depending on package-relative archive lookup.
+before extracting the MCP package. The published MCP manifest declares `@aikdna/kdna-cli@0.47.8` as its sole direct dependency (without duplicated transitive pins or `overrides`), while `@aikdna/kdna-core`, `@aikdna/kdna-read`, and `@aikdna/kdna-cli` use 3-package exact-pin atomic lockstep releases until `1.0` ABI stabilization; this explicit companion graph supplies the same checked bytes for offline use without depending on package-relative archive lookup.
 
 The MCP tar has ten regular members: bin modules, package metadata,
 README, LICENSE, and NOTICE (offline `vendor/*.tgz` archives stay excluded from
@@ -350,11 +350,11 @@ package-lock.json are excluded. The companion consumer lock is generated from
 the checked source graph. The packed-consumer test installs with an empty npm
 cache, then runs the same real stdio boundary suite against the installed bin.
 
-Canonical npm publication of `@aikdna/kdna-mcp-server@0.8.11` runs exclusively via the GitHub Release workflow (`kdna-mcp-server-0.8.11`) after companion packages (`@aikdna/kdna-core@0.37.16`, `@aikdna/kdna-read@0.13.10`, `@aikdna/kdna-cli@0.47.7`) are published on the official registry. Source and installed process tests do not
+Canonical npm publication of `@aikdna/kdna-mcp-server@0.9.0` (0.9.0 candidate — unpublished to npm) runs exclusively via the GitHub Release workflow (`kdna-mcp-server-0.9.0`) after companion packages (`@aikdna/kdna-core@0.37.16`, `@aikdna/kdna-read@0.13.10`, `@aikdna/kdna-cli@0.47.8`) are published on the official registry. Source and installed process tests do not
 establish named Host adoption, human review, authorship or Creation acceptance.
 
 ## Native section contract boundary
 
-Until `1.0` ABI stabilization, `@aikdna/kdna-core`, `@aikdna/kdna-read`, and `@aikdna/kdna-cli` use **3-package exact-pin atomic lockstep releases**. At runtime, `@aikdna/kdna-mcp-server` resolves `@aikdna/kdna-core` and `@aikdna/kdna-read` strictly through `@aikdna/kdna-cli`'s own module graph (so isolated global co-installs work cleanly without `MCP_RUNTIME_INVALID`), loads `model-view` and `compact-view` from that same CLI-resolved Read directory, and maintains **same-minor forward compatibility** (`cli >= 0.47.7`, `core >= 0.37.16`, `read >= 0.13.10`) without brittle single-commit `bindingBytes` SHA-256 lockstep while remaining fail-closed against real diamond Core splits between CLI and Read, version downgrades, container/Read tuple drift (`0.6.0` / `kdna.read/0.7.0-candidate`), and untrusted symlink escapes. In this source checkout, the offline verification harness additionally pins the exact CLI `0.47.7` binding SHA-256 `a9f78d485ce42460ecdaf29082ed487fc202a257c669eb56327ae8bbfaffb278` and twelve vendored archives. The adapter delegates native admission and retained section reads to that runtime. Preserve catalog-only status, mandatory closure, native handle origin, diagnostics, absent declarations and explicit empty states. Technical validity, Read and static declarations do not establish live Creation authority, human confirmation or action permission.
+Until `1.0` ABI stabilization, `@aikdna/kdna-core`, `@aikdna/kdna-read`, and `@aikdna/kdna-cli` use **3-package exact-pin atomic lockstep releases**. At runtime, `@aikdna/kdna-mcp-server` resolves `@aikdna/kdna-core` and `@aikdna/kdna-read` strictly through `@aikdna/kdna-cli`'s own module graph (so isolated global co-installs work cleanly without `MCP_RUNTIME_INVALID`), loads `model-view` and `compact-view` from that same CLI-resolved Read directory, and maintains **same-minor forward compatibility** (`cli >= 0.47.7`, `core >= 0.37.16`, `read >= 0.13.10`) without brittle single-commit `bindingBytes` SHA-256 lockstep while remaining fail-closed against real diamond Core splits between CLI and Read, version downgrades, container/Read tuple drift (`0.6.0` / `kdna.read/0.7.0-candidate`), and untrusted symlink escapes. In this source checkout, the offline verification harness additionally pins the exact CLI `0.47.8` binding SHA-256 `7fd2f67b41c80e800f1fa0dde12abd2146f524cf01386ab978d1aa96f711c702` and twelve vendored archives. The adapter delegates native admission and retained section reads to that runtime. Preserve catalog-only status, mandatory closure, native handle origin, diagnostics, absent declarations and explicit empty states. Technical validity, Read and static declarations do not establish live Creation authority, human confirmation or action permission.
 
 The public regression corpus is generated from synthetic authored JSON with the fixed CLI. It tests real native containers and one deliberately truncated container; no legacy component-format asset is treated as current native input.

@@ -263,9 +263,9 @@ export const EXPECTED_GRAPH = {
     }
   },
   "node_modules/@aikdna/kdna-cli": {
-    "version": "0.47.7",
-    "resolved": "file:vendor/aikdna-kdna-cli-0.47.7.tgz",
-    "integrity": "sha512-IGsgGvbtcS3cBWHpFJqHJcmpomSN7IcxyCLPfMZyxQ1rjxmDK+iSukihO0uUdkDg3r/FNHlEZfPOKB/5y+aMxg==",
+    "version": "0.47.8",
+    "resolved": "file:vendor/aikdna-kdna-cli-0.47.8.tgz",
+    "integrity": "sha512-Yy1VBHiyXMxtBnKtPbrDDt7imDXqU2C3Y89egFfO4ejVGxYLFTZGKPAyyZHC42xhMndPinQh1z3q3OZ2Umi4Hg==",
     "license": "Apache-2.0",
     "dependencies": {
       "@aikdna/kdna-core": "0.37.16",
@@ -360,10 +360,10 @@ export const ARTIFACTS = [
   },
   {
     "name": "@aikdna/kdna-cli",
-    "version": "0.47.7",
-    "sha256": "e6413b118fb7279197fd16a3920e13beac793ba462769c5169dec3db2fbef3b9",
-    "integrity": "sha512-IGsgGvbtcS3cBWHpFJqHJcmpomSN7IcxyCLPfMZyxQ1rjxmDK+iSukihO0uUdkDg3r/FNHlEZfPOKB/5y+aMxg==",
-    "file": "vendor/aikdna-kdna-cli-0.47.7.tgz"
+    "version": "0.47.8",
+    "sha256": "6d65aa5bd4eb24d077080d276116a5db10f6b93f9bd5bb97ea9c82dca5c1947d",
+    "integrity": "sha512-Yy1VBHiyXMxtBnKtPbrDDt7imDXqU2C3Y89egFfO4ejVGxYLFTZGKPAyyZHC42xhMndPinQh1z3q3OZ2Umi4Hg==",
+    "file": "vendor/aikdna-kdna-cli-0.47.8.tgz"
   }
 ];
 export const PACKED_FILES = ["LICENSE","NOTICE","README.md","bin/kdna-mcp.mjs","bin/model-view.mjs","bin/operator-binding.mjs","bin/read-session.mjs","bin/reading-views.mjs","bin/task-content.mjs","package.json","server.json"];
@@ -371,16 +371,16 @@ const read = (root, name) => JSON.parse(fs.readFileSync(path.join(root, name), "
 export function validateSourceFacts({ packageJson, lock, root }) {
   assert.equal(packageJson.name, "@aikdna/kdna-mcp-server");
   assert.equal(packageJson.mcpName, "io.github.aikdna/kdna-mcp-server");
-  assert.equal(packageJson.version, "0.8.11");
+  assert.equal(packageJson.version, "0.9.0");
   assert.equal(packageJson.private, undefined, "public release manifest must not set private");
   assert.equal(
     (packageJson.files || []).some((entry) => String(entry).startsWith("vendor/") || entry === "vendor"),
     false,
     "published npm package must not bundle offline vendor/*.tgz archives alongside registry dependencies",
   );
-  const directDependencies = { "@aikdna/kdna-cli": "0.47.7" };
+  const directDependencies = { "@aikdna/kdna-cli": "0.47.8" };
   assert.deepEqual(packageJson.dependencies, directDependencies);
-  assert.deepEqual(packageJson.kdna_runtime, { cli: "0.47.7", core: "0.37.16", read: "0.13.10", read_contract: "kdna.read/0.7.0-candidate" });
+  assert.deepEqual(packageJson.kdna_runtime, { cli: "0.47.8", core: "0.37.16", read: "0.13.10", read_contract: "kdna.read/0.7.0-candidate" });
   assert.equal(packageJson.overrides, undefined, "published manifest must not duplicate transitive overrides");
   assert.equal(lock.name, packageJson.name); assert.equal(lock.version, packageJson.version);
   assert.equal(lock.lockfileVersion, 3); assert.deepEqual(lock.packages[""].dependencies, directDependencies);
@@ -427,9 +427,9 @@ export function verifyRuntime(root = ROOT) {
   assert.equal(packed.status, 0, packed.stderr);
   const result = validateCandidateFacts({ packageJson: read(root, "package.json"), lock: read(root, "package-lock.json"), installed, packedFiles: JSON.parse(packed.stdout)[0].files, root });
   const bindingBytes = fs.readFileSync(path.join(root, "node_modules/@aikdna/kdna-cli/public-contract-binding.json"));
-  assert.equal(crypto.createHash("sha256").update(bindingBytes).digest("hex"), "7a7145e9754ff0e5c0bfae751ba1e78a4b1bb04e287c85086d7c58fe4c7b268e", "the entire native CLI route binding must stay exact");
+  assert.equal(crypto.createHash("sha256").update(bindingBytes).digest("hex"), "7fd2f67b41c80e800f1fa0dde12abd2146f524cf01386ab978d1aa96f711c702", "the entire native CLI route binding must stay exact");
   const cliBinding = JSON.parse(bindingBytes);
-  assert.equal(cliBinding.implementation.version, "0.47.7");
+  assert.equal(cliBinding.implementation.version, "0.47.8");
   assert.equal(cliBinding.tuple.container, "0.6.0");
   assert.equal(cliBinding.tuple.read, "kdna.read/0.7.0-candidate");
   for (const name of ["core", "read"]) {
