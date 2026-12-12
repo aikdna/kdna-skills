@@ -89,6 +89,12 @@ bash install-cli.sh
 2. **禁止把 `.kdna` 解压成普通文本硬塞上下文。** `kdna-loader` 始终通过 `kdna read`（先读 `catalog`，再按需 `exact_selection`）进入作品，确保前提、停手边界、条件例外与冲突刹车不脱落。
 3. **每次采用均需你的明确选择。** 安装技能或本地存有 `.kdna` 文件不会自动跨会话生效；读取判断内容也绝不授予文件改写、联网或外部执行权限。
 
+### 可选宿主钩子（`kdna.lock`）
+
+`scripts/kdna-agent-hook.mjs` 是纯 Node、零 bash 的钩子运行器，支持 `session-start`、`pre-tool-use`、`stop`。运行 `node scripts/kdna-agent-hook.mjs --help` 查看全部参数。`pre-tool-use` 会识别高风险命令（`git push`、递归强删、破坏性 SQL、包发布、云部署、生产迁移/删除）并给出冲突刹车提醒；提醒本身不阻断（`action_authorized: false`）。
+
+加上 `--strict` 才会 fail-closed：当 `kdna.lock` 基线缺失、无效，或锁定的资产字节缺失/摘要不匹配时，高风险命令以退出码 `2` 被拒绝；基线正常时仍返回 `high_risk_reminder` 且退出码为 `0`。随仓库提供的 [`integrations/claude-code/hooks.json`](./integrations/claude-code/hooks.json) 已为 `pre-tool-use` 启用 `--strict`；其他宿主指南展示仅提醒的调用方式，并说明在宿主支持退出码 `2` 时如何自行开启。
+
 ---
 
 ## 本地校验与开源许可

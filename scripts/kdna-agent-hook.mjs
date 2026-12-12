@@ -386,6 +386,18 @@ export function runSessionStart({ cwd = process.cwd(), lockPath = null } = {}) {
   };
 }
 
+// Derive the blocking status the --strict gate understands from a loaded lock.
+// `missing_asset` covers both absent lock baselines and absent/unreadable locked
+// asset bytes; `digest_mismatch` wins when any locked file no longer matches.
+export function deriveLockBlockingStatus(lock) {
+  if (!lock || !lock.found) return "missing_asset";
+  if (!lock.valid) return "lock_invalid";
+  const problems = lock.entries.filter(e => e.status !== "ok" && e.status !== "ok_unhashed");
+  if (problems.some(e => e.status === "digest_mismatch")) return "digest_mismatch";
+  if (problems.length > 0) return "missing_asset";
+  return null;
+}
+
 export function runPreToolUse({ cwd = process.cwd(), lockPath = null, payload = null, tool = "", command = "" } = {}) {
   const toolName = tool || (typeof payload?.tool_name === "string" ? payload.tool_name : typeof payload?.tool === "string" ? payload.tool : "");
   const commandText = command
@@ -406,23 +418,29 @@ export function runPreToolUse({ cwd = process.cwd(), lockPath = null, payload = 
   }
 
   const lock = loadKdnaLock(cwd, lockPath);
+  const blockingStatus = deriveLockBlockingStatus(lock);
   const assetCite = lock.found && lock.valid && lock.entries.length > 0
     ? `locked asset(s) ${lock.entries.map(formatEntrySummary).join("; ")}`
     : lock.found && !lock.valid
       ? `invalid kdna.lock (${lock.error})`
       : "no active kdna.lock baseline in cwd";
-  const brakeNote = lock.found && lock.valid && lock.entries.some(e => e.status === "digest_mismatch" || e.status === "missing")
-    ? " WARNING: kdna.lock verification reported missing or digest-mismatched asset bytes."
-    : "";
+  const brakeNote = !lock.found
+    ? " WARNING: no kdna.lock baseline was found; --strict refuses this high-risk action until a verified lock exists."
+    : lock.found && !lock.valid
+      ? ` WARNING: kdna.lock is invalid (${lock.error}); --strict refuses this high-risk action until it is fixed.`
+      : blockingStatus
+        ? ` WARNING: kdna.lock verification reported missing, unreadable, or digest-mismatched asset bytes (${blockingStatus}); --strict refuses this high-risk action until they are restored.`
+        : "";
   const msg = `KDNA mandatory conflict-brake check before high-risk action (${detection.matched_labels.join(", ")}): verify boundaries, conditional exceptions, and conflict brakes against ${assetCite} via \`kdna read\` or MCP before executing.${brakeNote} Hooks never grant action_authorized.`;
 
   return {
-    status: "high_risk_reminder",
+    status: blockingStatus ?? "high_risk_reminder",
     high_risk: true,
     matched_categories: detection.matched_categories,
     tool: detection.tool,
     locked_assets: lock.entries,
     action_authorized: false,
+    ...(blockingStatus ? { lock_blocking_status: blockingStatus, lock_error: lock.error ?? null } : {}),
     additionalContext: msg,
     hookSpecificOutput: {
       hookEventName: "PreToolUse",
@@ -623,19 +641,54 @@ if (entryGuard === "unresolved-entry") {
   process.stderr.write("KDNA_HOOK_ENTRY_GUARD_FAILED\n");
   process.exit(2);
 }
+const HOOK_USAGE = `Usage: node kdna-agent-hook.mjs <session-start|pre-tool-use|stop> [options]
+
+Events:
+  session-start   Verify kdna.lock and emit an additionalContext baseline summary.
+  pre-tool-use    Detect high-risk commands and emit a conflict-brake reminder.
+  stop            Summarize pending .kdna-proposals sidecars.
+
+Options:
+  --cwd <dir>          Working directory that holds kdna.lock (default: process cwd).
+  --lock <path>        Explicit kdna.lock path (relative to --cwd or absolute).
+  --proposal-dir <dir> Override the proposal directory for stop.
+  --tool <name>        Tool name for pre-tool-use (e.g. Bash).
+  --command <text>     Command text for pre-tool-use (alternative to stdin JSON).
+  --format json|text   Output format (default: json).
+  --strict             Fail closed with exit code 2 when the lock baseline cannot
+                       be verified. For pre-tool-use this blocks high-risk commands
+                       with status lock_invalid, digest_mismatch, or missing_asset
+                       (an absent kdna.lock also reports missing_asset). A valid
+                       lock still returns high_risk_reminder with exit 0, and
+                       non-high-risk commands return ok. Without --strict every
+                       condition still reports its status but exits 0.
+  --help, -h           Print this help.
+
+The runner never grants action_authorized; hooks are reminders, not approvals.
+`;
+
+function isHelpRequest(argv) {
+  return argv.length === 1 && (argv[0] === "--help" || argv[0] === "-h");
+}
+
 if (entryGuard === "entry") {
-  runHook(process.argv.slice(2))
-    .then(({ opts, out, exitCode }) => {
-      if (opts.format === "text") {
-        const line = out.additionalContext || out.summary || "";
-        if (line) process.stdout.write(line + "\n");
-      } else {
-        process.stdout.write(JSON.stringify(out) + "\n");
-      }
-      process.exitCode = exitCode;
-    })
-    .catch(err => {
-      process.stderr.write(JSON.stringify({ status: "error", code: err?.message ?? "KDNA_HOOK_FAILED", action_authorized: false }) + "\n");
-      process.exitCode = 2;
-    });
+  if (isHelpRequest(process.argv.slice(2))) {
+    process.stdout.write(HOOK_USAGE);
+    process.exitCode = 0;
+  } else {
+    runHook(process.argv.slice(2))
+      .then(({ opts, out, exitCode }) => {
+        if (opts.format === "text") {
+          const line = out.additionalContext || out.summary || "";
+          if (line) process.stdout.write(line + "\n");
+        } else {
+          process.stdout.write(JSON.stringify(out) + "\n");
+        }
+        process.exitCode = exitCode;
+      })
+      .catch(err => {
+        process.stderr.write(JSON.stringify({ status: "error", code: err?.message ?? "KDNA_HOOK_FAILED", action_authorized: false }) + "\n");
+        process.exitCode = 2;
+      });
+  }
 }

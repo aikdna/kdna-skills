@@ -180,3 +180,5 @@ node /absolute/installed/kdna-skills/scripts/kdna-agent-hook.mjs stop --cwd .
 ```
 
 Hooks emit structured `additionalContext` / `systemMessage` reminders only (`action_authorized: false`); external WorkBuddy desktop hook execution remains unassessed in [`docs/agent-support-matrix.json`](../../docs/agent-support-matrix.json).
+
+`pre-tool-use --strict` additionally refuses high-risk commands with exit `2` when `kdna.lock` is absent, invalid, or reports missing/digest-mismatched asset bytes; the reminder-only invocation above never blocks. Append `--strict` only where this Host's hook runner honors exit code `2`.
