@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -139,12 +140,13 @@ function rejectSymlinkPath(skillBase, targetRel, fsImpl = fs) {
 
 function removeEmptyDir(dirPath) {
   try {
-    if (fs.existsSync(dirPath) && fs.statSync(dirPath).isDirectory()) {
+    const stat = fs.lstatSync(dirPath);
+    if (!stat.isSymbolicLink() && stat.isDirectory()) {
       const entries = fs.readdirSync(dirPath);
       if (entries.length === 0) fs.rmdirSync(dirPath);
     }
   } catch {
-    // Ignore best-effort cleanup errors on non-empty or protected dirs
+    // Ignore best-effort cleanup errors on non-empty, missing, or protected dirs
   }
 }
 
@@ -165,10 +167,11 @@ export function buildMcpConfigSnippet({
   let baseArgs;
   const localServer = path.join(repoRoot, "mcp-server", "bin", "kdna-mcp.mjs");
   const localCliReady = fs.existsSync(path.join(repoRoot, "mcp-server", "node_modules", "@aikdna", "kdna-cli", "package.json"));
+  const crossGenerating = platform !== process.platform;
 
-  if (!useNpx && localCliReady) {
-    command = platform === "win32" ? "C:\\Program Files\\nodejs\\node.exe" : process.execPath;
-    baseArgs = [platform === "win32" ? pathImpl.normalize(localServer.replace(/\//g, "\\")) : localServer];
+  if (!useNpx && localCliReady && !crossGenerating) {
+    command = platform === "win32" ? (process.execPath || "C:\\Program Files\\nodejs\\node.exe") : process.execPath;
+    baseArgs = [platform === "win32" ? pathImpl.normalize(localServer) : localServer];
   } else {
     command = platform === "win32" ? "npx.cmd" : "npx";
     baseArgs = ["-y", "@aikdna/kdna-mcp-server@0.8.11"];
@@ -188,9 +191,8 @@ export function buildMcpConfigSnippet({
       "[mcp_servers.kdna]",
       `command = ${tomlEscape(command)}`,
       `args = [${args.map(tomlEscape).join(", ")}]`,
-      "required = true",
     ].join("\n");
-    return { format: "toml", content: toml, entry: { command, args, required: true } };
+    return { format: "toml", content: toml, entry: { command, args } };
   }
 
   if (spec.mcpKind === "opencode") {
@@ -230,13 +232,42 @@ export function buildMcpConfigSnippet({
   return { format: "json", content: JSON.stringify(obj, null, 2), entry: obj.mcpServers.kdna, containerKey: "mcpServers" };
 }
 
+function assertSafeConfigParent(configPath) {
+  const parentDir = path.dirname(path.resolve(configPath));
+  let cur = parentDir;
+  while (true) {
+    try {
+      const st = fs.lstatSync(cur);
+      if (st.isSymbolicLink()) {
+        throw new InstallerError("INSTALL_SYMLINK_REFUSED", `Destination MCP config parent directory is a symlink (refused): ${cur}`, 2);
+      }
+      if (!st.isDirectory()) {
+        throw new InstallerError("INSTALL_NOT_DIRECTORY", `Destination MCP config parent is not a directory: ${cur}`, 2);
+      }
+      break;
+    } catch (err) {
+      if (err instanceof InstallerError) throw err;
+      if (err?.code !== "ENOENT") throw err;
+      const next = path.dirname(cur);
+      if (next === cur) break;
+      cur = next;
+    }
+  }
+}
+
 export function mergeMcpConfigFile(configPath, snippet) {
   if (snippet.format !== "json") {
     throw new InstallerError("INSTALL_UNSUPPORTED_MCP_WRITE", "Automatic config merge supports JSON configs only; paste the TOML snippet into Codex config.toml manually.", 1);
   }
+  assertSafeConfigParent(configPath);
+  let existingStat = null;
   try {
-    if (fs.lstatSync(configPath).isSymbolicLink()) {
+    existingStat = fs.lstatSync(configPath);
+    if (existingStat.isSymbolicLink()) {
       throw new InstallerError("INSTALL_SYMLINK_REFUSED", `Destination MCP config is a symlink (refused): ${configPath}`, 2);
+    }
+    if (!existingStat.isFile()) {
+      throw new InstallerError("INSTALL_NOT_FILE", `Destination MCP config exists and is not a regular file: ${configPath}`, 2);
     }
   } catch (err) {
     if (err instanceof InstallerError) throw err;
@@ -244,7 +275,7 @@ export function mergeMcpConfigFile(configPath, snippet) {
   }
 
   let existing = {};
-  if (fs.existsSync(configPath)) {
+  if (existingStat) {
     const raw = fs.readFileSync(configPath, "utf8").trim();
     if (raw.length > 0) {
       try {
@@ -271,8 +302,32 @@ export function mergeMcpConfigFile(configPath, snippet) {
       kdna: snippet.entry,
     },
   };
-  fs.mkdirSync(path.dirname(configPath), { recursive: true });
-  fs.writeFileSync(configPath, JSON.stringify(merged, null, 2) + "\n", "utf8");
+  const parentDir = path.dirname(configPath);
+  fs.mkdirSync(parentDir, { recursive: true });
+  assertSafeConfigParent(configPath);
+
+  if (existingStat) {
+    const bakPath = `${configPath}.bak`;
+    try {
+      if (fs.lstatSync(bakPath).isSymbolicLink()) {
+        throw new InstallerError("INSTALL_SYMLINK_REFUSED", `Destination MCP backup path is a symlink (refused): ${bakPath}`, 2);
+      }
+    } catch (err) {
+      if (err instanceof InstallerError) throw err;
+      if (err?.code !== "ENOENT") throw err;
+    }
+    fs.copyFileSync(configPath, bakPath);
+  }
+
+  const tmpPath = path.join(parentDir, `.${path.basename(configPath)}.tmp.${process.pid}.${randomUUID().slice(0, 8)}`);
+  const mode = existingStat ? (existingStat.mode & 0o777) : 0o600;
+  try {
+    fs.writeFileSync(tmpPath, JSON.stringify(merged, null, 2) + "\n", { encoding: "utf8", flag: "wx", mode });
+    fs.renameSync(tmpPath, configPath);
+  } catch (err) {
+    try { fs.rmSync(tmpPath, { force: true }); } catch { /* ignore */ }
+    throw err;
+  }
   return merged;
 }
 
@@ -439,6 +494,7 @@ export function runInstall({
 
   if (upgrade && orphanedFiles.length > 0) {
     for (const rel of orphanedFiles) {
+      rejectSymlinkPath(skillBase, rel);
       const dst = path.join(skillBase, ...rel.split("/"));
       fs.rmSync(dst, { force: true });
       logs.push(`Pruned orphaned legacy file: ${rel}`);

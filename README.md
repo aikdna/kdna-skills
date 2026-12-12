@@ -42,7 +42,7 @@ bash install-cli.sh
 ```
 
 ```powershell
-# Windows 10/11 (PowerShell):
+# Windows 10/11 (PowerShell; prefix `powershell -ExecutionPolicy Bypass -File` on default Restricted setups):
 .\install.ps1 -WorkBuddy -McpConfig   # or: -Claude | -Codex | -Cursor | -OpenCode | -Copilot | -Antigravity | -Dir <skills-root>
 ```
 

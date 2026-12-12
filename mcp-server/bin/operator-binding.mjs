@@ -67,9 +67,20 @@ export function resolvePinnedDirectory(rawPath, { onError = invalidProposalDir }
   if (hasTraversalSegment(rawPath) || !isAbsoluteForCurrentPlatform(rawPath)) {
     throw onError();
   }
+  const rootPrefix = path.parse(rawPath).root;
+  const trimmedPath = rawPath === rootPrefix ? rawPath : rawPath.replace(/[\\/]+$/, "");
+  let rawStat;
+  try {
+    rawStat = fs.lstatSync(trimmedPath);
+  } catch {
+    throw onError();
+  }
+  if (rawStat.isSymbolicLink() || !rawStat.isDirectory()) {
+    throw onError();
+  }
   let canonicalDir;
   try {
-    canonicalDir = fs.realpathSync(rawPath);
+    canonicalDir = fs.realpathSync(trimmedPath);
   } catch {
     throw onError();
   }
@@ -78,7 +89,7 @@ export function resolvePinnedDirectory(rawPath, { onError = invalidProposalDir }
   }
   try {
     const stat = fs.lstatSync(canonicalDir);
-    if (!stat.isDirectory() || stat.isSymbolicLink() || !sameCanonicalPath(fs.realpathSync(canonicalDir), canonicalDir)) {
+    if (!stat.isDirectory() || stat.isSymbolicLink() || stat.dev !== rawStat.dev || stat.ino !== rawStat.ino || !sameCanonicalPath(fs.realpathSync(canonicalDir), canonicalDir)) {
       throw onError();
     }
     fs.accessSync(canonicalDir, fs.constants.W_OK | fs.constants.X_OK);
@@ -150,7 +161,16 @@ function readPasswordFd(fdNumber) {
   }
 }
 
-function readBoundedRegularAsset(selectedPath) {
+function readBoundedRegularAsset(selectedPath, { rejectDirectSymlink = false } = {}) {
+  let wasSymlink = false;
+  try {
+    wasSymlink = fs.lstatSync(selectedPath).isSymbolicLink();
+  } catch {
+    throw invalid();
+  }
+  if (rejectDirectSymlink && wasSymlink) {
+    throw invalid();
+  }
   const canonicalPath = resolvePinnedRegularFile(selectedPath, { expectedExt: ".kdna", onError: invalid });
   let descriptor;
   try {
@@ -172,6 +192,7 @@ function readBoundedRegularAsset(selectedPath) {
     return {
       name: path.basename(selectedPath),
       canonicalPath,
+      wasSymlink,
       bytes,
       digest: "sha256:" + createHash("sha256").update(bytes).digest("hex"),
       stat: { dev: opened.dev, ino: opened.ino, mtimeMs: opened.mtimeMs, size: opened.size },
@@ -190,6 +211,7 @@ function copyAssetFile(selectedPath, destinationPath) {
   return {
     name: loaded.name,
     canonicalPath: loaded.canonicalPath,
+    wasSymlink: loaded.wasSymlink,
     digest: loaded.digest,
     stat: loaded.stat,
   };
@@ -309,6 +331,7 @@ export function bindOperatorInput(argv) {
         digest: copied.digest,
         generation: 1,
         sourcePath: selectedAsset.path,
+        sourceWasSymlink: copied.wasSymlink,
         canonicalSourcePath: copied.canonicalPath,
         sourceStat: copied.stat,
         lastCandidateStat: copied.stat,
@@ -317,6 +340,10 @@ export function bindOperatorInput(argv) {
           let canonicalPath;
           let curStat;
           try {
+            const rawSourceStat = fs.lstatSync(this.sourcePath);
+            if (!this.sourceWasSymlink && rawSourceStat.isSymbolicLink()) {
+              return { status: "unavailable" };
+            }
             canonicalPath = resolvePinnedRegularFile(this.sourcePath, { expectedExt: ".kdna", onError: invalid });
             curStat = fs.lstatSync(canonicalPath);
             if (!curStat.isFile() || curStat.isSymbolicLink() || curStat.size > 64 * 1024 * 1024 || !sameCanonicalPath(fs.realpathSync(canonicalPath), canonicalPath)) {
@@ -329,7 +356,7 @@ export function bindOperatorInput(argv) {
           if (!force && sameDiskStat(curStat, this.lastCandidateStat)) return { status: "unchanged" };
           let loaded;
           try {
-            loaded = readBoundedRegularAsset(this.sourcePath);
+            loaded = readBoundedRegularAsset(this.sourcePath, { rejectDirectSymlink: !this.sourceWasSymlink });
           } catch {
             return { status: "unavailable" };
           }

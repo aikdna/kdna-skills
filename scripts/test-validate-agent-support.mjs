@@ -39,6 +39,7 @@ test("support guide validator rejects authority or delivery escalation",async t=
     m=>m.presentation.named_host_evidence.audit_named_model_use="passed",
     m=>m.evidence_scope="All Hosts certified",
     m=>m.protocol_capabilities.external_host_ui_verified=true,
+    m=>m.protocol_capabilities.release_stage="published",
     m=>m.lifecycle_hooks.external_desktop_host_hooks_verified=true,
     m=>m.lifecycle_hooks.action_authorized=true
   ];

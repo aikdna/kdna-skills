@@ -42,7 +42,7 @@ bash install-cli.sh
 ```
 
 ```powershell
-# Windows 10/11 (PowerShell):
+# Windows 10/11 (PowerShell；若默认受限策略阻止执行，请前缀 `powershell -ExecutionPolicy Bypass -File`):
 .\install.ps1 -WorkBuddy -McpConfig   # 或：-Claude | -Codex | -Cursor | -OpenCode | -Copilot | -Antigravity | -Dir <目录>
 ```
 

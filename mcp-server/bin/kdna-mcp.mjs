@@ -237,6 +237,10 @@ if (binding) {
       identityChecked: false,
       identityPromise: null,
       identityAbort: null,
+      activeReaders: 0,
+      rotating: false,
+      readerWaiters: [],
+      drainResolvers: [],
     };
   });
   const modelView = loadModelView(resolvedRuntime.read.directory);
@@ -244,7 +248,100 @@ if (binding) {
   const cliSidecars = loadCliSidecars();
   const defaultPresentation = modelView ? "body" : "full";
   const subscribedResources = new Map();
+  const refreshAbortController = new AbortController();
   let refreshPromise = null;
+  let refreshPromiseExplicit = false;
+  const cancelledError = () => new AdapterError("MCP_READ_CANCELLED", "Local read presentation was cancelled; this process binding is closed.");
+  function awaitWithSignal(promise, signal) {
+    if (!signal) return promise;
+    if (signal.aborted) return Promise.reject(cancelledError());
+    return new Promise((resolve, reject) => {
+      const onAbort = () => reject(cancelledError());
+      signal.addEventListener("abort", onAbort, { once: true });
+      promise.then(
+        value => { signal.removeEventListener("abort", onAbort); resolve(value); },
+        err => { signal.removeEventListener("abort", onAbort); reject(err); },
+      );
+    });
+  }
+  async function acquireSlotRead(slot, signal = null) {
+    while (slot.rotating) {
+      if (signal?.aborted) throw cancelledError();
+      await new Promise((resolve, reject) => {
+        let done = false;
+        const waiter = () => {
+          if (done) return;
+          done = true;
+          if (signal) signal.removeEventListener("abort", onAbort);
+          resolve();
+        };
+        const onAbort = () => {
+          if (done) return;
+          done = true;
+          const idx = slot.readerWaiters.indexOf(waiter);
+          if (idx !== -1) slot.readerWaiters.splice(idx, 1);
+          reject(cancelledError());
+        };
+        slot.readerWaiters.push(waiter);
+        if (signal) signal.addEventListener("abort", onAbort, { once: true });
+      });
+    }
+    if (signal?.aborted) throw cancelledError();
+    slot.activeReaders += 1;
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      slot.activeReaders -= 1;
+      if (slot.activeReaders === 0 && slot.drainResolvers.length > 0) {
+        const resolvers = slot.drainResolvers.splice(0, slot.drainResolvers.length);
+        for (const resolve of resolvers) resolve();
+      }
+    };
+  }
+  async function withSlotRead(slot, signal, fn) {
+    const release = await acquireSlotRead(slot, signal);
+    try {
+      return await fn(slot.generation);
+    } finally {
+      release();
+    }
+  }
+  async function withSlotsRead(slotList, signal, fn) {
+    const ordered = [...new Set(slotList)].sort((a, b) => a.binding.index - b.binding.index);
+    const releases = [];
+    try {
+      for (const slot of ordered) {
+        releases.push(await acquireSlotRead(slot, signal));
+      }
+      const generations = new Map(ordered.map(slot => [slot, slot.generation]));
+      return await fn(generations);
+    } finally {
+      for (let i = releases.length - 1; i >= 0; i--) releases[i]();
+    }
+  }
+  async function withSlotWrite(slot, fn) {
+    while (slot.rotating) {
+      await new Promise(resolve => slot.readerWaiters.push(resolve));
+    }
+    slot.rotating = true;
+    try {
+      if (slot.activeReaders > 0) {
+        await new Promise(resolve => slot.drainResolvers.push(resolve));
+      }
+      return await fn();
+    } finally {
+      slot.rotating = false;
+      const waiters = slot.readerWaiters.splice(0, slot.readerWaiters.length);
+      for (const wake of waiters) wake();
+    }
+  }
+  function observeSlotResult(slot, opGeneration, value, { observeViews = false } = {}) {
+    if (slot.generation !== opGeneration) return;
+    if (observeViews) slot.views.observe(value);
+    observeIdentity(slot, value);
+    observeIssuedHandles(slot, value);
+  }
   // What the model receives is the official Read projection of the complete
   // result this process already validated; the full result stays available to
   // the same request and to the audit record.
@@ -335,11 +432,14 @@ if (binding) {
     if (!slot.identityPromise) {
       const controller = new AbortController();
       slot.identityAbort = controller;
-      slot.identityPromise = inspectBoundFile(slot.binding, controller.signal)
-        .then(inspected => {
+      slot.identityPromise = withSlotRead(slot, controller.signal, async opGeneration => {
+        if (slot.identityChecked) return;
+        const inspected = await inspectBoundFile(slot.binding, controller.signal);
+        if (slot.generation === opGeneration) {
           slot.identityChecked = true;
           observeIdentity(slot, inspected);
-        })
+        }
+      })
         .catch(err => {
           slot.identityPromise = null;
           throw err;
@@ -348,21 +448,7 @@ if (binding) {
           if (slot.identityAbort === controller) slot.identityAbort = null;
         });
     }
-    if (signal?.aborted) {
-      throw new AdapterError("MCP_READ_CANCELLED", "Local read presentation was cancelled; this process binding is closed.");
-    }
-    if (!signal) {
-      await slot.identityPromise;
-      return;
-    }
-    await new Promise((resolve, reject) => {
-      const onAbort = () => reject(new AdapterError("MCP_READ_CANCELLED", "Local read presentation was cancelled; this process binding is closed."));
-      signal.addEventListener("abort", onAbort, { once: true });
-      slot.identityPromise.then(
-        value => { signal.removeEventListener("abort", onAbort); resolve(value); },
-        err => { signal.removeEventListener("abort", onAbort); reject(err); },
-      );
-    });
+    await awaitWithSignal(slot.identityPromise, signal);
   }
   async function ensureSlotIdentities(signal) {
     await Promise.all(slots.map(slot => ensureSlotIdentity(slot, signal)));
@@ -474,18 +560,16 @@ if (binding) {
     if (matches.length > 1) return { errorCode: -32002, errorMessage: `Ambiguous asset resource URI across multiple bound files; use kdna://slot/<index>/${parsed.kind}.` };
     return { slot: matches[0], kind: parsed.kind };
   }
-  async function runRefreshPass(explicit, signal) {
+  async function runRefreshPass(explicit) {
     const rotated = [];
     const rejected = [];
+    const refreshSignal = refreshAbortController.signal;
     for (const slot of slots) {
-      if (shuttingDown || binding.state !== "bound") break;
+      if (shuttingDown || binding.state !== "bound" || refreshSignal.aborted) break;
       let check;
       try { check = slot.binding.checkDiskChange({ force: explicit }); }
       catch { continue; }
       if (check.status !== "staged") continue;
-      const controller = new AbortController();
-      const onAbort = () => controller.abort();
-      if (signal) signal.addEventListener("abort", onAbort, { once: true });
       let inspected;
       try {
         inspected = await inspectBoundFile(
@@ -494,14 +578,22 @@ if (binding) {
             passwordFile: slot.binding.passwordFile,
             assertReadable: () => slot.binding.assertReadable(),
           },
-          controller.signal,
+          refreshSignal,
         );
-      } catch {
+      } catch (err) {
+        const abortedForLifecycle = shuttingDown || binding.state !== "bound" || refreshSignal.aborted
+          || (err instanceof AdapterError && (err.code === "MCP_READ_CANCELLED" || err.code === "MCP_BINDING_CANCELLED"));
+        if (abortedForLifecycle) {
+          slot.binding.removeSnapshotFile(check.stagedFile);
+          break;
+        }
         slot.binding.rejectStagedSnapshot(check.stagedFile, check.stat);
         rejected.push({ index: slot.binding.index, file_name: slot.binding.name, reason: "CANDIDATE_INSPECT_FAILED" });
         continue;
-      } finally {
-        if (signal) signal.removeEventListener("abort", onAbort);
+      }
+      if (shuttingDown || binding.state !== "bound" || refreshSignal.aborted) {
+        slot.binding.removeSnapshotFile(check.stagedFile);
+        break;
       }
       if (inspected?.status !== "accepted") {
         slot.binding.rejectStagedSnapshot(check.stagedFile, check.stat);
@@ -512,52 +604,73 @@ if (binding) {
         });
         continue;
       }
-      const prevGeneration = slot.generation;
-      const prevDigest = slotDigest(slot);
-      slot.views.clear();
-      slot.issuedHandleIds.clear();
-      slot.snapshotId = null;
-      slot.identityAbort?.abort();
-      slot.identityPromise = null;
-      slot.identityChecked = false;
-      try { await slot.session.close(true); } catch { /* ignore */ }
-      const oldFile = slot.binding.commitStagedSnapshot(check);
-      slot.generation = slot.binding.generation;
-      slot.session = new ReadSession(slot.binding);
-      slot.views = new ReadingViews(slot.binding, slot.session);
-      observeIdentity(slot, inspected);
-      slot.binding.removeSnapshotFile(oldFile);
-      rotated.push({
-        index: slot.binding.index,
-        file_name: slot.binding.name,
-        asset_id: slot.asset_id,
-        asset_version: slot.asset_version,
-        previous_digest: prevDigest,
-        artifact_digest: slotDigest(slot),
-        previous_generation: prevGeneration,
-        generation: slot.generation,
-      });
-      if (ready && !shuttingDown && !outputFailed) {
-        for (const [uri, info] of subscribedResources.entries()) {
-          if (info.slotIndex === slot.binding.index) {
-            void write({ jsonrpc: "2.0", method: "notifications/resources/updated", params: { uri } });
+      await withSlotWrite(slot, async () => {
+        if (shuttingDown || binding.state !== "bound" || refreshSignal.aborted) {
+          slot.binding.removeSnapshotFile(check.stagedFile);
+          return;
+        }
+        const prevGeneration = slot.generation;
+        const prevDigest = slotDigest(slot);
+        slot.views.clear();
+        slot.issuedHandleIds.clear();
+        slot.snapshotId = null;
+        slot.identityAbort?.abort();
+        slot.identityPromise = null;
+        slot.identityChecked = false;
+        try { await slot.session.close(true); } catch { /* ignore */ }
+        const oldFile = slot.binding.commitStagedSnapshot(check);
+        slot.generation = slot.binding.generation;
+        slot.session = new ReadSession(slot.binding);
+        slot.views = new ReadingViews(slot.binding, slot.session);
+        observeIdentity(slot, inspected);
+        slot.binding.removeSnapshotFile(oldFile);
+        rotated.push({
+          index: slot.binding.index,
+          file_name: slot.binding.name,
+          asset_id: slot.asset_id,
+          asset_version: slot.asset_version,
+          previous_digest: prevDigest,
+          artifact_digest: slotDigest(slot),
+          previous_generation: prevGeneration,
+          generation: slot.generation,
+        });
+        if (ready && !shuttingDown && !outputFailed) {
+          for (const [uri, info] of subscribedResources.entries()) {
+            if (info.slotIndex === slot.binding.index) {
+              void write({ jsonrpc: "2.0", method: "notifications/resources/updated", params: { uri } });
+            }
           }
         }
-      }
+      });
     }
     if (rotated.length > 0 && ready && !shuttingDown && !outputFailed) {
       void write({ jsonrpc: "2.0", method: "notifications/resources/list_changed" });
     }
     return { rotated, rejected };
   }
-  function refreshSlotsIfChanged({ explicit = false, signal = null } = {}) {
-    if (binding.state !== "bound" || shuttingDown) return Promise.resolve({ rotated: [], rejected: [] });
-    if (refreshPromise) return refreshPromise;
-    const work = runRefreshPass(explicit, signal).finally(() => {
-      if (refreshPromise === work) refreshPromise = null;
+  async function refreshSlotsIfChanged({ explicit = false, signal = null } = {}) {
+    if (binding.state !== "bound" || shuttingDown) return { rotated: [], rejected: [] };
+    if (refreshPromise) {
+      if (!explicit || refreshPromiseExplicit) {
+        return await awaitWithSignal(refreshPromise, signal);
+      }
+      const bgResult = await awaitWithSignal(refreshPromise, signal);
+      if (binding.state !== "bound" || shuttingDown) return bgResult;
+      const explicitResult = await refreshSlotsIfChanged({ explicit: true, signal });
+      return {
+        rotated: [...bgResult.rotated, ...explicitResult.rotated],
+        rejected: explicitResult.rejected,
+      };
+    }
+    const work = runRefreshPass(explicit).finally(() => {
+      if (refreshPromise === work) {
+        refreshPromise = null;
+        refreshPromiseExplicit = false;
+      }
     });
     refreshPromise = work;
-    return work;
+    refreshPromiseExplicit = explicit;
+    return await awaitWithSignal(work, signal);
   }
   const pollTimer = binding.state === "bound"
     ? setInterval(() => {
@@ -568,19 +681,23 @@ if (binding) {
   pollTimer?.unref?.();
   async function revoke() {
     if (pollTimer) clearInterval(pollTimer);
+    refreshAbortController.abort();
     subscribedResources.clear();
     for (const slot of slots) { slot.views.clear(); slot.issuedHandleIds.clear(); slot.snapshotId = null; slot.identityAbort?.abort(); }
     const currentOps = [...activeOperations.values()];
     for (const op of currentOps) { op.cancelled = true; op.controller.abort(); }
     await Promise.allSettled(slots.map(slot => slot.session.close(false)));
     if (currentOps.length > 0) await Promise.allSettled(currentOps.map(op => op.work));
+    while (refreshPromise) { await refreshPromise.catch(() => undefined); }
+    await Promise.allSettled(slots.map(slot => slot.session.close(false)));
     binding.close();
   }
   async function shutdown(graceful) {
     if (pollTimer) clearInterval(pollTimer);
     subscribedResources.clear();
-    for (const slot of slots) { slot.views.clear(); slot.issuedHandleIds.clear(); slot.snapshotId = null; if (!graceful) slot.identityAbort?.abort(); }
     if (!graceful) {
+      refreshAbortController.abort();
+      for (const slot of slots) { slot.views.clear(); slot.issuedHandleIds.clear(); slot.snapshotId = null; slot.identityAbort?.abort(); }
       for (const op of activeOperations.values()) { op.cancelled = true; op.controller.abort(); }
       for (const slot of slots) void slot.session.close(false);
     }
@@ -588,6 +705,8 @@ if (binding) {
     shuttingDown = true;
     shutdownWork = (async () => {
       await Promise.allSettled([...outstanding]);
+      while (refreshPromise) { await refreshPromise.catch(() => undefined); }
+      for (const slot of slots) { slot.views.clear(); slot.issuedHandleIds.clear(); slot.snapshotId = null; }
       await Promise.allSettled(slots.map(slot => slot.session.close(graceful)));
       try { binding.close(); } catch { process.stderr.write("MCP_CLEANUP_FAILED\n"); process.exitCode = 1; }
       process.stdin.destroy();
@@ -840,27 +959,30 @@ if (binding) {
             throw new AdapterError("MCP_ASSET_SELECTION_REQUIRED", "Specify both base and target asset selectors for kdna.diff.");
           }
           const diffFormat = args.format ?? "json";
-          const diffRes = await diffBoundFiles(leftSlot.binding, rightSlot.binding, { format: diffFormat, verbose: args.verbose === true }, operation.controller.signal);
-          if (operation.cancelled) throw new AdapterError("MCP_READ_CANCELLED", "Local read presentation was cancelled; this process binding is closed.");
-          const payload = diffFormat === "human"
-            ? {
-                status: diffRes.ok ? "ok" : "rejected",
-                format: "human",
-                left_slot: leftSlot.binding.index,
-                right_slot: rightSlot.binding.index,
-                left_artifact_digest: slotDigest(leftSlot),
-                right_artifact_digest: slotDigest(rightSlot),
-                diff_text: diffRes.text,
-                action_authorized: false,
-              }
-            : {
-                ...diffRes.result,
-                left_slot: leftSlot.binding.index,
-                right_slot: rightSlot.binding.index,
-                left_artifact_digest: slotDigest(leftSlot),
-                right_artifact_digest: slotDigest(rightSlot),
-                action_authorized: false,
-              };
+          const { diffRes, payload } = await withSlotsRead([leftSlot, rightSlot], operation.controller.signal, async () => {
+            const res = await diffBoundFiles(leftSlot.binding, rightSlot.binding, { format: diffFormat, verbose: args.verbose === true }, operation.controller.signal);
+            if (operation.cancelled) throw cancelledError();
+            const built = diffFormat === "human"
+              ? {
+                  status: res.ok ? "ok" : "rejected",
+                  format: "human",
+                  left_slot: leftSlot.binding.index,
+                  right_slot: rightSlot.binding.index,
+                  left_artifact_digest: slotDigest(leftSlot),
+                  right_artifact_digest: slotDigest(rightSlot),
+                  diff_text: res.text,
+                  action_authorized: false,
+                }
+              : {
+                  ...res.result,
+                  left_slot: leftSlot.binding.index,
+                  right_slot: rightSlot.binding.index,
+                  left_artifact_digest: slotDigest(leftSlot),
+                  right_artifact_digest: slotDigest(rightSlot),
+                  action_authorized: false,
+                };
+            return { diffRes: res, payload: built };
+          });
           await result(id, { ...text(payload), ...(diffRes.ok ? {} : { isError: true }) });
           return;
         }
@@ -878,10 +1000,14 @@ if (binding) {
           } else {
             throw new AdapterError("MCP_ASSET_SELECTION_REQUIRED", "Multiple assets are bound; specify asset_id (and optional artifact_digest) on kdna.propose.");
           }
-          const digestA = slotDigest(slot);
-          if (!slot.asset_id || !slot.asset_version || !digestA) {
-            throw new AdapterError("MCP_PROPOSAL_INVALID", "Cannot build a proposal for an unadmitted or unreadable bound asset.");
-          }
+          const { baseAssetId, baseAssetVersion, digestA } = await withSlotRead(slot, operation.controller.signal, async () => {
+            if (requestedDigest) assertSlotDigestMatches(slot, requestedDigest);
+            const d = slotDigest(slot);
+            if (!slot.asset_id || !slot.asset_version || !d) {
+              throw new AdapterError("MCP_PROPOSAL_INVALID", "Cannot build a proposal for an unadmitted or unreadable bound asset.");
+            }
+            return { baseAssetId: slot.asset_id, baseAssetVersion: slot.asset_version, digestA: d };
+          });
           let proposal;
           let validation;
           if (Object.hasOwn(args, "attribution")) {
@@ -895,8 +1021,8 @@ if (binding) {
               claim_basis: attr.claim_basis ?? "model_self_reported",
               ...(attr.prior_intent ? { prior_intent: attr.prior_intent } : {}),
               bindings: [{
-                asset_id: slot.asset_id,
-                asset_version: slot.asset_version,
+                asset_id: baseAssetId,
+                asset_version: baseAssetVersion,
                 artifact_digest: digestA,
                 loaded_judgment_ids: loadedIds,
               }],
@@ -927,8 +1053,8 @@ if (binding) {
               proposal_id: "proposal:" + randomUUID(),
               created_at: new Date().toISOString().replace(/\.\d+Z$/, "Z"),
               base_asset: {
-                asset_id: slot.asset_id,
-                asset_version: slot.asset_version,
+                asset_id: baseAssetId,
+                asset_version: baseAssetVersion,
                 artifact_digest: digestA,
               },
               provenance: {
@@ -937,7 +1063,7 @@ if (binding) {
                 generator: `${packageInfo.name}@${packageInfo.version}`,
               },
               auto_apply_allowed: false,
-              target_version: args.target_version ?? cliSidecars.bumpPatchSemver(slot.asset_version),
+              target_version: args.target_version ?? cliSidecars.bumpPatchSemver(baseAssetVersion),
               summary: args.summary ?? (defaultSummary || "Proposed judgment revision"),
               ...(rationale ? { rationale: rationale.slice(0, 4000) } : {}),
               operations: ops,
@@ -983,19 +1109,25 @@ if (binding) {
             throw new AdapterError("MCP_CAPABILITY_UNAVAILABLE", "The installed Read package does not provide projectAssetOverview.");
           }
           const callerBudget = Object.hasOwn(args, "budget_bytes") ? args.budget_bytes : DEFAULT_CATALOG_BUDGET_BYTES;
-          const runPass = async (perSlotBudget, strategy) => {
-            const entries = [];
-            for (const slot of slots) {
-              const value = await slot.session.request({
+          const runPass = async (perSlotBudget, strategy) => withSlotsRead(slots, operation.controller.signal, async generations => {
+            const settled = await Promise.allSettled(
+              slots.map(slot => slot.session.request({
                 request_id: "mcp:" + randomUUID(),
                 tuple: publicBinding.tuple,
                 budget_bytes: perSlotBudget,
                 mode: "overview",
                 ...(strategy === "degrade" ? { budget_strategy: "degrade" } : {}),
-              }, operation.controller.signal);
-              if (operation.cancelled) throw new AdapterError("MCP_READ_CANCELLED", "Local read presentation was cancelled; this process binding is closed.");
-              observeIdentity(slot, value);
-              observeIssuedHandles(slot, value);
+              }, operation.controller.signal)),
+            );
+            if (operation.cancelled) throw cancelledError();
+            for (const outcome of settled) {
+              if (outcome.status === "rejected") throw outcome.reason;
+            }
+            const entries = [];
+            for (let i = 0; i < slots.length; i++) {
+              const slot = slots[i];
+              const value = settled[i].value;
+              observeSlotResult(slot, generations.get(slot), value);
               if (!isOverviewPayload(value)) {
                 return { failed: { status: "rejected", failed_asset: { index: slot.binding.index, file_name: slot.binding.name, local_binding_digest: slot.binding.digest }, official_result: value, action_authorized: false } };
               }
@@ -1017,7 +1149,7 @@ if (binding) {
                 assets: entries,
               },
             };
-          };
+          });
           const initialPerSlot = callerBudget === 0 ? 0 : (budgetStrategy === "degrade" ? DEFAULT_CATALOG_BUDGET_BYTES : callerBudget);
           let pass = await runPass(initialPerSlot, budgetStrategy === "degrade" && callerBudget === 0 ? "degrade" : "strict");
           if (pass.failed) {
@@ -1065,16 +1197,19 @@ if (binding) {
             throw new AdapterError("MCP_ASSET_SELECTION_REQUIRED", "Multiple assets are bound; call kdna.overview_all or specify asset_id (and optional artifact_digest) on kdna.overview.");
           }
           const callerBudget = Object.hasOwn(args, "budget_bytes") ? args.budget_bytes : DEFAULT_CATALOG_BUDGET_BYTES;
-          const value = await slot.session.request({
-            request_id: "mcp:" + randomUUID(),
-            tuple: publicBinding.tuple,
-            budget_bytes: callerBudget,
-            mode: "overview",
-            ...(budgetStrategy === "degrade" ? { budget_strategy: "degrade" } : {}),
-          }, operation.controller.signal);
-          if (operation.cancelled) throw new AdapterError("MCP_READ_CANCELLED", "Local read presentation was cancelled; this process binding is closed.");
-          observeIdentity(slot, value);
-          observeIssuedHandles(slot, value);
+          const value = await withSlotRead(slot, operation.controller.signal, async opGeneration => {
+            if (requestedDigest) assertSlotDigestMatches(slot, requestedDigest);
+            const res = await slot.session.request({
+              request_id: "mcp:" + randomUUID(),
+              tuple: publicBinding.tuple,
+              budget_bytes: callerBudget,
+              mode: "overview",
+              ...(budgetStrategy === "degrade" ? { budget_strategy: "degrade" } : {}),
+            }, operation.controller.signal);
+            if (operation.cancelled) throw cancelledError();
+            observeSlotResult(slot, opGeneration, res);
+            return res;
+          });
           const success = isOverviewPayload(value);
           await result(id, { ...text(value), ...(success ? {} : { isError: true }) });
           return;
@@ -1083,98 +1218,128 @@ if (binding) {
           const callerBudget = Object.hasOwn(args, "budget_bytes") ? args.budget_bytes : DEFAULT_CATALOG_BUDGET_BYTES;
           const isCatalogBody = selectedPresentation === "body" && modelView !== null;
           const officialBudget = isCatalogBody && callerBudget > 0 ? Math.max(callerBudget, CATALOG_BODY_ENVELOPE_BUDGET_BYTES) : callerBudget;
-          const entries = [];
-          const rawEnvelopes = [];
-          for (const slot of slots) {
-            const value = await slot.session.request({ request_id: "mcp:" + randomUUID(), tuple: publicBinding.tuple, budget_bytes: officialBudget, mode: "catalog", selection: null, handle: null }, operation.controller.signal);
-            if (operation.cancelled) throw new AdapterError("MCP_READ_CANCELLED", "Local read presentation was cancelled; this process binding is closed.");
-            slot.views.observe(value);
-            observeIdentity(slot, value);
-            observeIssuedHandles(slot, value);
-            const ok = value.channel === "read_envelope" && value.envelope.status === "catalog_only";
-            const presented = presentSlot(slot, value, args);
-            if (!ok) {
-              await result(id, { ...text({ status: "rejected", failed_asset: { index: slot.binding.index, file_name: slot.binding.name, local_binding_digest: slot.binding.digest }, official_result: presented, action_authorized: false }), isError: true });
-              return;
+          const catalogOutcome = await withSlotsRead(slots, operation.controller.signal, async generations => {
+            const settled = await Promise.allSettled(
+              slots.map(slot => slot.session.request({ request_id: "mcp:" + randomUUID(), tuple: publicBinding.tuple, budget_bytes: officialBudget, mode: "catalog", selection: null, handle: null }, operation.controller.signal)),
+            );
+            if (operation.cancelled) throw cancelledError();
+            for (const outcome of settled) {
+              if (outcome.status === "rejected") throw outcome.reason;
             }
-            rawEnvelopes.push(value.envelope);
-            entries.push({
-              index: slot.binding.index,
-              file_name: slot.binding.name,
-              local_binding_digest: slot.binding.digest,
-              artifact_digest: slotDigest(slot),
-              asset_id: slot.asset_id,
-              asset_version: slot.asset_version,
-              catalog: presented,
-            });
-          }
-          const aggregated = {
-            status: "catalog_all",
-            bound_asset_count: slots.length,
-            presentation: selectedPresentation,
-            action_authorized: false,
-            assets: entries,
-          };
-          if (isCatalogBody) {
-            const projectedBytes = Buffer.byteLength(JSON.stringify(aggregated), "utf8");
-            if (projectedBytes > callerBudget) {
-              if (budgetStrategy === "degrade" && compactView) {
-                const innerBytes = entries.reduce((sum, entry) => sum + Buffer.byteLength(JSON.stringify(entry.catalog), "utf8"), 0);
-                const wrapperOverhead = Math.max(0, projectedBytes - innerBytes);
-                const available = callerBudget - wrapperOverhead - (32 * slots.length);
-                if (available <= 0) {
-                  await result(id, { ...text(buildDegradeBudgetRejection({ requiredBytes: projectedBytes, floorBytes: wrapperOverhead + slots.length }, callerBudget, "catalog_all")), isError: true });
-                  return;
-                }
-                const perSlotCap = Math.max(1, Math.floor(available / slots.length));
-                try {
-                  for (let i = 0; i < entries.length; i++) {
-                    entries[i].catalog = compactView.compactReadResult(entries[i].catalog, {
-                      maxBytes: perSlotCap,
-                      budgetStrategy: "degrade",
-                      includeHandles: false,
-                      envelope: rawEnvelopes[i],
-                    });
-                  }
-                } catch (err) {
-                  if (err?.code === "READ_BUDGET_INSUFFICIENT") {
-                    await result(id, { ...text(buildDegradeBudgetRejection(err, callerBudget, "catalog_all")), isError: true });
-                    return;
-                  }
-                  throw err;
-                }
-                const degradedBytes = Buffer.byteLength(JSON.stringify(aggregated), "utf8");
-                if (degradedBytes > callerBudget) {
-                  await result(id, { ...text(buildDegradeBudgetRejection({ requiredBytes: projectedBytes, floorBytes: degradedBytes }, callerBudget, "catalog_all")), isError: true });
-                  return;
-                }
+            const entries = [];
+            const rawEnvelopes = [];
+            const pendingTaskCommits = [];
+            for (let i = 0; i < slots.length; i++) {
+              const slot = slots[i];
+              const value = settled[i].value;
+              observeSlotResult(slot, generations.get(slot), value, { observeViews: true });
+              const ok = value.channel === "read_envelope" && value.envelope.status === "catalog_only";
+              if (!ok) {
+                const presented = presentSlot(slot, value, args);
+                return {
+                  response: {
+                    ...text({ status: "rejected", failed_asset: { index: slot.binding.index, file_name: slot.binding.name, local_binding_digest: slot.binding.digest }, official_result: presented, action_authorized: false }),
+                    isError: true,
+                  },
+                };
+              }
+              let presented;
+              if (selectedPresentation === "task") {
+                const prepared = slot.views.prepareTask(value, args.view_budget_bytes);
+                pendingTaskCommits.push(prepared.commit);
+                presented = prepared.model;
               } else {
-                throw new AdapterError("MCP_BODY_VIEW_BUDGET_EXCEEDED", "The complete aggregated catalog body view requires " + projectedBytes + " UTF-8 bytes (limit " + callerBudget + "); no partial result was delivered. Increase budget_bytes or omit it to use the default " + DEFAULT_CATALOG_BUDGET_BYTES + "-byte budget.");
+                presented = presentSlot(slot, value, args);
+              }
+              rawEnvelopes.push(value.envelope);
+              entries.push({
+                index: slot.binding.index,
+                file_name: slot.binding.name,
+                local_binding_digest: slot.binding.digest,
+                artifact_digest: slotDigest(slot),
+                asset_id: slot.asset_id,
+                asset_version: slot.asset_version,
+                catalog: presented,
+              });
+            }
+            const aggregated = {
+              status: "catalog_all",
+              bound_asset_count: slots.length,
+              presentation: selectedPresentation,
+              action_authorized: false,
+              assets: entries,
+            };
+            if (isCatalogBody) {
+              const projectedBytes = Buffer.byteLength(JSON.stringify(aggregated), "utf8");
+              if (projectedBytes > callerBudget) {
+                if (budgetStrategy === "degrade" && compactView) {
+                  const innerBytes = entries.reduce((sum, entry) => sum + Buffer.byteLength(JSON.stringify(entry.catalog), "utf8"), 0);
+                  const wrapperOverhead = Math.max(0, projectedBytes - innerBytes);
+                  const available = callerBudget - wrapperOverhead - (32 * slots.length);
+                  if (available <= 0) {
+                    return { response: { ...text(buildDegradeBudgetRejection({ requiredBytes: projectedBytes, floorBytes: wrapperOverhead + slots.length }, callerBudget, "catalog_all")), isError: true } };
+                  }
+                  const perSlotCap = Math.max(1, Math.floor(available / slots.length));
+                  try {
+                    for (let i = 0; i < entries.length; i++) {
+                      entries[i].catalog = compactView.compactReadResult(entries[i].catalog, {
+                        maxBytes: perSlotCap,
+                        budgetStrategy: "degrade",
+                        includeHandles: false,
+                        envelope: rawEnvelopes[i],
+                      });
+                    }
+                  } catch (err) {
+                    if (err?.code === "READ_BUDGET_INSUFFICIENT") {
+                      return { response: { ...text(buildDegradeBudgetRejection(err, callerBudget, "catalog_all")), isError: true } };
+                    }
+                    throw err;
+                  }
+                  const degradedBytes = Buffer.byteLength(JSON.stringify(aggregated), "utf8");
+                  if (degradedBytes > callerBudget) {
+                    return { response: { ...text(buildDegradeBudgetRejection({ requiredBytes: projectedBytes, floorBytes: degradedBytes }, callerBudget, "catalog_all")), isError: true } };
+                  }
+                } else {
+                  throw new AdapterError("MCP_BODY_VIEW_BUDGET_EXCEEDED", "The complete aggregated catalog body view requires " + projectedBytes + " UTF-8 bytes (limit " + callerBudget + "); no partial result was delivered. Increase budget_bytes or omit it to use the default " + DEFAULT_CATALOG_BUDGET_BYTES + "-byte budget.");
+                }
               }
             }
-          }
-          if (selectedPresentation === "task") {
-            const taskBytes = Buffer.byteLength(JSON.stringify(aggregated), "utf8");
-            if (taskBytes > args.view_budget_bytes) {
-              for (const slot of slots) slot.views.clear();
-              throw new AdapterError("MCP_TASK_VIEW_BUDGET_EXCEEDED", "The complete aggregated task catalog view requires " + taskBytes + " UTF-8 bytes (limit " + args.view_budget_bytes + "); no partial result was delivered.");
+            if (selectedPresentation === "task") {
+              const taskBytes = Buffer.byteLength(JSON.stringify(aggregated), "utf8");
+              if (taskBytes > args.view_budget_bytes) {
+                throw new AdapterError("MCP_TASK_VIEW_BUDGET_EXCEEDED", "The complete aggregated task catalog view requires " + taskBytes + " UTF-8 bytes (limit " + args.view_budget_bytes + "); no partial result was delivered.");
+              }
+              for (const commit of pendingTaskCommits) commit();
             }
-          }
-          await result(id, text(aggregated));
+            return { response: text(aggregated) };
+          });
+          await result(id, catalogOutcome.response);
           return;
         }
         if (name === "kdna.inspect" && slots.length > 1 && !Object.hasOwn(args, "asset_id") && !Object.hasOwn(args, "artifact_digest")) {
-          const assets = [];
-          let allAccepted = true;
-          for (const slot of slots) {
-            const inspected = await inspectBoundFile(slot.binding, operation.controller.signal);
-            if (operation.cancelled) throw new AdapterError("MCP_READ_CANCELLED", "Local read presentation was cancelled; this process binding is closed.");
-            slot.identityChecked = true;
-            observeIdentity(slot, inspected);
-            if (inspected.status !== "accepted") allAccepted = false;
-            assets.push({ index: slot.binding.index, file_name: slot.binding.name, local_binding_digest: slot.binding.digest, artifact_digest: slotDigest(slot), inspection: inspected });
-          }
-          await result(id, { ...text({ status: allAccepted ? "accepted" : "rejected", bound_asset_count: slots.length, action_authorized: false, assets }), ...(allAccepted ? {} : { isError: true }) });
+          const inspectOutcome = await withSlotsRead(slots, operation.controller.signal, async generations => {
+            const settled = await Promise.allSettled(
+              slots.map(slot => inspectBoundFile(slot.binding, operation.controller.signal)),
+            );
+            if (operation.cancelled) throw cancelledError();
+            for (const outcome of settled) {
+              if (outcome.status === "rejected") throw outcome.reason;
+            }
+            const assets = [];
+            let allAccepted = true;
+            for (let i = 0; i < slots.length; i++) {
+              const slot = slots[i];
+              const inspected = settled[i].value;
+              if (slot.generation === generations.get(slot)) {
+                slot.identityChecked = true;
+                observeIdentity(slot, inspected);
+              }
+              if (inspected.status !== "accepted") allAccepted = false;
+              assets.push({ index: slot.binding.index, file_name: slot.binding.name, local_binding_digest: slot.binding.digest, artifact_digest: slotDigest(slot), inspection: inspected });
+            }
+            return { allAccepted, assets };
+          });
+          await result(id, { ...text({ status: inspectOutcome.allAccepted ? "accepted" : "rejected", bound_asset_count: slots.length, action_authorized: false, assets: inspectOutcome.assets }), ...(inspectOutcome.allAccepted ? {} : { isError: true }) });
           return;
         }
         let slot;
@@ -1261,18 +1426,10 @@ if (binding) {
             slot = slots[0];
           }
         }
-        const handle = Object.hasOwn(args, "handle_ref")
-          ? slot.views.expand(args.handle_ref, requestedDigest)
-          : (Object.hasOwn(args, "handle") ? args.handle : null);
         const callerBudget = name === "kdna.catalog" && !Object.hasOwn(args, "budget_bytes") ? DEFAULT_CATALOG_BUDGET_BYTES : args.budget_bytes;
         const isCatalogBody = name === "kdna.catalog" && selectedPresentation === "body" && modelView !== null;
         const useProjectedCeiling = selectedPresentation === "body" && modelView !== null && (name === "kdna.catalog" || budgetStrategy === "degrade" || isTargetScopedExpand);
         const officialBudget = useProjectedCeiling && callerBudget > 0 ? Math.max(callerBudget, CATALOG_BODY_ENVELOPE_BUDGET_BYTES) : callerBudget;
-        const request = hasExpandTarget
-          ? { request_id: "mcp:" + randomUUID(), tuple: publicBinding.tuple, budget_bytes: callerBudget === 0 ? 0 : officialBudget, expand_target: args.expand_target }
-          : hasHandleId
-            ? { request_id: "mcp:" + randomUUID(), tuple: publicBinding.tuple, budget_bytes: officialBudget, mode: "expand", handle_id: args.handle_id, ...(requestedDigest ? { artifact_digest: requestedDigest } : {}) }
-            : { request_id: "mcp:" + randomUUID(), tuple: publicBinding.tuple, budget_bytes: officialBudget, mode: name === "kdna.catalog" ? "catalog" : name === "kdna.read" ? "exact_selection" : "expand", selection: name === "kdna.read" ? { asset_id: args.selection.asset_id, asset_version: args.selection.asset_version, judgment_ids: selectionIds(args.selection) } : handle?.anchor?.selection ?? null, handle };
         if (hasExpandTarget && callerBudget === 0) {
           if (budgetStrategy === "degrade") {
             await result(id, { ...text(buildDegradeBudgetRejection({ requiredBytes: 1, floorBytes: 1 }, 0, "expand")), isError: true });
@@ -1280,62 +1437,74 @@ if (binding) {
           }
           throw new AdapterError("MCP_BODY_VIEW_BUDGET_EXCEEDED", "A zero-byte budget_bytes cannot deliver an expanded target.");
         }
-        const rawTargetSpec = hasExpandTarget
-          ? parseExpandTarget(args.expand_target)
-          : (hasHandleId ? (slot.issuedHandleIds.get(args.handle_id)?.target ?? null) : null);
-        const value = name === "kdna.audit" ? slot.views.audit(args.audit_ref, args.budget_bytes) : name === "kdna.inspect" ? await inspectBoundFile(slot.binding, operation.controller.signal) : await slot.session.request(request, operation.controller.signal);
-        if (operation.cancelled) throw new AdapterError("MCP_READ_CANCELLED", "Local read presentation was cancelled; this process binding is closed.");
-        const success = value.channel === "read_envelope" ? ["ready", "catalog_only"].includes(value.envelope.status) : value.status === "accepted";
-        if (name !== "kdna.audit") { slot.views.observe(value); observeIdentity(slot, value); observeIssuedHandles(slot, value); }
-        // kdna.audit returns the exact past full result it stored; the model
-        // presentation default applies to new reads, not to the audit record.
-        let presentation = name === "kdna.audit" ? value : presentSlot(slot, value, args);
-        if (success && isTargetScopedExpand && selectedPresentation === "body" && compactView) {
-          const resolvedTarget = rawTargetSpec ? resolveDeliveredTarget(value, rawTargetSpec) : null;
-          try {
-            presentation = compactView.compactReadResult(presentation, {
-              maxBytes: callerBudget,
-              budgetStrategy: budgetStrategy === "degrade" ? "degrade" : "reject",
-              includeHandles: false,
-              ...(resolvedTarget ? { target: resolvedTarget } : {}),
-              envelope: value.envelope,
-            });
-          } catch (err) {
-            if (err?.code === "READ_BUDGET_INSUFFICIENT") {
-              if (budgetStrategy === "degrade") {
-                await result(id, { ...text(buildDegradeBudgetRejection(err, callerBudget, "expand")), isError: true });
-                return;
-              }
-              throw new AdapterError("MCP_BODY_VIEW_BUDGET_EXCEEDED", "The projected expanded target requires " + (err.requiredBytes ?? "?") + " UTF-8 bytes (limit " + callerBudget + "); no partial result was delivered.");
-            }
-            throw err;
+        const singleOutcome = await withSlotRead(slot, operation.controller.signal, async opGeneration => {
+          if (requestedDigest && !Object.hasOwn(args, "handle_ref") && name !== "kdna.audit") {
+            assertSlotDigestMatches(slot, requestedDigest);
           }
-        } else if (success && selectedPresentation === "body" && budgetStrategy === "degrade" && compactView) {
-          const projectedBytes = Buffer.byteLength(JSON.stringify(presentation), "utf8");
-          if (projectedBytes > callerBudget) {
+          const handle = Object.hasOwn(args, "handle_ref")
+            ? slot.views.expand(args.handle_ref, requestedDigest)
+            : (Object.hasOwn(args, "handle") ? args.handle : null);
+          const request = hasExpandTarget
+            ? { request_id: "mcp:" + randomUUID(), tuple: publicBinding.tuple, budget_bytes: callerBudget === 0 ? 0 : officialBudget, expand_target: args.expand_target }
+            : hasHandleId
+              ? { request_id: "mcp:" + randomUUID(), tuple: publicBinding.tuple, budget_bytes: officialBudget, mode: "expand", handle_id: args.handle_id, ...(requestedDigest ? { artifact_digest: requestedDigest } : {}) }
+              : { request_id: "mcp:" + randomUUID(), tuple: publicBinding.tuple, budget_bytes: officialBudget, mode: name === "kdna.catalog" ? "catalog" : name === "kdna.read" ? "exact_selection" : "expand", selection: name === "kdna.read" ? { asset_id: args.selection.asset_id, asset_version: args.selection.asset_version, judgment_ids: selectionIds(args.selection) } : handle?.anchor?.selection ?? null, handle };
+          const rawTargetSpec = hasExpandTarget
+            ? parseExpandTarget(args.expand_target)
+            : (hasHandleId ? (slot.issuedHandleIds.get(args.handle_id)?.target ?? null) : null);
+          const value = name === "kdna.audit" ? slot.views.audit(args.audit_ref, args.budget_bytes) : name === "kdna.inspect" ? await inspectBoundFile(slot.binding, operation.controller.signal) : await slot.session.request(request, operation.controller.signal);
+          if (operation.cancelled) throw cancelledError();
+          const success = value.channel === "read_envelope" ? ["ready", "catalog_only"].includes(value.envelope.status) : value.status === "accepted";
+          if (name !== "kdna.audit") { observeSlotResult(slot, opGeneration, value, { observeViews: true }); }
+          // kdna.audit returns the exact past full result it stored; the model
+          // presentation default applies to new reads, not to the audit record.
+          let presentation = name === "kdna.audit" ? value : presentSlot(slot, value, args);
+          if (success && isTargetScopedExpand && selectedPresentation === "body" && compactView) {
+            const resolvedTarget = rawTargetSpec ? resolveDeliveredTarget(value, rawTargetSpec) : null;
             try {
               presentation = compactView.compactReadResult(presentation, {
                 maxBytes: callerBudget,
-                budgetStrategy: "degrade",
-                includeHandles: name !== "kdna.expand",
-                ...(handle?.target?.kind && handle?.target?.id ? { target: handle.target } : {}),
+                budgetStrategy: budgetStrategy === "degrade" ? "degrade" : "reject",
+                includeHandles: false,
+                ...(resolvedTarget ? { target: resolvedTarget } : {}),
                 envelope: value.envelope,
               });
             } catch (err) {
               if (err?.code === "READ_BUDGET_INSUFFICIENT") {
-                await result(id, { ...text(buildDegradeBudgetRejection(err, callerBudget, name === "kdna.catalog" ? "catalog" : name === "kdna.expand" ? "expand" : "read")), isError: true });
-                return;
+                if (budgetStrategy === "degrade") {
+                  return { response: { ...text(buildDegradeBudgetRejection(err, callerBudget, "expand")), isError: true } };
+                }
+                throw new AdapterError("MCP_BODY_VIEW_BUDGET_EXCEEDED", "The projected expanded target requires " + (err.requiredBytes ?? "?") + " UTF-8 bytes (limit " + callerBudget + "); no partial result was delivered.");
               }
               throw err;
             }
+          } else if (success && selectedPresentation === "body" && budgetStrategy === "degrade" && compactView) {
+            const projectedBytes = Buffer.byteLength(JSON.stringify(presentation), "utf8");
+            if (projectedBytes > callerBudget) {
+              try {
+                presentation = compactView.compactReadResult(presentation, {
+                  maxBytes: callerBudget,
+                  budgetStrategy: "degrade",
+                  includeHandles: name !== "kdna.expand",
+                  ...(handle?.target?.kind && handle?.target?.id ? { target: handle.target } : {}),
+                  envelope: value.envelope,
+                });
+              } catch (err) {
+                if (err?.code === "READ_BUDGET_INSUFFICIENT") {
+                  return { response: { ...text(buildDegradeBudgetRejection(err, callerBudget, name === "kdna.catalog" ? "catalog" : name === "kdna.expand" ? "expand" : "read")), isError: true } };
+                }
+                throw err;
+              }
+            }
+          } else if (isCatalogBody && success) {
+            const projectedBytes = Buffer.byteLength(JSON.stringify(presentation), "utf8");
+            if (projectedBytes > callerBudget) {
+              throw new AdapterError("MCP_BODY_VIEW_BUDGET_EXCEEDED", "The complete projected catalog body view requires " + projectedBytes + " UTF-8 bytes (limit " + callerBudget + "); no partial result was delivered. Increase budget_bytes or omit it to use the default " + DEFAULT_CATALOG_BUDGET_BYTES + "-byte budget.");
+            }
           }
-        } else if (isCatalogBody && success) {
-          const projectedBytes = Buffer.byteLength(JSON.stringify(presentation), "utf8");
-          if (projectedBytes > callerBudget) {
-            throw new AdapterError("MCP_BODY_VIEW_BUDGET_EXCEEDED", "The complete projected catalog body view requires " + projectedBytes + " UTF-8 bytes (limit " + callerBudget + "); no partial result was delivered. Increase budget_bytes or omit it to use the default " + DEFAULT_CATALOG_BUDGET_BYTES + "-byte budget.");
-          }
-        }
-        await result(id, { ...text(presentation), ...(success ? {} : { isError: true }) });
+          return { response: { ...text(presentation), ...(success ? {} : { isError: true }) } };
+        });
+        await result(id, singleOutcome.response);
       } catch (cause) {
         if (!outputFailed) await result(id, toolError(cause));
       } finally { if (activeOperations.get(id) === operation) activeOperations.delete(id); }
@@ -1363,15 +1532,17 @@ if (binding) {
             await error(id, -32603, "MCP_CAPABILITY_UNAVAILABLE: The installed Read package does not provide projectAssetOverview.");
             return;
           }
-          const value = await slot.session.request({
-            request_id: "mcp:" + randomUUID(),
-            tuple: publicBinding.tuple,
-            budget_bytes: DEFAULT_CATALOG_BUDGET_BYTES,
-            mode: "overview",
-          }, operation.controller.signal);
-          if (operation.cancelled) throw new AdapterError("MCP_READ_CANCELLED", "Local read presentation was cancelled; this process binding is closed.");
-          observeIdentity(slot, value);
-          observeIssuedHandles(slot, value);
+          const value = await withSlotRead(slot, operation.controller.signal, async opGeneration => {
+            const res = await slot.session.request({
+              request_id: "mcp:" + randomUUID(),
+              tuple: publicBinding.tuple,
+              budget_bytes: DEFAULT_CATALOG_BUDGET_BYTES,
+              mode: "overview",
+            }, operation.controller.signal);
+            if (operation.cancelled) throw cancelledError();
+            observeSlotResult(slot, opGeneration, res);
+            return res;
+          });
           if (!isOverviewPayload(value)) {
             await error(id, -32002, value?.message ?? value?.code ?? value?.reason ?? "Resource overview unavailable.");
             return;
@@ -1379,24 +1550,27 @@ if (binding) {
           await result(id, { contents: [{ uri, mimeType: "application/json", text: JSON.stringify(value) }] });
           return;
         }
-        const value = await slot.session.request({
-          request_id: "mcp:" + randomUUID(),
-          tuple: publicBinding.tuple,
-          budget_bytes: CATALOG_BODY_ENVELOPE_BUDGET_BYTES,
-          mode: "catalog",
-          selection: null,
-          handle: null,
-        }, operation.controller.signal);
-        if (operation.cancelled) throw new AdapterError("MCP_READ_CANCELLED", "Local read presentation was cancelled; this process binding is closed.");
-        slot.views.observe(value);
-        observeIdentity(slot, value);
-        observeIssuedHandles(slot, value);
-        if (value?.channel !== "read_envelope" || value.envelope?.status !== "catalog_only") {
-          await error(id, -32002, value?.message ?? value?.code ?? value?.reason ?? "Resource catalog unavailable.");
+        const catalogRes = await withSlotRead(slot, operation.controller.signal, async opGeneration => {
+          const value = await slot.session.request({
+            request_id: "mcp:" + randomUUID(),
+            tuple: publicBinding.tuple,
+            budget_bytes: CATALOG_BODY_ENVELOPE_BUDGET_BYTES,
+            mode: "catalog",
+            selection: null,
+            handle: null,
+          }, operation.controller.signal);
+          if (operation.cancelled) throw cancelledError();
+          observeSlotResult(slot, opGeneration, value, { observeViews: true });
+          if (value?.channel !== "read_envelope" || value.envelope?.status !== "catalog_only") {
+            return { errorMessage: value?.message ?? value?.code ?? value?.reason ?? "Resource catalog unavailable." };
+          }
+          return { projected: presentSlot(slot, value, {}) };
+        });
+        if (catalogRes.errorMessage) {
+          await error(id, -32002, catalogRes.errorMessage);
           return;
         }
-        const projected = presentSlot(slot, value, {});
-        await result(id, { contents: [{ uri, mimeType: "application/json", text: JSON.stringify(projected) }] });
+        await result(id, { contents: [{ uri, mimeType: "application/json", text: JSON.stringify(catalogRes.projected) }] });
       } catch (cause) {
         if (!outputFailed) {
           const code = cause instanceof AdapterError && (cause.code === "MCP_BINDING_REQUIRED" || cause.code === "MCP_BINDING_CANCELLED") ? -32002 : -32603;

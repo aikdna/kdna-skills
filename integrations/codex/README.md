@@ -18,7 +18,7 @@ node scripts/install-cross-platform.mjs --codex
 ```
 
 ```powershell
-# Windows PowerShell:
+# Windows PowerShell (add `powershell -ExecutionPolicy Bypass -File` on default Restricted setups):
 .\install.ps1 -Codex
 ```
 
@@ -94,7 +94,6 @@ Codex accepts stdio servers in `~/.codex/config.toml` or a project's `.codex/con
 [mcp_servers.kdna]
 command = "<absolute path to the node you used to install>"
 args = ["/abs/path/mcp-server/bin/kdna-mcp.mjs", "--asset", "/abs/path/selected.kdna", "--allow-read"]
-required = true
 ```
 
 Windows (`%USERPROFILE%\.codex\config.toml`, using `npx.cmd` or `C:\\Program Files\\nodejs\\node.exe` and escaped `C:\\...` paths):
@@ -103,7 +102,6 @@ Windows (`%USERPROFILE%\.codex\config.toml`, using `npx.cmd` or `C:\\Program Fil
 [mcp_servers.kdna]
 command = "npx.cmd"
 args = ["-y", "@aikdna/kdna-mcp-server@0.8.11", "--asset", "C:\\Users\\<you>\\Documents\\selected.kdna", "--allow-read"]
-required = true
 ```
 
 `--asset` must be an absolute canonical path. Repeat it at startup for a finite allowlist. To read a file outside that allowlist or a revised file, start a new operator-authorized process.
