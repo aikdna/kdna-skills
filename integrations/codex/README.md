@@ -8,15 +8,23 @@ and apply its judgments. For Agent-led setup and authoring, see the
 
 ## 1. Install Both KDNA Skills (`kdna-loader` + `kdna-creator`)
 
-From a `kdna-skills` checkout, install both Skills into Codex (`~/.codex/skills/`):
+From a `kdna-skills` checkout, install both Skills into Codex (`~/.codex/skills/` on macOS/Linux; `%USERPROFILE%\.codex\skills\` on Windows):
 
 ```sh
+# macOS / Linux:
 bash install.sh --codex
+# Cross-platform zero-bash Node.js (macOS / Linux / Windows):
+node scripts/install-cross-platform.mjs --codex
 ```
 
-- Pass `--only loader` or `--only creator` to install a single Skill.
-- Pass `--force` to update existing Skill files when upgrading a local checkout.
-- Skill placement places `kdna-loader/SKILL.md` and `kdna-creator/` (`SKILL.md`, `agents/openai.yaml`, `references/co-creation-craft.md`, `references/draft-schema-and-methods.md`, `references/authoring-and-protection.md`, `references/native-asset-authoring.md`, and `scripts/native-asset-review.mjs`) under `~/.codex/skills/`. It does not automatically grant permission to read or create `.kdna` assets.
+```powershell
+# Windows PowerShell:
+.\install.ps1 -Codex
+```
+
+- Pass `--only loader` (`-Only loader`) or `--only creator` (`-Only creator`) to install a single Skill.
+- Pass `--upgrade` (`-Upgrade`) or `--force` (`-Force`) when updating an existing checkout.
+- Skill placement places `kdna-loader/` (`SKILL.md`, `references/cli-and-mcp-workflows.md`, `references/multi-asset-and-epistemic-rules.md`) and `kdna-creator/` (`SKILL.md`, `agents/openai.yaml`, `references/*.md`, and `scripts/native-asset-review.mjs`) under `~/.codex/skills/` (or `%USERPROFILE%\.codex\skills\`). It does not automatically grant permission to read or create `.kdna` assets.
 
 ## 2. Install or Verify the Official KDNA CLI
 
@@ -48,7 +56,8 @@ kdna read /absolute/selected.kdna --expand-target example:<id> --allow-read --fo
 ```
 
 - Use `--mode overview` for whole-asset/meta questions, or read `catalog` first and select only the 1–5 judgment IDs relevant to the current task (`0` is valid when none apply).
-- Pass `--format human` or `--compact` (with `--budget-strategy degrade` under tight context budgets) on multi-judgment works (such as the *AIKDNA Whitepaper* `v2.1.0`) so output stays compact while preserving full `scope`, `boundaries`, conditional `exceptions`, `misuse`, and `closure`.
+- Pass `--format human` or `--compact` (with `--budget-strategy degrade` under tight context budgets) on multi-judgment works (such as the *AIKDNA Whitepaper* `v2.1.2`) so output stays compact while preserving full `scope`, `boundaries`, conditional `exceptions`, `misuse`, and `closure`.
+- On Windows PowerShell, use `npx.cmd -y @aikdna/kdna-cli@0.47.7 ...` (and `$env:KDNA_PASS = "..."` outside chat for `--password-env KDNA_PASS`).
 - For password-protected `0.6.0` assets, pass `--password-env <VAR>` (user exports outside chat), `--password-prompt` (interactive TTY), `--password-file /path/to/0600-passphrase.txt`, or `--password-fd <n>` (`n >= 3`) — never pass a password in `argv` or chat, and never use `/dev/stdin` with `--session`.
 
 ### Co-Creating, Revising, and Protecting a `.kdna` Asset (`kdna-creator`)
@@ -85,6 +94,15 @@ Codex accepts stdio servers in `~/.codex/config.toml` or a project's `.codex/con
 [mcp_servers.kdna]
 command = "<absolute path to the node you used to install>"
 args = ["/abs/path/mcp-server/bin/kdna-mcp.mjs", "--asset", "/abs/path/selected.kdna", "--allow-read"]
+required = true
+```
+
+Windows (`%USERPROFILE%\.codex\config.toml`, using `npx.cmd` or `C:\\Program Files\\nodejs\\node.exe` and escaped `C:\\...` paths):
+
+```toml
+[mcp_servers.kdna]
+command = "npx.cmd"
+args = ["-y", "@aikdna/kdna-mcp-server@0.8.11", "--asset", "C:\\Users\\<you>\\Documents\\selected.kdna", "--allow-read"]
 required = true
 ```
 

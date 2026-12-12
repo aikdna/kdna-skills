@@ -13,6 +13,54 @@ const invalidPassword = () => new AdapterError("MCP_BINDING_INVALID", "The opera
 const invalidArguments = () => new AdapterError("MCP_ARGUMENT_INVALID", "Use --asset /absolute/selected.kdna [--asset-password-file /absolute/passphrase | --asset-password-fd <fd>=3..] [--asset ...] --allow-read, or start without a binding.");
 const sameFile = (a, b) => a.isFile() && b.isFile() && a.dev === b.dev && a.ino === b.ino && a.size === b.size && a.mtimeMs === b.mtimeMs && a.ctimeMs === b.ctimeMs;
 
+export function hasTraversalSegment(rawPath) {
+  if (typeof rawPath !== "string" || rawPath.length === 0 || rawPath.length > 4096 || rawPath.includes("\0")) return true;
+  return rawPath.split(/[\\/]/).includes("..");
+}
+
+export function normalizeOperatorPath(rawPath, platform = process.platform) {
+  if (typeof rawPath !== "string" || rawPath.length === 0) return "";
+  if (platform === "win32") {
+    const slashNormalized = rawPath.replace(/\//g, "\\");
+    const resolved = path.win32.normalize(slashNormalized);
+    return /^[a-zA-Z]:/.test(resolved) ? resolved[0].toLowerCase() + resolved.slice(1) : resolved;
+  }
+  return path.posix.normalize(rawPath);
+}
+
+function isAbsoluteForCurrentPlatform(rawPath) {
+  return path.isAbsolute(rawPath);
+}
+
+function hasExpectedExtension(filePath, expectedExt, platform = process.platform) {
+  if (!expectedExt) return true;
+  const ext = path.extname(filePath);
+  return platform === "win32" ? ext.toLowerCase() === expectedExt.toLowerCase() : ext === expectedExt;
+}
+
+function sameCanonicalPath(a, b, platform = process.platform) {
+  if (platform === "win32") {
+    return normalizeOperatorPath(a, "win32").toLowerCase() === normalizeOperatorPath(b, "win32").toLowerCase();
+  }
+  return a === b;
+}
+
+function resolvePinnedRegularFile(rawPath, { expectedExt = null, onError }) {
+  if (hasTraversalSegment(rawPath) || !isAbsoluteForCurrentPlatform(rawPath) || !hasExpectedExtension(rawPath, expectedExt)) {
+    throw onError();
+  }
+  let canonicalPath;
+  try {
+    canonicalPath = fs.realpathSync(rawPath);
+  } catch {
+    throw onError();
+  }
+  if (typeof canonicalPath !== "string" || canonicalPath.length === 0 || canonicalPath.length > 4096 || !hasExpectedExtension(canonicalPath, expectedExt)) {
+    throw onError();
+  }
+  return canonicalPath;
+}
+
 function stripTrailingNewline(bytes) {
   let end = bytes.length;
   if (end > 0 && bytes[end - 1] === 0x0a) {
@@ -23,12 +71,14 @@ function stripTrailingNewline(bytes) {
 }
 
 function readPasswordFile(passwordPath) {
-  if (!path.isAbsolute(passwordPath) || path.resolve(passwordPath) !== passwordPath || passwordPath.length > 4096) throw invalidPassword();
+  const canonicalPath = resolvePinnedRegularFile(passwordPath, { onError: invalidPassword });
   let fd;
   try {
-    const before = fs.lstatSync(passwordPath);
-    if (!before.isFile() || before.isSymbolicLink() || before.size === 0 || before.size > 4096 || fs.realpathSync(passwordPath) !== passwordPath) throw invalidPassword();
-    fd = fs.openSync(passwordPath, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0));
+    const before = fs.lstatSync(canonicalPath);
+    if (!before.isFile() || before.isSymbolicLink() || before.size === 0 || before.size > 4096 || !sameCanonicalPath(fs.realpathSync(canonicalPath), canonicalPath)) {
+      throw invalidPassword();
+    }
+    fd = fs.openSync(canonicalPath, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0));
     const opened = fs.fstatSync(fd);
     if (!sameFile(before, opened)) throw invalidPassword();
     const raw = Buffer.alloc(opened.size);
@@ -73,12 +123,14 @@ function readPasswordFd(fdNumber) {
 }
 
 function copyAssetFile(selectedPath, destinationPath) {
-  if (!path.isAbsolute(selectedPath) || path.resolve(selectedPath) !== selectedPath || path.extname(selectedPath) !== ".kdna" || selectedPath.length > 4096) throw invalid();
+  const canonicalPath = resolvePinnedRegularFile(selectedPath, { expectedExt: ".kdna", onError: invalid });
   let descriptor;
   try {
-    const before = fs.lstatSync(selectedPath);
-    if (!before.isFile() || before.isSymbolicLink() || before.size > 64 * 1024 * 1024 || fs.realpathSync(selectedPath) !== selectedPath) throw invalid();
-    descriptor = fs.openSync(selectedPath, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0));
+    const before = fs.lstatSync(canonicalPath);
+    if (!before.isFile() || before.isSymbolicLink() || before.size > 64 * 1024 * 1024 || !sameCanonicalPath(fs.realpathSync(canonicalPath), canonicalPath)) {
+      throw invalid();
+    }
+    descriptor = fs.openSync(canonicalPath, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0));
     const opened = fs.fstatSync(descriptor);
     if (!sameFile(before, opened)) throw invalid();
     const bytes = Buffer.alloc(opened.size);
@@ -92,6 +144,7 @@ function copyAssetFile(selectedPath, destinationPath) {
     fs.writeFileSync(destinationPath, bytes, { flag: "wx", mode: 0o600 });
     return {
       name: path.basename(selectedPath),
+      canonicalPath,
       digest: "sha256:" + createHash("sha256").update(bytes).digest("hex"),
     };
   } catch (error) {
@@ -110,8 +163,11 @@ export function bindOperatorInput(argv) {
     const flag = argv[i], value = argv[i + 1];
     if (flag === "--asset" && typeof value === "string" && value.length > 0) {
       if (selected.length >= MAX_BOUND_ASSETS) throw new AdapterError("MCP_ARGUMENT_INVALID", "At most " + MAX_BOUND_ASSETS + " --asset files may be bound in one process.");
-      if (selected.some(asset => asset.path === value)) throw new AdapterError("MCP_ARGUMENT_INVALID", "Duplicate --asset path in operator startup arguments.");
-      selected.push({ path: value });
+      const normalized = normalizeOperatorPath(value);
+      if (selected.some(asset => asset.path === value || (normalized && asset.normalized === normalized))) {
+        throw new AdapterError("MCP_ARGUMENT_INVALID", "Duplicate --asset path in operator startup arguments.");
+      }
+      selected.push({ path: value, normalized });
       i++;
     } else if (flag === "--allow-read" && !allowed) {
       allowed = true;
@@ -168,13 +224,20 @@ export function bindOperatorInput(argv) {
   };
   if (!allowed) return binding;
   try {
-    directory = fs.mkdtempSync(path.join(os.tmpdir(), "kdna-mcp-read-"));
+    const canonicalTmpRoot = fs.realpathSync(os.tmpdir());
+    directory = fs.mkdtempSync(path.join(canonicalTmpRoot, "kdna-mcp-read-"));
     identity = fs.lstatSync(directory);
     fs.chmodSync(directory, 0o700);
     const boundAssets = [];
+    const seenCanonicalAssets = new Set();
     for (const [index, selectedAsset] of selected.entries()) {
       const copy = path.join(directory, selected.length === 1 ? "selected.kdna" : `asset-${index}.kdna`);
       const copied = copyAssetFile(selectedAsset.path, copy);
+      const canonicalKey = normalizeOperatorPath(copied.canonicalPath);
+      if (seenCanonicalAssets.has(canonicalKey)) {
+        throw new AdapterError("MCP_ARGUMENT_INVALID", "Duplicate --asset path in operator startup arguments.");
+      }
+      seenCanonicalAssets.add(canonicalKey);
       const credential = selectedAsset.credential;
       let passwordCopy = null;
       if (credential) {

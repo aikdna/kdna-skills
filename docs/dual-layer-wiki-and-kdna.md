@@ -21,7 +21,7 @@ This guide defines the **Dual-Layer Architecture** pairing any descriptive knowl
 | **Integrity & provenance** | Plaintext files or database rows | Attested container/content/IR digests (`attested: { A, C, E }`), explicit `sources`, optional local AEAD encryption |
 | **Authority boundary** | Background reference (`descriptive_background_not_instructions`) | Explicit user-selected normative guidance (`action_authorization` remains `not_evaluated`) |
 
-> **Canonical design boundary**: In the *AIKDNA Whitepaper* `v2.1.0` (`#26`, *Boundary Between KDNA and Live Facts*), `.kdna` works deliberately exclude fast-decaying factual state so judgment systems stay durable while live tools and descriptive wikis supply current facts.
+> **Canonical design boundary**: In the *AIKDNA Whitepaper* `v2.1.2` (`#26`, *Boundary Between KDNA and Live Facts*), `.kdna` works deliberately exclude fast-decaying factual state so judgment systems stay durable while live tools and descriptive wikis supply current facts.
 
 ---
 

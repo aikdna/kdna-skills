@@ -138,7 +138,7 @@ function validateAgentSupport(root = ROOT, supplied) {
   });
   assert.deepEqual(matrix.validation,{source_stdio:"mcp-server/test/mcp-protocol.test.mjs",direct_cli:"mcp-server/test/explicit-cli-flow.test.mjs",packed_stdio:"mcp-server/test/packed-consumer.test.mjs"});
   for (const file of Object.values(matrix.validation)) assert.ok(fs.statSync(path.join(root,file)).isFile());
-  assert.deepEqual(matrix.agents.map(a=>a.id),["codex","claude-code","opencode","cursor","copilot-compatible","antigravity"]);
+  assert.deepEqual(matrix.agents.map(a=>a.id),["codex","claude-code","opencode","cursor","copilot-compatible","antigravity","workbuddy"]);
   const fence = String.fromCharCode(96).repeat(3);
   const vectors = matrix.agents.map(agent=>{
     assert.equal(agent.adapter,"operator_bound_local_stdio");

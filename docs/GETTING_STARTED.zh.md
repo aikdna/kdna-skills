@@ -35,12 +35,12 @@ Agent 应复用对话中已经明确的选择，只在缺少实质信息时用�
    Node.js `>=22` 与 npm（已在 Node.js 22.23.1、npm 11.17.0 下核验）。从检出目录
    运行 `bash install-cli.sh`，核对 manifest、lock 和归档字节并离线安装十二个本地
    依赖，不安装全局 CLI，也不启动 MCP 服务。
-4. **可选安装持久化 Skills（`bash install.sh`）**：按单个明确选择的宿主同时安装
-   `kdna-loader` 与完整 `kdna-creator`（含 `SKILL.md`、`agents/`、全部四份现行
+4. **可选安装持久化 Skills（`install.sh` / `install.ps1` / `scripts/install-cross-platform.mjs`）**：按单个明确选择的宿主同时安装
+   `kdna-loader`（含 `SKILL.md` 与 `references/*.md`）与完整 `kdna-creator`（含 `SKILL.md`、`agents/`、全部四份现行
    `references/*.md` 与 `scripts/native-asset-review.mjs`），支持 `--codex`、
-   `--claude`、`--opencode`、`--cursor`、`--copilot`、`--antigravity` 与
-   `--dir <skills-root>`（可选 `--only loader|creator` 与 `--force`）。未传
-   `--force` 时，已修改的目标文件会返回退出码 `2` 并给出 `diff -u` 提示，绝不
+   `--claude`、`--opencode`、`--cursor`、`--copilot`、`--antigravity`、`--workbuddy` 与
+   `--dir <skills-root>`（可选 `--only loader|creator` 与 `--force` / `--upgrade`）。未传
+   `--force` / `--upgrade` 时，已修改的目标文件会返回退出码 `2`，绝不
    静默覆盖，也不启用 MCP 或授予读取许可。
 5. **默认走直接 CLI，仅在确需结构化工具调用时配置 MCP**：按[具名 Host 指南](agent-support-matrix.json)
    配置，由用户或可信启动器掌握启动 `argv`；模型绝不能靠工具参数自授权限或扩大

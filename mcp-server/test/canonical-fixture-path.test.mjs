@@ -2,44 +2,29 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
+import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { bindOperatorInput } from "../bin/operator-binding.mjs";
+import {
+  bindOperatorInput,
+  hasTraversalSegment,
+  normalizeOperatorPath,
+} from "../bin/operator-binding.mjs";
 import { buildChildEnv } from "../bin/read-session.mjs";
 import { makeCanonicalTempRoot } from "./support/canonical-temp-root.mjs";
-
-// Regression guard for the macOS default-path case.
-//
-// The operator binding deliberately requires the selected file to be strictly
-// canonical (`path.resolve(selected) === selected` plus
-// `fs.realpathSync(selected) === selected`) on top of its dev/ino, symlink and
-// O_NOFOLLOW identity checks. On macOS `os.tmpdir()` is a `/var/folders/...`
-// alias for `/private/var/folders/...`, so a fixture root taken verbatim from
-// `fs.mkdtempSync(os.tmpdir(), ...)` is already non-canonical and the binding
-// correctly refuses it. These two tests keep the fixtures canonical and prove
-// the constraint itself was not weakened.
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const fixtures =
   process.env.KDNA_PUBLIC_FIXTURES ||
   path.join(root, "test/fixtures/public-read-native");
+const cli = path.join(root, "node_modules/@aikdna/kdna-cli/src/cli.js");
 
 test("the fixture root handed to the operator binding is already canonical", (t) => {
   const fixtureRoot = makeCanonicalTempRoot("kdna-canonical-fixture-");
   t.after(() => fs.rmSync(fixtureRoot, { recursive: true, force: true }));
 
-  assert.equal(
-    path.resolve(fixtureRoot),
-    fixtureRoot,
-    `fixture root must be absolute and normalized: ${fixtureRoot}`,
-  );
-  assert.equal(
-    fs.realpathSync(fixtureRoot),
-    fixtureRoot,
-    `fixture root must already be canonical, not an alias: ${fixtureRoot}`,
-  );
+  assert.equal(path.resolve(fixtureRoot), fixtureRoot);
+  assert.equal(fs.realpathSync(fixtureRoot), fixtureRoot);
 
-  // Derived paths inherit canonicality, so the value the binding receives is
-  // canonical on every platform and a genuine binding still succeeds.
   const selected = path.join(fixtureRoot, "selected.kdna");
   fs.copyFileSync(path.join(fixtures, "graph-cross.kdna"), selected);
   assert.equal(fs.realpathSync(selected), selected);
@@ -49,38 +34,90 @@ test("the fixture root handed to the operator binding is already canonical", (t)
   binding.close();
 });
 
-test("a deliberately non-canonical alias is still rejected by the operator binding", (t) => {
-  const fixtureRoot = makeCanonicalTempRoot("kdna-aliased-fixture-");
+test("directory symlinks (macOS /var/folders & Windows Junction equivalents), valid .kdna symlinks, and symlinked password files resolve safely via realpathSync + O_NOFOLLOW", (t) => {
+  const fixtureRoot = makeCanonicalTempRoot("kdna-symlink-safe-");
   t.after(() => fs.rmSync(fixtureRoot, { recursive: true, force: true }));
 
   const target = path.join(fixtureRoot, "data.kdna");
   fs.copyFileSync(path.join(fixtures, "graph-cross.kdna"), target);
 
-  // Reproduce the macOS /var/folders vs /private/var/folders alias on every
-  // platform with a directory symlink whose real path differs from the literal
-  // spelling of the same, otherwise valid, `.kdna` file.
+  // 1. Directory symlink / Junction equivalent
   const aliasDir = path.join(fixtureRoot, "aliased");
   fs.symlinkSync(fixtureRoot, aliasDir, "dir");
   const aliased = path.join(aliasDir, "data.kdna");
+  const dirBinding = bindOperatorInput(["--asset", aliased, "--allow-read"]);
+  assert.equal(dirBinding.state, "bound");
+  assert.equal(dirBinding.name, "data.kdna");
+  dirBinding.close();
 
-  assert.ok(fs.lstatSync(aliased).isFile(), "the alias must resolve to a real file");
-  assert.equal(path.resolve(aliased), aliased);
-  assert.notEqual(
-    fs.realpathSync(aliased),
-    aliased,
-    "precondition: the alias spelling must be non-canonical",
+  // 2. Direct symlink to a valid .kdna file
+  const directLink = path.join(fixtureRoot, "direct-link.kdna");
+  fs.symlinkSync(target, directLink);
+  const linkBinding = bindOperatorInput(["--asset", directLink, "--allow-read"]);
+  assert.equal(linkBinding.state, "bound");
+  assert.equal(linkBinding.digest, dirBinding.digest);
+  linkBinding.close();
+
+  // 3. Duplicate alias pointing to the exact same underlying file fails closed
+  assert.throws(
+    () => bindOperatorInput(["--asset", target, "--asset", aliased, "--allow-read"]),
+    (error) => error.code === "MCP_ARGUMENT_INVALID",
   );
 
+  // 4. Symlinked --password-file resolves safely via realpathSync + O_NOFOLLOW
+  const realPass = path.join(fixtureRoot, "real-pass.txt");
+  const linkPass = path.join(fixtureRoot, "link-pass.txt");
+  const locked = path.join(fixtureRoot, "locked.kdna");
+  fs.writeFileSync(realPass, "cross-platform-secret\n", { mode: 0o600 });
+  fs.symlinkSync(realPass, linkPass);
+  const protectRes = spawnSync(
+    process.execPath,
+    [cli, "protect", target, "--output", locked, "--password-file", realPass],
+    { encoding: "utf8" },
+  );
+  assert.equal(protectRes.status, 0, protectRes.stderr || protectRes.stdout);
+
+  const lockedBinding = bindOperatorInput([
+    "--asset",
+    path.join(aliasDir, "locked.kdna"),
+    "--allow-read",
+    "--password-file",
+    linkPass,
+  ]);
+  assert.equal(lockedBinding.state, "bound");
+  assert.equal(fs.readFileSync(lockedBinding.passwordFile, "utf8"), "cross-platform-secret");
+  lockedBinding.close();
+});
+
+test("path traversal segments, non-kdna symlink targets, and Windows drive-letter casing are handled safely", (t) => {
+  const fixtureRoot = makeCanonicalTempRoot("kdna-traversal-guard-");
+  t.after(() => fs.rmSync(fixtureRoot, { recursive: true, force: true }));
+
+  const target = path.join(fixtureRoot, "data.kdna");
+  const nonKdna = path.join(fixtureRoot, "notes.txt");
+  fs.copyFileSync(path.join(fixtures, "graph-cross.kdna"), target);
+  fs.writeFileSync(nonKdna, "not kdna\n", "utf8");
+
+  const sneakyLink = path.join(fixtureRoot, "sneaky.kdna");
+  fs.symlinkSync(nonKdna, sneakyLink);
+
   assert.throws(
-    () => bindOperatorInput(["--asset", aliased, "--allow-read"]),
+    () => bindOperatorInput(["--asset", `${fixtureRoot}${path.sep}sub${path.sep}..${path.sep}data.kdna`, "--allow-read"]),
+    (error) => error.code === "MCP_BINDING_INVALID",
+  );
+  assert.throws(
+    () => bindOperatorInput(["--asset", sneakyLink, "--allow-read"]),
     (error) => error.code === "MCP_BINDING_INVALID",
   );
 
-  // The canonical spelling of the identical bytes still binds, so the
-  // rejection is caused solely by the non-canonical path.
-  const canonical = bindOperatorInput(["--asset", target, "--allow-read"]);
-  assert.equal(canonical.state, "bound");
-  canonical.close();
+  assert.equal(hasTraversalSegment("C:\\Data\\Author\\..\\secret.kdna"), true);
+  assert.equal(hasTraversalSegment("/tmp/../etc/passwd"), true);
+  assert.equal(hasTraversalSegment("C:\\Data\\Author\\Documents\\work.kdna"), false);
+
+  assert.equal(
+    normalizeOperatorPath("C:/Data/Author/Documents/work.kdna", "win32"),
+    normalizeOperatorPath("c:\\Data\\Author\\Documents\\work.kdna", "win32"),
+  );
 });
 
 test("read-session buildChildEnv preserves Windows mixed-case runtime vars while stripping secrets", () => {
