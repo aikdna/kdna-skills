@@ -614,7 +614,6 @@ if (binding) {
         slot.views.clear();
         slot.issuedHandleIds.clear();
         slot.snapshotId = null;
-        slot.identityAbort?.abort();
         slot.identityPromise = null;
         slot.identityChecked = false;
         try { await slot.session.close(true); } catch { /* ignore */ }
