@@ -242,10 +242,106 @@ export function loadKdnaLock(cwd, explicitLockPath = null) {
   };
 }
 
+const GIT_VALUE_FLAGS = new Set([
+  "-c",
+  "-C",
+  "--git-dir",
+  "--work-tree",
+  "--namespace",
+  "--config-env",
+  "--exec-path",
+  "--super-prefix",
+]);
+
+function tokenizeShellWords(text) {
+  const tokens = [];
+  let i = 0;
+  const n = text.length;
+  while (i < n) {
+    const ch = text[i];
+    if (ch === " " || ch === "\t" || ch === "\n" || ch === "\r") {
+      i += 1;
+      continue;
+    }
+    if (ch === ";" || ch === "&" || ch === "|" || ch === "(" || ch === ")" || ch === "`") {
+      if ((ch === "&" || ch === "|") && text[i + 1] === ch) {
+        tokens.push({ sep: true, value: ch + ch });
+        i += 2;
+      } else {
+        tokens.push({ sep: true, value: ch });
+        i += 1;
+      }
+      continue;
+    }
+    let word = "";
+    while (i < n) {
+      const c = text[i];
+      if (c === " " || c === "\t" || c === "\n" || c === "\r" || c === ";" || c === "&" || c === "|" || c === "(" || c === ")" || c === "`") {
+        break;
+      }
+      if (c === "'" || c === '"') {
+        const quote = c;
+        i += 1;
+        while (i < n && text[i] !== quote) {
+          if (quote === '"' && text[i] === "\\" && i + 1 < n) {
+            i += 1;
+          }
+          word += text[i];
+          i += 1;
+        }
+        if (i < n && text[i] === quote) i += 1;
+        continue;
+      }
+      if (c === "\\" && i + 1 < n) {
+        i += 1;
+        word += text[i];
+        i += 1;
+        continue;
+      }
+      word += c;
+      i += 1;
+    }
+    tokens.push({ sep: false, value: word });
+  }
+  return tokens;
+}
+
+export function isGitPushCommand(text) {
+  if (typeof text !== "string" || !text.trim()) return false;
+  const tokens = tokenizeShellWords(text);
+  for (let i = 0; i < tokens.length; i += 1) {
+    const tok = tokens[i];
+    if (tok.sep) continue;
+    const lower = tok.value.toLowerCase();
+    const base = lower.split(/[\\/]/u).pop();
+    if (base !== "git" && base !== "git.exe") continue;
+    let j = i + 1;
+    while (j < tokens.length && !tokens[j].sep) {
+      const arg = tokens[j].value;
+      if (GIT_VALUE_FLAGS.has(arg)) {
+        if (j + 1 >= tokens.length || tokens[j + 1].sep) {
+          j += 1;
+          break;
+        }
+        j += 2;
+        continue;
+      }
+      if (arg.startsWith("-")) {
+        j += 1;
+        continue;
+      }
+      if (arg.toLowerCase() === "push") return true;
+      break;
+    }
+    i = j - 1;
+  }
+  return false;
+}
+
 const HIGH_RISK_RULES = Object.freeze([
   {
     category: "git_push",
-    pattern: /\bgit\s+(?:(?:-[cC]|--git-dir|--work-tree|--namespace|--config-env)\s+(?:"[^"]*"|'[^']*'|\S+)\s+|-[^\s]+\s+)*push\b/i,
+    match: isGitPushCommand,
     label: "git push",
   },
   {
@@ -297,7 +393,8 @@ export function detectHighRiskAction({ toolName = "", commandText = "", toolInpu
   const haystack = parts.join("\n").trim();
   const matched = [];
   for (const rule of HIGH_RISK_RULES) {
-    if (haystack && rule.pattern.test(haystack)) {
+    const hit = haystack && (typeof rule.match === "function" ? rule.match(haystack) : rule.pattern.test(haystack));
+    if (hit) {
       matched.push({ category: rule.category, label: rule.label });
     }
   }
