@@ -268,6 +268,46 @@ test("pre-tool-use --strict fails closed on invalid lock, digest mismatch, missi
   assert.equal(missing.status, 2, missing.stderr);
   assert.equal(JSON.parse(missing.stdout).status, "missing_asset");
 
+  // 3b. Unhashed lock (ok_unhashed: no artifact_digest/sha256) -> reminder in non-strict, lock_invalid exit 2 under --strict.
+  fs.copyFileSync(FIXTURE_KDNA, assetPath);
+  writeLock({
+    schema: "kdna.lock/1.0.0",
+    asset_id: "asset:bytes",
+    asset_version: "1.0.0",
+    file: "review.kdna",
+  });
+  assert.equal(deriveLockBlockingStatus(loadKdnaLock(dir)), null);
+  assert.equal(deriveLockBlockingStatus(loadKdnaLock(dir), { strict: true }), "lock_invalid");
+  const unhashedStrict = runStrict(highRisk);
+  assert.equal(unhashedStrict.status, 2, unhashedStrict.stderr);
+  const unhashedStrictOut = JSON.parse(unhashedStrict.stdout);
+  assert.equal(unhashedStrictOut.status, "lock_invalid");
+  assert.equal(unhashedStrictOut.lock_blocking_status, "lock_invalid");
+  assert.equal(unhashedStrictOut.lock_error, "KDNA_LOCK_MISSING_DIGEST");
+  assert.match(unhashedStrictOut.additionalContext, /KDNA_LOCK_MISSING_DIGEST/u);
+  const unhashedNonStrict = spawnSync(process.execPath, [HOOK_SCRIPT, ...highRisk], { encoding: "utf8" });
+  assert.equal(unhashedNonStrict.status, 0, unhashedNonStrict.stderr);
+  const unhashedNonStrictOut = JSON.parse(unhashedNonStrict.stdout);
+  assert.equal(unhashedNonStrictOut.status, "high_risk_reminder");
+  assert.match(unhashedNonStrictOut.additionalContext, /omits artifact_digest\/sha256/u);
+  const sessionStartUnhashedStrict = spawnSync(
+    process.execPath,
+    [HOOK_SCRIPT, "session-start", "--cwd", dir, "--strict"],
+    { encoding: "utf8" },
+  );
+  assert.equal(sessionStartUnhashedStrict.status, 2, sessionStartUnhashedStrict.stderr);
+  const sessionStartUnhashedOut = JSON.parse(sessionStartUnhashedStrict.stdout);
+  assert.equal(sessionStartUnhashedOut.status, "lock_invalid");
+  assert.equal(sessionStartUnhashedOut.error, "KDNA_LOCK_MISSING_DIGEST");
+  const sessionStartUnhashedNonStrict = spawnSync(
+    process.execPath,
+    [HOOK_SCRIPT, "session-start", "--cwd", dir],
+    { encoding: "utf8" },
+  );
+  assert.equal(sessionStartUnhashedNonStrict.status, 0, sessionStartUnhashedNonStrict.stderr);
+  assert.equal(JSON.parse(sessionStartUnhashedNonStrict.stdout).status, "ok");
+  assert.equal(JSON.parse(sessionStartUnhashedNonStrict.stdout).warnings.length, 1);
+
   // 4. No lock at all -> missing_asset baseline -> exit 2 under --strict.
   fs.rmSync(path.join(dir, "kdna.lock"));
   assert.equal(deriveLockBlockingStatus(loadKdnaLock(dir)), "missing_asset");

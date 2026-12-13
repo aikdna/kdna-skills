@@ -36,7 +36,7 @@ POSIX symlinks, Windows Junctions, and drive-letter normalization), verified to
 target a regular `.kdna` file, opened read-only with `O_NOFOLLOW` and `dev`/`ino`
 identity checks, and copied byte-for-byte into a mode-0700 private temporary
 directory with a mode-0600 file. No ZIP or payload is parsed by this adapter.
-Official CLI/Core/Read admit each private copy in its own isolated session. When an
+Official CLI/Core/Read admit each private copy in its own isolated session. (0.9.0 candidate — unpublished to npm) When an
 original bound `--asset` file is atomically replaced on disk (e.g., via
 `kdna activate`), the adapter tracks `(dev, ino, mtimeMs, size)` on the
 operator-bound path (zero directory scanning), verifies the staged replacement
@@ -68,7 +68,7 @@ One server process serves one fixed, operator-bound asset allowlist for its whol
   flag the server stays unbound; no tool parameter, asset instruction or
   configuration edit establishes or widens it (see "Operator-controlled
   startup").
-- **Reads are safely queued per bound asset session.** Overlapping or parallel
+- **Reads are safely queued per bound asset session (0.9.0 candidate — unpublished to npm).** Overlapping or parallel
   tool calls from multi-agent Hosts (e.g., `kdna.overview`, `kdna.catalog`,
   `kdna.inspect`, and `kdna.read` dispatched concurrently) are serialized safely
   through each bound asset's FIFO session queue with per-request isolation and
@@ -98,7 +98,7 @@ containing string `name` and `version` fields. The adapter supports MCP
 `2024-11-05` and returns that version even when a client requests a newer one,
 following [MCP version negotiation](https://modelcontextprotocol.io/specification/2025-06-18/basic/lifecycle#version-negotiation).
 This does not enable newer protocol features or client-offered capabilities;
-the server advertises `tools: {}` and `resources: { subscribe: true, listChanged: true }`. A client that supports the returned
+the server advertises `tools: {}` and, on the 0.9.0 candidate (unpublished to npm), `resources: { subscribe: true, listChanged: true }`. A client that supports the returned
 version sends `notifications/initialized` before calling tools or reading resources; a client that
 cannot use it should disconnect. Initialization never grants file or action
 permission. Malformed initialization and tool requests before readiness remain
@@ -124,7 +124,7 @@ argument or method parameter beyond request-level `_meta`.
 | kdna.audit | `audit_ref`, `budget_bytes` | Exact original full result of an earlier task delivery |
 | kdna.diff (0.9.0 candidate — unpublished to npm) | `base_asset_id` / `target_asset_id` (or `asset_id`, `base_artifact_digest` / `target_artifact_digest`, `base_slot_index` / `target_slot_index`; omitted on 2-asset binding compares slot 0 vs 1), optional `format` (`"json"` / `"human"`), optional `verbose` | Read-only structural comparison (`kdna.diff/1` or human diff) of two operator-bound assets via official CLI `diff` |
 | kdna.propose (0.9.0 candidate — unpublished to npm) | `proposals` or `attribution` (plus optional `asset_id`, `artifact_digest`, `target_version`, `summary`, `rationale`, `trace_id`; `auto_apply_allowed` locked to `false`) | Builds and validates a non-destructive `kdna.proposal/1.0.0` artifact (never modifies `.kdna`). Writes `.proposal.json` only if `--proposal-out-dir` was set at startup; otherwise returns `written_path: null` |
-| kdna.reload | {} | Checks bound `--asset` file stats (`dev`, `ino`, `mtimeMs`, `size`; zero directory scanning), rotates any valid `kdna activate` update, bumps `generation`, invalidates prior handles, and emits resource notifications |
+| kdna.reload (0.9.0 candidate — unpublished to npm) | {} | Checks bound `--asset` file stats (`dev`, `ino`, `mtimeMs`, `size`; zero directory scanning), rotates any valid `kdna activate` update, bumps `generation`, invalidates prior handles, and emits resource notifications |
 | kdna.cancel | {} | Closes every bound asset's session and revokes the entire process binding |
 
 ### Read-Only MCP Resources & Hot-Refresh (0.9.0 candidate — unpublished to npm)
@@ -167,7 +167,7 @@ cache, private file or raw payload to bypass the supplied result.
 
 Budget is an integer from 0 through 1000000 bytes. Request lines are bounded to
 1 MiB. Tools accept only their listed keys, never path/cwd/approved/allow_read.
-Overlapping tool calls queue safely per bound asset session with per-request
+On the 0.9.0 candidate (unpublished to npm), overlapping tool calls queue safely per bound asset session with per-request
 error isolation. JSON/argument errors use JSON-RPC errors. Local
 binding/process errors use an MCP_* tool error. Body presentation returns the
 official Read projection of the complete result — authored content plus one
@@ -304,7 +304,7 @@ container format is not permission to convert it implicitly or read its raw payl
 ## Install and test from source
 
 For an Agent-led task, begin with the [getting-started guide](https://github.com/aikdna/kdna-skills/blob/main/docs/GETTING_STARTED.md).
-The installer requires Node.js 22 or later, npm, `bash` and `tar`. The earlier
+The installer requires Node.js 22 or later, npm, `bash` and `tar`. On the `0.9.0` source candidate (unpublished to npm), cross-platform/Windows installation from the repository root also provides `install.ps1` and `scripts/install-cross-platform.mjs` (which write `npx`/`npx.cmd` `@aikdna/kdna-mcp-server@0.8.11` MCP configs when `mcp-server/node_modules` has not been installed, and are tested via cross-platform simulation pending real Windows execution). The earlier
 CLI 0.47.1 / Core 0.37.12 / Read 0.13.6 graph was exercised with Node.js 22.22.3
 and npm 10.9.8. Earlier companion graphs' runtime checks do not verify this
 one on additional Node versions. The CI matrix is a set of required checks,

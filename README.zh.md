@@ -35,14 +35,14 @@
 git clone https://github.com/aikdna/kdna-skills && cd kdna-skills
 # macOS / Linux (bash):
 bash install.sh --claude      # 或选择：--codex | --cursor | --opencode | --copilot | --antigravity | --workbuddy | --dir <目录>
-# 跨平台零 bash 安装器（Windows 10/11、Linux、macOS 通用）：
+# 跨平台零 bash 安装器（0.9.0 源码候选 —— Windows 路径逻辑已做跨平台模拟测试，仍待实机验证）：
 node scripts/install-cross-platform.mjs --workbuddy --mcp-config
-# 可选：为本地只读 MCP 服务（@aikdna/kdna-mcp-server@0.8.11）安装离线校验依赖图：
+# 可选：为本地只读 MCP 服务安装离线校验依赖图（0.9.0 源码候选，内置 CLI 0.47.8；npm 已发布基线仍为 0.8.11）：
 bash install-cli.sh
 ```
 
 ```powershell
-# Windows 10/11 (PowerShell；若默认受限策略阻止执行，请前缀 `powershell -ExecutionPolicy Bypass -File`):
+# Windows 10/11 (PowerShell；0.9.0 源码候选 —— 若默认受限策略阻止执行，请前缀 `powershell -ExecutionPolicy Bypass -File`；未安装本地 mcp-server/node_modules 时默认写入 @aikdna/kdna-mcp-server@0.8.11 的 npx.cmd 配置):
 .\install.ps1 -WorkBuddy -McpConfig   # 或：-Claude | -Codex | -Cursor | -OpenCode | -Copilot | -Antigravity | -Dir <目录>
 ```
 
@@ -77,9 +77,9 @@ bash install-cli.sh
 
 ---
 
-## 可选：本地 stdio MCP 服务（`@aikdna/kdna-mcp-server@0.8.11` · `mcp-server/`）
+## 可选：本地 stdio MCP 服务（npm `@aikdna/kdna-mcp-server@0.8.11` · `mcp-server/` 为 `0.9.0` 源码候选）
 
-面向支持 MCP 协议的客户端，[`mcp-server/`](./mcp-server/README.md)（npm 包 [`@aikdna/kdna-mcp-server@0.8.11`](https://www.npmjs.com/package/@aikdna/kdna-mcp-server)，基于 CLI `0.47.7`+ / Core `0.37.16`+ / Read `0.13.10`+，Official MCP Registry 标识 `io.github.aikdna/kdna-mcp-server`）仅从操作者显式绑定的文件白名单读取，支持 `kdna.overview` / `kdna.overview_all`、`kdna.catalog` / `kdna.catalog_all`、`kdna.read` 以及 `kdna.expand`（支持 `handle_id`、`expand_target`、`artifact_digest` 双语区分与 `budget_strategy: "degrade"`）。绑定多个保护文件时，把每个文件的 `--asset-password-file` 或 `--asset-password-fd` 放在对应 `--asset` 之后。详细配置与双层知识库／宿主消费架构指南见 [`docs/GETTING_STARTED.zh.md`](./docs/GETTING_STARTED.zh.md)、[`docs/dual-layer-wiki-and-kdna.md`](./docs/dual-layer-wiki-and-kdna.md)、[`docs/host-consumption-and-streaming.md`](./docs/host-consumption-and-streaming.md) 与 [`integrations/`](./integrations)。
+面向支持 MCP 协议的客户端，[`mcp-server/`](./mcp-server/README.md)（npm 已发布基线为 [`@aikdna/kdna-mcp-server@0.8.11`](https://www.npmjs.com/package/@aikdna/kdna-mcp-server)；本仓库 `mcp-server/` 为 `0.9.0 候选 — 尚未发布到 npm`，基于内置 CLI `0.47.8` / Core `0.37.17` / Read `0.13.11`，在 `0.8.11` 基础上新增 `kdna.diff`、`kdna.propose`、`kdna.reload`、FIFO 会话队列与 MCP `resources`，Official MCP Registry 标识 `io.github.aikdna/kdna-mcp-server`）仅从操作者显式绑定的文件白名单读取，支持 `kdna.overview` / `kdna.overview_all`、`kdna.catalog` / `kdna.catalog_all`、`kdna.read` 以及 `kdna.expand`（支持 `handle_id`、`expand_target`、`artifact_digest` 双语区分与 `budget_strategy: "degrade"`）。绑定多个保护文件时，把每个文件的 `--asset-password-file` 或 `--asset-password-fd` 放在对应 `--asset` 之后。详细配置与双层知识库／宿主消费架构指南见 [`docs/GETTING_STARTED.zh.md`](./docs/GETTING_STARTED.zh.md)、[`docs/dual-layer-wiki-and-kdna.md`](./docs/dual-layer-wiki-and-kdna.md)、[`docs/host-consumption-and-streaming.md`](./docs/host-consumption-and-streaming.md) 与 [`integrations/`](./integrations)。
 
 ---
 
@@ -93,7 +93,7 @@ bash install-cli.sh
 
 `scripts/kdna-agent-hook.mjs` 是纯 Node、零 bash 的钩子运行器，支持 `session-start`、`pre-tool-use`、`stop`。运行 `node scripts/kdna-agent-hook.mjs --help` 查看全部参数。`pre-tool-use` 会识别高风险命令（`git push`、递归强删、破坏性 SQL、包发布、云部署、生产迁移/删除）并给出冲突刹车提醒；提醒本身不阻断（`action_authorized: false`）。
 
-加上 `--strict` 才会 fail-closed：当 `kdna.lock` 基线缺失、无效，或锁定的资产字节缺失/摘要不匹配时，高风险命令以退出码 `2` 被拒绝；基线正常时仍返回 `high_risk_reminder` 且退出码为 `0`。随仓库提供的 [`integrations/claude-code/hooks.json`](./integrations/claude-code/hooks.json) 已为 `pre-tool-use` 启用 `--strict`；其他宿主指南展示仅提醒的调用方式，并说明在宿主支持退出码 `2` 时如何自行开启。
+加上 `--strict` 才会 fail-closed：当 `kdna.lock` 基线缺失、无效、未固定 `artifact_digest`/`sha256`（`lock_invalid`），或锁定的资产字节缺失/摘要不匹配时，高风险命令以退出码 `2` 被拒绝；已固定摘要且校验通过时仍返回 `high_risk_reminder` 且退出码为 `0`。随仓库提供的 [`integrations/claude-code/hooks.json`](./integrations/claude-code/hooks.json) 已为 `pre-tool-use` 启用 `--strict`；其他宿主指南展示仅提醒的调用方式，并说明在宿主支持退出码 `2` 时如何自行开启。
 
 ---
 

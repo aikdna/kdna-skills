@@ -3,9 +3,9 @@
 ## 0.9.0 (2026-12-12)
 
 - Prepare `@aikdna/kdna-mcp-server@0.9.0` as a local release candidate (0.9.0 candidate — unpublished to npm): pin the sole direct dependency to `@aikdna/kdna-cli@0.47.8` with its Core `0.37.17` / Read `0.13.11` companion graph, and keep `MIN_RUNTIME_VERSIONS.cli = "0.47.7"` plus Core/Read minimums `0.37.16` / `0.13.10` so the same-minor runtime guard accepts the patch line without allowing a `0.48.x` minor jump. The published npm baseline remains MCP `0.8.11` / CLI `0.47.7`.
-- Mark `kdna.diff`, `kdna.propose`, `kdna.reload`, MCP `resources`, and `--proposal-out-dir` as 0.9.0-candidate capabilities in the MCP README and every Host integration guide; nothing is removed from the feature documentation.
-- Align the agent support matrix and its validator with candidate runtime MCP `0.9.0` / CLI `0.47.8` / Core `0.37.17` / Read `0.13.11`, while retaining `published_baseline_mcp: 0.8.11`.
-- Fix `scripts/kdna-agent-hook.mjs` so `pre-tool-use --strict` fails closed: an absent, invalid, unreadable, or symlinked `kdna.lock`, missing locked bytes, or a digest mismatch now returns `missing_asset` / `lock_invalid` / `digest_mismatch` and exits `2`; a verified baseline still returns `high_risk_reminder` with exit `0`. The shipped Claude Code `hooks.json` enables `--strict` for `PreToolUse`.
+- Mark `kdna.diff`, `kdna.propose`, `kdna.reload`, FIFO per-asset session queue, MCP `resources` capability, `--proposal-out-dir`, and `install.ps1` / `scripts/install-cross-platform.mjs` as 0.9.0-candidate capabilities in the README, MCP README, and Host integration guides; nothing is removed from the feature documentation.
+- Align the agent support matrix and its validator with candidate runtime MCP `0.9.0` / CLI `0.47.8` / Core `0.37.17` / Read `0.13.11`, while retaining `published_baseline_mcp: 0.8.11` and refreshing the vendored `@aikdna/kdna-cli@0.47.8` archive with the `kdna pull` DNS rebinding fix.
+- Harden `scripts/kdna-agent-hook.mjs` so `pre-tool-use --strict` and `session-start --strict` fail closed: an absent, invalid, unreadable, or symlinked `kdna.lock`, an unhashed entry lacking `artifact_digest`/`sha256` (`lock_invalid` / `KDNA_LOCK_MISSING_DIGEST`), missing locked bytes, or a digest mismatch now exits `2`; a verified digest-pinned baseline still returns `high_risk_reminder` with exit `0`. The shipped Claude Code `hooks.json` enables `--strict` for `PreToolUse`.
 
 ## 0.8.11 (2026-12-08)
 

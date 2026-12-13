@@ -24,7 +24,7 @@ node scripts/install-cross-platform.mjs --claude
 
 ## 2. Install or Verify the Official KDNA CLI
 
-Requires **Node.js >= 22**. Choose either the npm package (recommended for `0.47.7` authoring & reading) or the checkout's offline vendored graph (powers MCP `0.8.11`):
+Requires **Node.js >= 22**. Choose either the npm package (recommended for `0.47.7` authoring & reading) or the checkout's offline vendored graph (powers local MCP `0.9.0` candidate / CLI `0.47.8` — published npm baseline remains `0.8.11`):
 
 ```sh
 # Option A — Run or install from npm (add --registry=https://registry.npmmirror.com only on CN timeout)
@@ -32,7 +32,7 @@ npx -y @aikdna/kdna-cli@0.47.7 --help
 # or install globally:
 npm install -g @aikdna/kdna-cli@0.47.7
 
-# Option B — Offline verified read-only graph inside this kdna-skills checkout (CLI 0.47.7 for MCP 0.8.11)
+# Option B — Offline verified read-only graph inside this kdna-skills checkout (CLI 0.47.8 for local MCP 0.9.0 candidate)
 bash install-cli.sh
 ```
 
@@ -178,6 +178,7 @@ Hooks emit structured `additionalContext` / `systemMessage` reminders only (`act
 | non-high-risk command | `ok` | `0` |
 | no `kdna.lock` in `--cwd` | `missing_asset` | `2` |
 | invalid/unreadable/symlinked `kdna.lock` | `lock_invalid` | `2` |
+| `kdna.lock` entry without `artifact_digest`/`sha256` | `lock_invalid` (`KDNA_LOCK_MISSING_DIGEST`) | `2` |
 | locked `.kdna` bytes missing/unreadable | `missing_asset` | `2` |
 | locked `.kdna` digest mismatch | `digest_mismatch` | `2` |
 
