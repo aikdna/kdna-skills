@@ -317,7 +317,7 @@ function formatEntrySummary(entry) {
   return `${identity} (${entry.file}, ${digestShort})`;
 }
 
-export function runSessionStart({ cwd = process.cwd(), lockPath = null } = {}) {
+export function runSessionStart({ cwd = process.cwd(), lockPath = null, strict = false } = {}) {
   const lock = loadKdnaLock(cwd, lockPath);
   if (!lock.found) {
     return {
@@ -370,13 +370,36 @@ export function runSessionStart({ cwd = process.cwd(), lockPath = null } = {}) {
     };
   }
 
+  const unhashed = lock.entries.filter(e => e.status === "ok_unhashed");
+  if (strict && unhashed.length > 0) {
+    const details = unhashed.map(p => `${p.file} missing artifact_digest/sha256 (KDNA_LOCK_MISSING_DIGEST)`);
+    const msg = `KDNA lock warning (KDNA_LOCK_MISSING_DIGEST): ${details.join("; ")}.\nPin a SHA-256 artifact_digest in kdna.lock before strict verification; hooks never grant action_authorized.`;
+    return {
+      status: "lock_invalid",
+      cwd,
+      error: "KDNA_LOCK_MISSING_DIGEST",
+      locked_assets: lock.entries,
+      warnings: details,
+      additionalContext: msg,
+      hookSpecificOutput: {
+        hookEventName: "SessionStart",
+        additionalContext: msg,
+      },
+      action_authorized: false,
+    };
+  }
+
+  const warnings = unhashed.map(p => `${p.file} omits artifact_digest/sha256 (--strict requires a pinned SHA-256 digest)`);
   const summary = lock.entries.map(formatEntrySummary).join("; ");
-  const msg = `KDNA locked baseline: ${summary}.\nUse \`kdna read\` or bound MCP tools (\`kdna.overview\` / \`kdna.read\`) before judgment-governed changes; hooks never grant action_authorized.`;
+  const unhashedNote = warnings.length > 0
+    ? " Note: unhashed kdna.lock entries require artifact_digest/sha256 under --strict."
+    : "";
+  const msg = `KDNA locked baseline: ${summary}.\nUse \`kdna read\` or bound MCP tools (\`kdna.overview\` / \`kdna.read\`) before judgment-governed changes; hooks never grant action_authorized.${unhashedNote}`;
   return {
     status: "ok",
     cwd,
     locked_assets: lock.entries,
-    warnings: [],
+    warnings,
     additionalContext: msg,
     hookSpecificOutput: {
       hookEventName: "SessionStart",
@@ -389,16 +412,19 @@ export function runSessionStart({ cwd = process.cwd(), lockPath = null } = {}) {
 // Derive the blocking status the --strict gate understands from a loaded lock.
 // `missing_asset` covers both absent lock baselines and absent/unreadable locked
 // asset bytes; `digest_mismatch` wins when any locked file no longer matches.
-export function deriveLockBlockingStatus(lock) {
+// Under `strict: true`, an `ok_unhashed` entry without `artifact_digest`/`sha256`
+// fails closed as `lock_invalid`.
+export function deriveLockBlockingStatus(lock, { strict = false } = {}) {
   if (!lock || !lock.found) return "missing_asset";
   if (!lock.valid) return "lock_invalid";
   const problems = lock.entries.filter(e => e.status !== "ok" && e.status !== "ok_unhashed");
   if (problems.some(e => e.status === "digest_mismatch")) return "digest_mismatch";
   if (problems.length > 0) return "missing_asset";
+  if (strict && lock.entries.some(e => e.status === "ok_unhashed")) return "lock_invalid";
   return null;
 }
 
-export function runPreToolUse({ cwd = process.cwd(), lockPath = null, payload = null, tool = "", command = "" } = {}) {
+export function runPreToolUse({ cwd = process.cwd(), lockPath = null, payload = null, tool = "", command = "", strict = false } = {}) {
   const toolName = tool || (typeof payload?.tool_name === "string" ? payload.tool_name : typeof payload?.tool === "string" ? payload.tool : "");
   const commandText = command
     || (typeof payload?.tool_input?.command === "string" ? payload.tool_input.command : "")
@@ -418,7 +444,9 @@ export function runPreToolUse({ cwd = process.cwd(), lockPath = null, payload = 
   }
 
   const lock = loadKdnaLock(cwd, lockPath);
-  const blockingStatus = deriveLockBlockingStatus(lock);
+  const blockingStatus = deriveLockBlockingStatus(lock, { strict });
+  const unhashedEntries = lock.found && lock.valid ? lock.entries.filter(e => e.status === "ok_unhashed") : [];
+  const unhashedBlocked = blockingStatus === "lock_invalid" && lock.valid && unhashedEntries.length > 0;
   const assetCite = lock.found && lock.valid && lock.entries.length > 0
     ? `locked asset(s) ${lock.entries.map(formatEntrySummary).join("; ")}`
     : lock.found && !lock.valid
@@ -428,9 +456,13 @@ export function runPreToolUse({ cwd = process.cwd(), lockPath = null, payload = 
     ? " WARNING: no kdna.lock baseline was found; --strict refuses this high-risk action until a verified lock exists."
     : lock.found && !lock.valid
       ? ` WARNING: kdna.lock is invalid (${lock.error}); --strict refuses this high-risk action until it is fixed.`
-      : blockingStatus
-        ? ` WARNING: kdna.lock verification reported missing, unreadable, or digest-mismatched asset bytes (${blockingStatus}); --strict refuses this high-risk action until they are restored.`
-        : "";
+      : unhashedBlocked
+        ? ` WARNING: kdna.lock entry (${unhashedEntries.map(e => e.file).join(", ")}) omits artifact_digest/sha256 (KDNA_LOCK_MISSING_DIGEST); --strict refuses this high-risk action until a verified SHA-256 digest is pinned.`
+        : blockingStatus
+          ? ` WARNING: kdna.lock verification reported missing, unreadable, or digest-mismatched asset bytes (${blockingStatus}); --strict refuses this high-risk action until they are restored.`
+          : unhashedEntries.length > 0
+            ? ` WARNING: kdna.lock entry (${unhashedEntries.map(e => e.file).join(", ")}) omits artifact_digest/sha256; --strict refuses this high-risk action until a verified SHA-256 digest is pinned.`
+            : "";
   const msg = `KDNA mandatory conflict-brake check before high-risk action (${detection.matched_labels.join(", ")}): verify boundaries, conditional exceptions, and conflict brakes against ${assetCite} via \`kdna read\` or MCP before executing.${brakeNote} Hooks never grant action_authorized.`;
 
   return {
@@ -440,7 +472,7 @@ export function runPreToolUse({ cwd = process.cwd(), lockPath = null, payload = 
     tool: detection.tool,
     locked_assets: lock.entries,
     action_authorized: false,
-    ...(blockingStatus ? { lock_blocking_status: blockingStatus, lock_error: lock.error ?? null } : {}),
+    ...(blockingStatus ? { lock_blocking_status: blockingStatus, lock_error: lock.error ?? (unhashedBlocked ? "KDNA_LOCK_MISSING_DIGEST" : null) } : {}),
     additionalContext: msg,
     hookSpecificOutput: {
       hookEventName: "PreToolUse",
@@ -614,9 +646,9 @@ export async function runHook(argv, { stdinText = null } = {}) {
   const cwd = opts.cwd || (typeof payload?.cwd === "string" && payload.cwd.trim() ? payload.cwd : process.cwd());
   let out;
   if (opts.event === "session-start") {
-    out = runSessionStart({ cwd, lockPath: opts.lockPath });
+    out = runSessionStart({ cwd, lockPath: opts.lockPath, strict: opts.strict });
   } else if (opts.event === "pre-tool-use") {
-    out = runPreToolUse({ cwd, lockPath: opts.lockPath, payload, tool: opts.tool, command: opts.command });
+    out = runPreToolUse({ cwd, lockPath: opts.lockPath, payload, tool: opts.tool, command: opts.command, strict: opts.strict });
   } else {
     out = runStop({ cwd, lockPath: opts.lockPath, proposalDir: opts.proposalDir });
   }
@@ -658,10 +690,13 @@ Options:
   --strict             Fail closed with exit code 2 when the lock baseline cannot
                        be verified. For pre-tool-use this blocks high-risk commands
                        with status lock_invalid, digest_mismatch, or missing_asset
-                       (an absent kdna.lock also reports missing_asset). A valid
-                       lock still returns high_risk_reminder with exit 0, and
-                       non-high-risk commands return ok. Without --strict every
-                       condition still reports its status but exits 0.
+                       (an absent kdna.lock also reports missing_asset, and an
+                       unhashed kdna.lock entry without artifact_digest/sha256
+                       fails closed as lock_invalid under --strict). A valid
+                       digest-pinned lock still returns high_risk_reminder with
+                       exit 0, and non-high-risk commands return ok. Without
+                       --strict every condition still reports its status but
+                       exits 0.
   --help, -h           Print this help.
 
 The runner never grants action_authorized; hooks are reminders, not approvals.

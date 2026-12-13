@@ -24,7 +24,7 @@ node scripts/install-cross-platform.mjs --antigravity
 
 ## 2. Install or Verify the Official KDNA CLI
 
-Requires **Node.js >= 22**. Choose either the npm package (recommended for `0.47.7` authoring & reading) or the checkout's offline vendored graph (powers MCP `0.8.11`):
+Requires **Node.js >= 22**. Choose either the npm package (recommended for `0.47.7` authoring & reading) or the checkout's offline vendored graph (powers local MCP `0.9.0` candidate / CLI `0.47.8` — published npm baseline remains `0.8.11`):
 
 ```sh
 # Option A — Run or install from npm (add --registry=https://registry.npmmirror.com only on CN timeout)
@@ -32,7 +32,7 @@ npx -y @aikdna/kdna-cli@0.47.7 --help
 # or install globally:
 npm install -g @aikdna/kdna-cli@0.47.7
 
-# Option B — Offline verified read-only graph inside this kdna-skills checkout (CLI 0.47.7 for MCP 0.8.11)
+# Option B — Offline verified read-only graph inside this kdna-skills checkout (CLI 0.47.8 for local MCP 0.9.0 candidate)
 bash install-cli.sh
 ```
 
@@ -154,4 +154,4 @@ node /absolute/installed/kdna-skills/scripts/kdna-agent-hook.mjs stop --cwd .
 
 Hooks emit structured `additionalContext` / `systemMessage` reminders only (`action_authorized: false`); external desktop Host hook execution remains unassessed in [`docs/agent-support-matrix.json`](../../docs/agent-support-matrix.json).
 
-`pre-tool-use --strict` additionally refuses high-risk commands with exit `2` when `kdna.lock` is absent, invalid, or reports missing/digest-mismatched asset bytes; the reminder-only invocation above never blocks. Append `--strict` only where this Host's hook runner honors exit code `2`.
+`pre-tool-use --strict` additionally refuses high-risk commands with exit `2` when `kdna.lock` is absent, invalid, omits `artifact_digest`/`sha256` (`lock_invalid`), or reports missing/digest-mismatched asset bytes; the reminder-only invocation above never blocks. Append `--strict` only where this Host's hook runner honors exit code `2`.

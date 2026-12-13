@@ -35,14 +35,14 @@ Install both Skills locally when you want persistent Host skill discovery, multi
 git clone https://github.com/aikdna/kdna-skills && cd kdna-skills
 # macOS / Linux (bash):
 bash install.sh --claude      # or: --codex | --cursor | --opencode | --copilot | --antigravity | --workbuddy | --dir <skills-root>
-# Cross-platform zero-bash Node.js (Windows 10/11, Linux, macOS):
+# Cross-platform zero-bash Node.js installer (0.9.0 source candidate — Windows path logic tested via simulation pending real Windows OS verification):
 node scripts/install-cross-platform.mjs --workbuddy --mcp-config
-# Optional: offline vendored read-only graph for local MCP server (@aikdna/kdna-mcp-server@0.8.11):
+# Optional: offline vendored read-only graph for local MCP server (0.9.0 candidate — vendored CLI 0.47.8; published npm baseline 0.8.11):
 bash install-cli.sh
 ```
 
 ```powershell
-# Windows 10/11 (PowerShell; prefix `powershell -ExecutionPolicy Bypass -File` on default Restricted setups):
+# Windows 10/11 (PowerShell; 0.9.0 source candidate — prefix `powershell -ExecutionPolicy Bypass -File` on default Restricted setups; writes @aikdna/kdna-mcp-server@0.8.11 npx.cmd config unless local mcp-server/node_modules is present):
 .\install.ps1 -WorkBuddy -McpConfig   # or: -Claude | -Codex | -Cursor | -OpenCode | -Copilot | -Antigravity | -Dir <skills-root>
 ```
 
@@ -77,9 +77,9 @@ Try these directly in Claude Code, Cursor, Codex, OpenCode, Copilot, Antigravity
 
 ---
 
-## Optional: Local stdio MCP Server (`@aikdna/kdna-mcp-server@0.8.11` · `mcp-server/`)
+## Optional: Local stdio MCP Server (`@aikdna/kdna-mcp-server@0.8.11` npm · `0.9.0` source candidate in `mcp-server/`)
 
-For MCP-capable clients that prefer structured tool calls over shell execution, [`mcp-server/`](./mcp-server/README.md) (`@aikdna/kdna-mcp-server@0.8.11`, running on CLI `0.47.7`+ / Core `0.37.16`+ / Read `0.13.10`+, Official MCP Registry ID `io.github.aikdna/kdna-mcp-server`) reads from an explicit operator-bound file allowlist — exposing `kdna.overview` / `kdna.overview_all`, `kdna.catalog` / `kdna.catalog_all`, `kdna.read`, and `kdna.expand` (`handle_id` and `expand_target` with `artifact_digest` bilingual disambiguation and `budget_strategy: "degrade"`). For multiple protected files, attach each file’s `--asset-password-file` or `--asset-password-fd` immediately after its `--asset`. Host setup and architecture guides live in [`docs/GETTING_STARTED.md`](./docs/GETTING_STARTED.md), [`docs/dual-layer-wiki-and-kdna.md`](./docs/dual-layer-wiki-and-kdna.md), [`docs/host-consumption-and-streaming.md`](./docs/host-consumption-and-streaming.md), and [`integrations/`](./integrations).
+For MCP-capable clients that prefer structured tool calls over shell execution, [`mcp-server/`](./mcp-server/README.md) (`@aikdna/kdna-mcp-server@0.8.11` published on npm; local `mcp-server/` checkout is the `0.9.0 candidate — unpublished to npm` on vendored CLI `0.47.8` / Core `0.37.17` / Read `0.13.11`, adding `kdna.diff`, `kdna.propose`, `kdna.reload`, FIFO session queue, and MCP `resources` on top of the published `0.8.11` baseline; Official MCP Registry ID `io.github.aikdna/kdna-mcp-server`) reads from an explicit operator-bound file allowlist — exposing `kdna.overview` / `kdna.overview_all`, `kdna.catalog` / `kdna.catalog_all`, `kdna.read`, and `kdna.expand` (`handle_id` and `expand_target` with `artifact_digest` bilingual disambiguation and `budget_strategy: "degrade"`). For multiple protected files, attach each file’s `--asset-password-file` or `--asset-password-fd` immediately after its `--asset`. Host setup and architecture guides live in [`docs/GETTING_STARTED.md`](./docs/GETTING_STARTED.md), [`docs/dual-layer-wiki-and-kdna.md`](./docs/dual-layer-wiki-and-kdna.md), [`docs/host-consumption-and-streaming.md`](./docs/host-consumption-and-streaming.md), and [`integrations/`](./integrations).
 
 [![aikdna/kdna-skills MCP server](https://glama.ai/mcp/servers/aikdna/kdna-skills/badges/score.svg)](https://glama.ai/mcp/servers/aikdna/kdna-skills) — Directory listing on [Glama MCP Servers](https://glama.ai/mcp/servers/aikdna/kdna-skills).
 
@@ -95,7 +95,7 @@ For MCP-capable clients that prefer structured tool calls over shell execution, 
 
 `scripts/kdna-agent-hook.mjs` is a pure-Node, zero-bash hook runner for `session-start`, `pre-tool-use`, and `stop`. Run `node scripts/kdna-agent-hook.mjs --help` for every flag. `pre-tool-use` detects high-risk commands (`git push`, recursive force delete, destructive SQL, package publish, cloud deploy, production migration/delete) and emits a conflict-brake reminder; the reminder itself never blocks (`action_authorized: false`).
 
-Add `--strict` to make the hook fail closed: a high-risk command exits `2` when the `kdna.lock` baseline is absent, invalid, or reports missing/digest-mismatched asset bytes, and a valid baseline still returns `high_risk_reminder` with exit `0`. The shipped [`integrations/claude-code/hooks.json`](./integrations/claude-code/hooks.json) enables `--strict` for `pre-tool-use`; other Host guides use the reminder-only invocation and explain how to opt in where the Host honors exit code `2`.
+Add `--strict` to make the hook fail closed: a high-risk command exits `2` when the `kdna.lock` baseline is absent, invalid, omits a required `artifact_digest`/`sha256` (`lock_invalid`), or reports missing/digest-mismatched asset bytes, and a verified digest-pinned baseline still returns `high_risk_reminder` with exit `0`. The shipped [`integrations/claude-code/hooks.json`](./integrations/claude-code/hooks.json) enables `--strict` for `pre-tool-use`; other Host guides use the reminder-only invocation and explain how to opt in where the Host honors exit code `2`.
 
 ---
 
