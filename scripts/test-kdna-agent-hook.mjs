@@ -628,6 +628,8 @@ test("security regressions: poisoned proposals never enter pendingProposals, loc
     ["git -C /repo push", "git_push"],
     ["git -c user.name=bot push origin main", "git_push"],
     ["git -c k=v -C /tmp/repo push", "git_push"],
+    ["git -c 'a b' --git-dir=/repo push origin main", "git_push"],
+    ["git -C /repo status && git push", "git_push"],
     ["rm -r -f ./build", "recursive_force_delete"],
     ["rm -f -r ./build", "recursive_force_delete"],
     ["rm -r --force ./build", "recursive_force_delete"],
@@ -649,4 +651,8 @@ test("security regressions: poisoned proposals never enter pendingProposals, loc
   assert.equal(detectHighRiskAction({ commandText: "rm -r ./tmp-dir" }).high_risk, false);
   assert.equal(detectHighRiskAction({ commandText: "rm -f ./tmp-file" }).high_risk, false);
   assert.equal(detectHighRiskAction({ commandText: "git -C /repo status" }).high_risk, false);
+  // Regression for ReDoS: pathological repeated -c flags stay strictly linear-time.
+  const redosStart = Date.now();
+  assert.equal(detectHighRiskAction({ commandText: "git " + "-c -! ".repeat(5000) + "status" }).high_risk, false);
+  assert.ok(Date.now() - redosStart < 500, "git_push detection must stay linear-time on repeated -c flags");
 });
