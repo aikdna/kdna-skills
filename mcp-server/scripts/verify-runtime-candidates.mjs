@@ -10,7 +10,7 @@ export const EXPECTED_GRAPH = {
   "node_modules/@aikdna/kdna-core": {
     "version": "0.37.17",
     "resolved": "file:vendor/aikdna-kdna-core-0.37.17.tgz",
-    "integrity": "sha512-sOjSGfAr1o75kzq0aAIN/TYfOHVBcYuMgzDg/EZISDwGQbKeuOeETo5fFws5gip88LVeOVlX/uYaun1UUxvsiQ==",
+    "integrity": "sha512-c9gpvseeqLypeP/lwe+HW+O37SWRVk8JVGaiupcuOe303ra6JKYBIrTv82ScxjHIXiUq1Ih4Ug8G3gSUmwvUXw==",
     "license": "Apache-2.0",
     "dependencies": {
       "ajv": "8.20.0",
@@ -26,7 +26,7 @@ export const EXPECTED_GRAPH = {
   "node_modules/@aikdna/kdna-read": {
     "version": "0.13.11",
     "resolved": "file:vendor/aikdna-kdna-read-0.13.11.tgz",
-    "integrity": "sha512-m1VYnsm93YVANXpZPW2/TZqU3C8GcYXuyvk3w7GC5zAW2KEpDklaqCzRIsBinrnRdhmneTDXlYmW+WG2HjWycg==",
+    "integrity": "sha512-i3Rvw8PZ1qA2uWpQL4Ii0uNONw0E2NQmrueYxO/9acgOsHCLoe7sVXe+D8YH2mY11qU/nk43Zjr8lQiNTL4Hsw==",
     "license": "Apache-2.0",
     "dependencies": {
       "ajv": "8.20.0"
@@ -265,7 +265,7 @@ export const EXPECTED_GRAPH = {
   "node_modules/@aikdna/kdna-cli": {
     "version": "0.47.8",
     "resolved": "file:vendor/aikdna-kdna-cli-0.47.8.tgz",
-    "integrity": "sha512-LLP3ZNgjzR0YVen4ycdpXeBIDsv1gEosZ4r4lJ/AEIcLKEQEOyte8N23clYpw061PGPP7utQWjKM6p8TmLYgDw==",
+    "integrity": "sha512-elxRPHdigeXPDcKtOv47y2IbR2kYCGIRQqDwVS/3lGCATpxK2whNLlgFAiyR8IF9qneTvOCvjxgE7jE/OU//GQ==",
     "license": "Apache-2.0",
     "dependencies": {
       "@aikdna/kdna-core": "0.37.17",
@@ -284,15 +284,15 @@ export const ARTIFACTS = [
   {
     "name": "@aikdna/kdna-core",
     "version": "0.37.17",
-    "sha256": "5aef6e2760415abb27c9269d3004890544638d1ab3d5626936fcabc69d5d9e98",
-    "integrity": "sha512-sOjSGfAr1o75kzq0aAIN/TYfOHVBcYuMgzDg/EZISDwGQbKeuOeETo5fFws5gip88LVeOVlX/uYaun1UUxvsiQ==",
+    "sha256": "f6e93b3ce71e5ded6a829ecb4badf2f29e7bc0e4bd724cc2dc60b884c3219c32",
+    "integrity": "sha512-c9gpvseeqLypeP/lwe+HW+O37SWRVk8JVGaiupcuOe303ra6JKYBIrTv82ScxjHIXiUq1Ih4Ug8G3gSUmwvUXw==",
     "file": "vendor/aikdna-kdna-core-0.37.17.tgz"
   },
   {
     "name": "@aikdna/kdna-read",
     "version": "0.13.11",
-    "sha256": "6f94bd7d6cf29ca4f454abb6639996e3ae88c8f1bc225ea6d591607f39b8e7e7",
-    "integrity": "sha512-m1VYnsm93YVANXpZPW2/TZqU3C8GcYXuyvk3w7GC5zAW2KEpDklaqCzRIsBinrnRdhmneTDXlYmW+WG2HjWycg==",
+    "sha256": "5ee855ddc5874a857091d2f0751b5f63326a0259135bace5f066b575a752ea9c",
+    "integrity": "sha512-i3Rvw8PZ1qA2uWpQL4Ii0uNONw0E2NQmrueYxO/9acgOsHCLoe7sVXe+D8YH2mY11qU/nk43Zjr8lQiNTL4Hsw==",
     "file": "vendor/aikdna-kdna-read-0.13.11.tgz"
   },
   {
@@ -361,8 +361,8 @@ export const ARTIFACTS = [
   {
     "name": "@aikdna/kdna-cli",
     "version": "0.47.8",
-    "sha256": "900441ba5307ffdf117966d3ccec261b6e7308366fa9e7e34b5806c7f80ef9ed",
-    "integrity": "sha512-LLP3ZNgjzR0YVen4ycdpXeBIDsv1gEosZ4r4lJ/AEIcLKEQEOyte8N23clYpw061PGPP7utQWjKM6p8TmLYgDw==",
+    "sha256": "dcc83f70ea0711199a763716a9f4e821a5aa7cd9980ddc37857c6d258b74a3b6",
+    "integrity": "sha512-elxRPHdigeXPDcKtOv47y2IbR2kYCGIRQqDwVS/3lGCATpxK2whNLlgFAiyR8IF9qneTvOCvjxgE7jE/OU//GQ==",
     "file": "vendor/aikdna-kdna-cli-0.47.8.tgz"
   }
 ];
@@ -427,7 +427,7 @@ export function verifyRuntime(root = ROOT) {
   assert.equal(packed.status, 0, packed.stderr);
   const result = validateCandidateFacts({ packageJson: read(root, "package.json"), lock: read(root, "package-lock.json"), installed, packedFiles: JSON.parse(packed.stdout)[0].files, root });
   const bindingBytes = fs.readFileSync(path.join(root, "node_modules/@aikdna/kdna-cli/public-contract-binding.json"));
-  assert.equal(crypto.createHash("sha256").update(bindingBytes).digest("hex"), "83c41cabddba1e69d637282b16fcebb2b8974eded612f690dc079d850fc4dd1c", "the entire native CLI route binding must stay exact");
+  assert.equal(crypto.createHash("sha256").update(bindingBytes).digest("hex"), "35e779dca7d1885906edf0155ad7aa713aa476428311a40b6e7698615176aa1e", "the entire native CLI route binding must stay exact");
   const cliBinding = JSON.parse(bindingBytes);
   assert.equal(cliBinding.implementation.version, "0.47.8");
   assert.equal(cliBinding.tuple.container, "0.6.0");
