@@ -340,11 +340,6 @@ export function isGitPushCommand(text) {
 
 const HIGH_RISK_RULES = Object.freeze([
   {
-    category: "git_push",
-    match: isGitPushCommand,
-    label: "git push",
-  },
-  {
     category: "recursive_force_delete",
     pattern: new RegExp(
       [
@@ -392,9 +387,11 @@ export function detectHighRiskAction({ toolName = "", commandText = "", toolInpu
   }
   const haystack = parts.join("\n").trim();
   const matched = [];
+  if (haystack && isGitPushCommand(haystack)) {
+    matched.push({ category: "git_push", label: "git push" });
+  }
   for (const rule of HIGH_RISK_RULES) {
-    const hit = haystack && (typeof rule.match === "function" ? rule.match(haystack) : rule.pattern.test(haystack));
-    if (hit) {
+    if (haystack && rule.pattern.test(haystack)) {
       matched.push({ category: rule.category, label: rule.label });
     }
   }
