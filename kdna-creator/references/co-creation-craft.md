@@ -57,6 +57,22 @@ Track six orthogonal slots internally for each load-bearing judgment before movi
 - **Deterministic verbatim quote verification**: Before attributing any direct quote or verbatim `reason` to an input file, run a whitespace-normalized exact substring check against the extracted UTF-8 source text. If a candidate quote is a paraphrase rather than an exact substring, rewrite it as an explicit synthesis/paraphrase (`provenance: "synthesis"`) instead of placing quotation marks around unverified text (`0` fabricated quotes).
 - **SPDX `-ND` (No-Derivatives) license gate**: Before adapting or distilling external third-party works into a shareable `derived_from` `.kdna` asset, inspect the source work's license. If the source carries a No-Derivatives restriction (such as `CC-BY-ND-4.0` or `CC-BY-NC-ND-4.0`) and the user lacks explicit rightsholder permission, **stop before compiling a derivative `.kdna`** and advise linking/referencing external bibliographic metadata or restricting scope to authorized materials.
 
+### 2C. Pure-Text Trace-First Taste Crystallization Workflow
+
+When authors already have real behavioral traces — **`git diff` patches, PR review comments, document redlines, or incident postmortems** — extract concrete negative-first rejections *before* writing abstract positive principles:
+
+1. **Pure-Text Trace Harvest (Zero Embedded Media)**: Read only user-authorized text traces (`git diff`, PR threads, redlines, postmortems). Never embed audio, video, or large binaries (`artifact_anchor` holds passive `{ media_type, digest, locator_note }` metadata only).
+2. **Negative-First Guardrails Before Positive Generalization**:
+   - First extract concrete rejection events: what draft/code was rejected (`rejected_before`), what replaced it (`accepted_after`), and the exact taste or safety delta (`contrast_note`, `>= 12` non-placeholder characters).
+   - Group recurring rejections into root-cause judgments with explicit `boundaries`, `exceptions`, and `misuse`. Reject unbraked platitudes lacking boundaries, exceptions, misuse, or contrast pairs (`KDNA_LINT_UNBRAKED_PLATITUDE`).
+3. **Top-Level `critical: false` `asset.extensions` Experimental Carriers (`0.6.0` Safe)**:
+   - Mount contrast pairs strictly under top-level `asset.extensions` with `id: "ext:kdna-exp-exemplar-pairs"`, `definition: "kdna.exp.exemplar-pairs/0.1"`, **`critical: false`** (`<= 128` items, recommended `<= 3` pairs per `judgment_id`). Every `judgment_id` must exist in `judgments[]`.
+   - Mount genuinely unsettled, actively conflicted, or explicitly declined policy questions strictly under top-level `asset.extensions` with `id: "ext:kdna-exp-open-questions"`, `definition: "kdna.exp.open-questions/0.1"`, **`critical: false`** (`<= 512` items; `state` ∈ `"open" | "declined" | "conflicted"` matching `basis.kind === state`). Keep `open_questions[].id` disjoint from `judgments[].id` and **strictly excluded from `relationships[]` and mandatory brake closures** (never synthesize `conflict` edges from open questions).
+   - **Hard placement rule**: NEVER attach `extensions` inside `judgments[]`, `boundaries`, or `example`, and NEVER set `critical: true` on experimental carriers so existing `0.6.0` clients remain 100% readable.
+4. **Mandatory `kdna lint --trace-check` & Human Stage A/B Triage (`human_only` Sovereignty)**:
+   - Run `kdna lint --trace-check` before human review to fail closed deterministically on prose-vs-exemplar contradictions (`KDNA_LINT_EXEMPLAR_PROSE_CONTRADICTION`), degenerate identical pairs (`KDNA_LINT_EXEMPLAR_DEGENERATE_PAIR`), missing contrast notes (`KDNA_LINT_EXEMPLAR_MISSING_CONTRAST`), dangling `judgment_id` references (`KDNA_LINT_EXT_DANGLING_JUDGMENT_REF`), or closure pollution (`KDNA_LINT_OPEN_QUESTION_IN_RELATIONSHIP`).
+   - Present extracted judgments, contrast pairs, and open/conflicted/declined items through **Stage A (Topic Blueprint Lock) → Stage B (Exception-First `Adopt / Revise / Reject` triage)**; never auto-ratify trace-mined candidates without explicit human sign-off.
+
 ---
 
 ## 3. Five Empirical Distillation Lessons (From Real Multi-Draft Corpus Work)

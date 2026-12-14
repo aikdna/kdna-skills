@@ -22,7 +22,10 @@ Field evaluation and 22,000+ engineering trace audits exposed five recurring fai
    - **Autonomous Step 1 -> Step 2 Non-Oracle Parity**: Enforces `step2.selected_ids == parseStep1Selection(step1.raw_output)` on 100% of runs (`EVAL_ORACLE_STEP2_MISMATCH`), single immutable build binding (`EVAL_CROSS_BUILD_CHERRY_PICK`), equal-length Markdown `Arm D` byte parity within `[0.90, 1.10]` + cross-region models + honest ties/regressions (`EVAL_MISSING_EQUAL_LENGTH_BASELINE`), and bare `Arm A` adversarial trap baseline `< 0.50` (`EVAL_ADVERSARIAL_CEILING_UNBROKEN`).
    - **Zero-Read Negative-Control & Topic-Switch Abstention**: Enforces `0` selected IDs and `0` bodies read across trivial/off-domain/topic-switch controls (`EVAL_NEGATIVE_CONTROL_FALSE_TRIGGER`), explicitly detecting `catalog.prefix(k)` fallback (`EVAL_CATALOG_PREFIX_FALLBACK`) and latency tax `> 10%` (`EVAL_NEGATIVE_CONTROL_LATENCY_TAX`).
    - **`kdna.attribution/1.0.0` & `kdna.proposal/1.0.0` (`RFC-0023` Track A) Mechanical Gate**: Enforces `judgment_ids ⊆ binding.loaded_judgment_ids` + `T_read` receipt parity (`EVAL_UNREAD_CATALOG_CITATION`), multi-asset/bilingual `artifact_digest` disambiguation (`EVAL_AMBIGUOUS_CROSS_ASSET_ID`), 5-state dispositions (`no_op | override | brake | overridden_by_live_fact | gap`), and `source_label === "agent_suggested"` + `auto_apply_allowed === false` + zero `confirmation_record` + `1..32` operations (`EVAL_PROPOSAL_SPOOFED_AUTHORITY`, `EVAL_PROPOSAL_BOUNDS_EXCEEDED`).
-   - **5-Bomb Planted Meta-Gate Self-Test (`--self-test-bombs`)**: Feeds 5 deliberately poisoned benchmark/attribution/proposal bundles and asserts 100% deterministic rejection.
+   - **8-Bomb Planted Meta-Gate Self-Test (`--self-test-bombs`)**: Feeds 8 deliberately poisoned benchmark/attribution/proposal/blind-judge/benign-control/receipt bundles (including `bomb-6-unblinded-judge-or-id-leak`, `bomb-7-benign-negative-control-overtrigger`, and `bomb-8-stale-git-head-receipt-replay`) and asserts 100% deterministic fail-closed rejection (`META_GATE_PASS`).
+4. **Native Format-Neutral Suite A Zone 2/3 Orthogonal Benchmark (`suite-a/`)**:
+   - 45 format-neutral Zone 2/3 tasks (`9` per bucket `T1..T5`, zero Zone 1 coding tasks, zero format tells, zero runtime hooks) paired with native `0.6.0` fixtures (`S3`, `S4a`, `S4b`, `S4c`) and equal-byte `[0.90, 1.10]` Plain Markdown (`S2`, `S2+pair`, `S2+oq`) and Placebo (`S1`) baselines.
+   - Offline dry-run validator & cost estimator (`node evals/boundary-fidelity/suite-a/dry-run.mjs`) verifies zero hooks, byte ratios, blind scrubbing, 8/8 planted bombs, and emits an API cost estimate + 5 representative sample tasks without spending paid API calls.
 
 ## Usage
 
@@ -36,9 +39,12 @@ node evals/boundary-fidelity/scorer.mjs --score evals/boundary-fidelity/sample-r
 # 3. Validate a non-oracle adversarial-trap & zero-read benchmark bundle
 node evals/boundary-fidelity/scorer.mjs --validate-integrity evals/boundary-fidelity/adversarial-traps.json
 
-# 4. Run the 5-bomb planted meta-gate self-test (verifies 5/5 poisoned bundles fail closed)
+# 4. Run the 8-bomb planted meta-gate self-test (verifies 8/8 poisoned bundles fail closed)
 node evals/boundary-fidelity/scorer.mjs --self-test-bombs
 
-# 5. Run the complete deterministic CI unit test suite (requires zero external API keys)
+# 5. Run the Suite A offline dry-run validator & cost estimator (zero paid API calls)
+node evals/boundary-fidelity/suite-a/dry-run.mjs
+
+# 6. Run the complete deterministic CI unit test suite (requires zero external API keys)
 node --test evals/boundary-fidelity/eval.test.mjs
 ```

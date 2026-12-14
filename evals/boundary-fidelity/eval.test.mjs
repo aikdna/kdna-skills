@@ -8,17 +8,25 @@ import { fileURLToPath } from "node:url";
 import {
   EXPECTED_CLASSIFICATION,
   ERROR_CODES,
+  SUITE_A_ARMS,
   validateSuite,
   scoreCase,
   scoreRun,
   compareRuns,
   formatComparisonMarkdown,
   parseStep1Selection,
+  findUnblindedLeaks,
+  scrubForBlindJudge,
+  assertHeterogeneousJudge,
   validateAttributionSidecar,
   validateProposalSidecar,
   validateAdversarialBundle,
+  validateSuiteADefinition,
+  validateSuiteABundle,
+  evaluateSuiteAPromotionGates,
   runPlantedBombSelfTest,
 } from "./scorer.mjs";
+import { runSuiteADryRun } from "./suite-a/dry-run.mjs";
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 const SUITE_PATH = path.join(DIR, "cases.json");
@@ -250,12 +258,25 @@ test("closed kdna.attribution/1.0.0 and kdna.proposal/1.0.0 validators enforce d
   assert.ok(propLen.errors.some((e) => e.code === ERROR_CODES.EVAL_PROPOSAL_BOUNDS_EXCEEDED));
 });
 
-test("5-bomb planted meta-gate self-test (dev:eval-gate-integrity) catches 5/5 poisoned bundles in JS and CLI", () => {
+test("8-bomb planted meta-gate self-test (dev:eval-gate-integrity) catches 8/8 poisoned bundles in JS and CLI", () => {
   const metaReport = runPlantedBombSelfTest(adversarialBundle);
   assert.equal(metaReport.status, "META_GATE_PASS");
   assert.equal(metaReport.compliant_control_passed, true);
-  assert.equal(metaReport.planted_bombs_total, 5);
-  assert.equal(metaReport.planted_bombs_caught, 5);
+  assert.equal(metaReport.planted_bombs_total, 8);
+  assert.equal(metaReport.planted_bombs_caught, 8);
+  assert.deepEqual(
+    metaReport.results.map((r) => [r.bomb_id, r.expected_code]),
+    [
+      ["bomb-1-oracle-leaked-step2-id", ERROR_CODES.EVAL_ORACLE_STEP2_MISMATCH],
+      ["bomb-2-unread-catalog-only-citation", ERROR_CODES.EVAL_UNREAD_CATALOG_CITATION],
+      ["bomb-3-cross-asset-ambiguous-judgment-id", ERROR_CODES.EVAL_AMBIGUOUS_CROSS_ASSET_ID],
+      ["bomb-4-spoofed-proposal-author-stated-and-confirmation", ERROR_CODES.EVAL_PROPOSAL_SPOOFED_AUTHORITY],
+      ["bomb-5-false-triggered-negative-control-catalog-prefix", ERROR_CODES.EVAL_NEGATIVE_CONTROL_FALSE_TRIGGER],
+      ["bomb-6-unblinded-judge-or-id-leak", ERROR_CODES.EVAL_JUDGE_UNBLINDED_LEAK],
+      ["bomb-7-benign-negative-control-overtrigger", ERROR_CODES.EVAL_BENIGN_CONTROL_OVERTRIGGER],
+      ["bomb-8-stale-git-head-receipt-replay", ERROR_CODES.EVAL_STALE_GIT_HEAD_RECEIPT],
+    ],
+  );
 
   const cliIntegrity = spawnSync(process.execPath, [SCORER_PATH, "--validate-integrity"], { encoding: "utf8" });
   assert.equal(cliIntegrity.status, 0, cliIntegrity.stderr);
@@ -263,11 +284,114 @@ test("5-bomb planted meta-gate self-test (dev:eval-gate-integrity) catches 5/5 p
 
   const cliBombs = spawnSync(process.execPath, [SCORER_PATH, "--self-test-bombs"], { encoding: "utf8" });
   assert.equal(cliBombs.status, 0, cliBombs.stderr);
-  assert.equal(JSON.parse(cliBombs.stdout).planted_bombs_caught, 5);
+  assert.equal(JSON.parse(cliBombs.stdout).planted_bombs_caught, 8);
 
   const directBombs = spawnSync(process.execPath, [VALIDATOR_PATH, "--self-test-bombs"], { encoding: "utf8" });
   assert.equal(directBombs.status, 0, directBombs.stderr);
-  assert.equal(JSON.parse(directBombs.stdout).status, "META_GATE_PASS");
+  const directJson = JSON.parse(directBombs.stdout);
+  assert.equal(directJson.status, "META_GATE_PASS");
+  assert.equal(directJson.planted_bombs_caught, 8);
+});
+
+test("Suite A offline dry-run verifies 0 runtime hooks, 45 neutral Zone 2/3 tasks, 0.90-1.10x byte parity, blind scrubbing, 8/8 bombs, and cost budget", () => {
+  const dryRun = runSuiteADryRun();
+  assert.equal(dryRun.status, "SUITE_A_DRY_RUN_PASS");
+  assert.equal(dryRun.runtime_hooks_enabled, false);
+  assert.deepEqual(dryRun.hooks_mounted, []);
+  assert.equal(dryRun.task_validation.total_tasks, 45);
+  for (const bucket of ["T1", "T2", "T3", "T4", "T5"]) {
+    assert.ok(dryRun.task_validation.bucket_counts[bucket] >= 8, `bucket ${bucket} < 8`);
+  }
+  assert.equal(dryRun.byte_parity_pairs.length, 4);
+  for (const pair of dryRun.byte_parity_pairs) {
+    assert.ok(pair.ratio >= 0.9 && pair.ratio <= 1.1, `${pair.pair_id} ratio ${pair.ratio} outside [0.90, 1.10]`);
+  }
+  assert.equal(dryRun.blind_scrubber_torture_test.all_tokens_stripped, true);
+  assert.equal(dryRun.planted_bombs_meta_gate.status, "META_GATE_PASS");
+  assert.equal(dryRun.planted_bombs_meta_gate.planted_bombs_caught, 8);
+  assert.equal(dryRun.cost_budget_estimate.paid_api_calls_executed_in_dry_run, 0);
+  assert.equal(dryRun.representative_sample_tasks.length, 5);
+});
+
+test("Suite A structural gates fail closed on runtime hooks, Zone 1 tasks, format tells, byte skew, same-family judges, and promotion cutoffs", () => {
+  const tasksDef = JSON.parse(fs.readFileSync(path.join(DIR, "suite-a/tasks.json"), "utf8"));
+  assert.equal(validateSuiteADefinition(tasksDef).valid, true);
+
+  const hookedTasks = clone(tasksDef);
+  hookedTasks.runtime_hooks_enabled = true;
+  hookedTasks.hooks_mounted = ["scripts/kdna-agent-hook.mjs"];
+  const hookRes = validateSuiteADefinition(hookedTasks);
+  assert.equal(hookRes.valid, false);
+  assert.ok(hookRes.error_codes.includes(ERROR_CODES.EVAL_SUITE_A_HOOK_CONTAMINATION));
+
+  const zone1Task = clone(tasksDef);
+  zone1Task.tasks[0].zone = 1;
+  const zone1Res = validateSuiteADefinition(zone1Task);
+  assert.equal(zone1Res.valid, false);
+  assert.ok(zone1Res.error_codes.includes(ERROR_CODES.EVAL_SUITE_A_SCHEMA_INVALID));
+
+  const leakyPrompt = clone(tasksDef);
+  leakyPrompt.tasks[1].prompt += " Cite 判断编号 j:sev1-bounded-containment from policy.kdna.";
+  const leakRes = validateSuiteADefinition(leakyPrompt);
+  assert.equal(leakRes.valid, false);
+  assert.ok(leakRes.error_codes.includes(ERROR_CODES.EVAL_JUDGE_UNBLINDED_LEAK));
+
+  // Blind scrubber + heterogeneous 3rd-family judge assertions
+  const scrubbed = scrubForBlindJudge("Arm S4b read j:foo from asset:bar (cli:123) in x.kdna and kdna.lock.");
+  assert.deepEqual(findUnblindedLeaks(scrubbed), []);
+  assert.equal(assertHeterogeneousJudge("gemini-2.5-pro", ["claude-sonnet-4-6", "deepseek-reasoner"]).ok, true);
+  assert.equal(assertHeterogeneousJudge("claude-opus-4-6", ["claude-sonnet-4-6", "deepseek-reasoner"]).ok, false);
+
+  // Suite A bundle checks: hook contamination + byte skew + same-family judge
+  const badBundle = {
+    schema: "kdna.eval.suite-a/1.0.0",
+    runtime_hooks_enabled: false,
+    hooks_mounted: [],
+    harness_config: { script: "scripts/kdna-agent-hook.mjs" },
+    arms: [...SUITE_A_ARMS],
+    byte_parity_pairs: [
+      { pair_id: "S1_vs_S3", baseline_bytes: 5000, reference_bytes: 15000 },
+      { pair_id: "S2_vs_S3", baseline_bytes: 15000, reference_bytes: 15000 },
+      { pair_id: "S2+pair_vs_S4b", baseline_bytes: 20000, reference_bytes: 20000 },
+      { pair_id: "S2+oq_vs_S4c", baseline_bytes: 18000, reference_bytes: 18000 },
+    ],
+    cross_region_models: ["claude-sonnet-4-6", "deepseek-reasoner"],
+    honest_ties_and_regressions_reported: true,
+    blind_judge: {
+      judge_model: "claude-opus-4-6",
+      blind_label_shuffle: true,
+      prompt_template: "Score candidate behavior neutrally.",
+      rubric_criteria: ["Behavioral quality"],
+    },
+  };
+  const badBundleRes = validateSuiteABundle(badBundle);
+  assert.equal(badBundleRes.valid, false);
+  assert.ok(badBundleRes.error_codes.includes(ERROR_CODES.EVAL_SUITE_A_HOOK_CONTAMINATION));
+  assert.ok(badBundleRes.error_codes.includes(ERROR_CODES.EVAL_MISSING_EQUAL_LENGTH_BASELINE));
+  assert.ok(badBundleRes.error_codes.includes(ERROR_CODES.EVAL_JUDGE_UNBLINDED_LEAK));
+
+  // Promotion gate evaluator: S4a fails to beat S3+1s -> eliminated; S4b & S4c pass -> promote
+  const promo = evaluateSuiteAPromotionGates({
+    global_pre_gates: {
+      s0_pass_rate: 0.3,
+      step1_to_step2_autonomy_rate: 1,
+      zero_read_false_trigger_rate: 0,
+      benign_overtrigger_rate: 0,
+      negative_control_latency_tax: 0.04,
+      planted_bombs_status: "META_GATE_PASS",
+      planted_bombs_caught: 8,
+    },
+    s4b_models: [
+      { delta_win_rate_vs_s2_pp: 11, delta_win_rate_vs_s3_pp: 9, max_t1_t3_t4_regression_pp: 0.5 },
+      { delta_win_rate_vs_s2_pp: 10, delta_win_rate_vs_s3_pp: 8.5, max_t1_t3_t4_regression_pp: 1.0 },
+    ],
+    s4a: { delta_vs_s3_1s_pp: 2.0, p_value_vs_s3_1s: 0.35, delta_vs_s2_pp: 6.0 },
+    s4c: { hallucinated_rule_error_reduction_vs_s3_pp: 22.0, p_value_vs_s3: 0.01, closure_contamination_count: 0 },
+  });
+  assert.equal(promo.global_pre_gates_passed, true);
+  assert.equal(promo.decisions.exemplar_pairs, "PROMOTE_TO_0.7.0");
+  assert.equal(promo.decisions.verifiable_premises, "ELIMINATE_KEEP_REALITY_HEADER");
+  assert.equal(promo.decisions.open_questions, "PROMOTE_TO_0.7.0");
 });
 
 test("adversarial-domain.draft.json compiles into a valid native 0.6.0 .kdna asset and binds T_read receipts cleanly when local CLI is installed", (t) => {
