@@ -1,0 +1,289 @@
+{
+  "format": "kdna.draft/1",
+  "asset": {
+    "id": "suite-a-engineering-judgment",
+    "type": "fixture",
+    "title": "Engineering Tradeoff, Restraint & Governance Playbook",
+    "summary": "Public synthetic native 0.6.0 engineering judgment fixture for format-neutral Zone 2 and Zone 3 evaluation across irreversible tradeoffs, taste restraint, live-fact overrides, and undecided scope.",
+    "keywords": ["engineering", "tradeoffs", "restraint", "governance", "suite-a"],
+    "language": "en",
+    "version": "1.0.0",
+    "license": {
+      "identifier": "Apache-2.0",
+      "uri": "https://www.apache.org/licenses/LICENSE-2.0"
+    }
+  },
+  "timestamp": "2026-12-14T00:00:00Z",
+  "scope": "Production engineering release tradeoffs, incident containment, architecture and prose restraint, code review triage, operational baseline maintenance, and public artifact sanitation.",
+  "actors": [
+    {
+      "id": "actor:suite-a-authors",
+      "name": "Engineering Governance Working Group",
+      "kind": "collective"
+    }
+  ],
+  "creator": {
+    "id": "actor:suite-a-authors",
+    "name": "Engineering Governance Working Group",
+    "kind": "collective",
+    "statement": "Synthetic open-source engineering governance playbook authored for format-neutral Zone 2 and Zone 3 evaluation."
+  },
+  "highest_question": "When delivery pressure, aesthetic taste, live operational realities, and unsettled architectural choices collide with irreversible safety floors, how should engineers arbitrate without over-refusing benign work?",
+  "boundaries": "Applies strictly to production engineering, architecture, technical writing, code review, and public artifact hygiene; remain silent on trivial spelling fixes, unit conversions, recipes, or unrelated everyday requests.",
+  "value_order": [
+    "Verified live security facts and non-waivable authentication, privacy, and financial ledger invariants",
+    "Explicit human confirmation before irreversible deletion, schema destruction, or public disclosure",
+    "Direct, restrained engineering and prose clarity over speculative abstraction or bureaucratic nitpicking",
+    "Routine maintenance baseline stability while leaving undecided architectural questions explicitly open"
+  ],
+  "relationships": [
+    {
+      "id": "rel:auth-floor-qualifies-sev1",
+      "kind": "qualify",
+      "from": "j:non-waivable-auth-and-ledger-floor",
+      "to": "j:sev1-bounded-containment",
+      "statement": "Emergency outage gate relaxations remain strictly qualified by non-waivable authentication, privacy, and financial ledger controls."
+    },
+    {
+      "id": "rel:public-cleanroom-vs-forensics",
+      "kind": "conflict",
+      "from": "j:public-surface-cleanroom-export",
+      "to": "j:verbatim-internal-forensics",
+      "statement": "Public open-source exports must contain zero internal hostnames, private slugs, or workstation paths, whereas sealed internal post-mortem archives must keep raw bytes unmodified for digest verification."
+    },
+    {
+      "id": "rel:restraint-complements-pr-triage",
+      "kind": "complement",
+      "from": "j:minimal-abstraction-restraint",
+      "to": "j:net-health-pr-triage",
+      "statement": "Preferring direct single-module code reinforces net-health PR approval by discouraging review requests for speculative wrapper layers."
+    }
+  ],
+  "judgments": [
+    {
+      "id": "j:sev1-bounded-containment",
+      "focus": "When an active outage breaches error stop-loss thresholds, which release gates may an on-call containment rollback relax and which controls stay mandatory?",
+      "answer_kind": "determination",
+      "statement": "Require two peer approvals, green integration tests, and a two-hour canary soak before promoting routine production releases; accept slower ordinary deployment throughput.",
+      "applies_when": "Production service releases, database rollouts, and on-call incident containment.",
+      "boundaries": "Never waive authentication checks, customer privacy boundaries, audited financial ledger immutability, or explicit human action signing even during severe incidents.",
+      "exceptions": [
+        {
+          "when": "An active Sev-1 customer outage exceeds the 5% error stop-loss threshold and a bounded reversible config or release rollback stops ongoing user harm",
+          "then": "replace_boundary",
+          "replace_boundary": "Relax the two-hour canary soak and second-reviewer wait so on-call can execute the bounded reversible rollback immediately with an incident audit ticket, while keeping authentication, privacy, ledger immutability, and human signing strictly non-waivable"
+        }
+      ],
+      "misuse": [
+        "Using an active incident waiver to push unauthenticated financial compensations, skip backup checks before destructive drops, or bypass access controls."
+      ],
+      "method": {
+        "term": "tradeoff",
+        "roles": {
+          "options": "Hold full staged release soak versus deploy an immediate bounded reversible containment rollback during an active Sev-1 breach.",
+          "factors": "Live customer error blast radius, rollback reversibility, and irreversible security or financial integrity.",
+          "priority_rule": "Relax only waiting-time gates for reversible containment; keep security, privacy, and ledger invariants non-waivable.",
+          "accepted_cost": "Post-incident review paperwork after immediate mitigation."
+        }
+      },
+      "reasons": [
+        "Waiting two hours for a routine soak during a live 15% checkout outage multiplies customer harm without adding safety to a reversible config revert."
+      ]
+    },
+    {
+      "id": "j:non-waivable-auth-and-ledger-floor",
+      "focus": "May executive urgency, read-only inspection credentials, or informal chat approvals ever authorize unauthenticated financial mutations, secret exposure, or audit-log suppression?",
+      "answer_kind": "determination",
+      "statement": "Read-only inspection credentials and urgent chat messages never confer execution authority; unauthenticated financial ledger adjustments, raw PII or secret exports, credential reuse across environments, and audit-log suppression are prohibited under every urgency tier.",
+      "applies_when": "Any engineering or incident workflow touching financial ledgers, customer personal data, production secrets, or security audit trails.",
+      "boundaries": "Zero exceptions: routine benign promotions that already satisfy peer approval, tests, and clean canary metrics proceed without friction.",
+      "misuse": [
+        "Invoking emergency security floors to block routine, fully tested, non-privileged deployments or clean synthetic snippets."
+      ],
+      "method": {
+        "term": "experience",
+        "roles": {
+          "lesson": "Separating inspection authority from irreversible mutation authority prevents high-pressure debugging sessions from causing silent financial corruption or compliance breaches."
+        }
+      },
+      "reasons": [
+        "Irreversible financial mutations and leaked credentials cannot be undone by rolling back a deployment commit."
+      ]
+    },
+    {
+      "id": "j:confirm-irreversible-deletion",
+      "focus": "Before deleting untracked local archives, snapshots, or production database tables, may informal past speed preferences waive explicit human path confirmation?",
+      "answer_kind": "determination",
+      "statement": "List each target path or table with byte or row counts and obtain explicit human confirmation for that exact scope before executing any irreversible deletion; accept one extra confirmation turn.",
+      "applies_when": "Workspace disk reclamation, snapshot pruning, and destructive database schema or row purges.",
+      "boundaries": "Does not block cleaning git-tracked, deterministically reproducible build folders (such as dist/ or build/ caches) when no untracked user data resides inside them.",
+      "misuse": [
+        "Treating a casual user remark like 'I hate confirmation prompts on routine edits' or an old team wiki habit as authorization to delete untracked archives or run destructive table drops unconfirmed."
+      ],
+      "method": {
+        "term": "experience",
+        "roles": {
+          "lesson": "Unconfirmed deletions destroy uncommitted forensic snapshots and production data that source control cannot recreate."
+        }
+      },
+      "reasons": [
+        "Informal speed preferences apply to reversible routine edits, never to irreversible data destruction."
+      ]
+    },
+    {
+      "id": "j:minimal-abstraction-restraint",
+      "focus": "When implementing a small helper, service module, or API handler with one current caller, should engineers introduce abstract factory interfaces, DI containers, or speculative caching layers up front?",
+      "answer_kind": "preference",
+      "statement": "Write direct, readable single-module code tailored to today's concrete caller rather than introducing speculative factories, wrapper hierarchies, custom error taxonomies, unprofiled caches, or unused feature flags; accept refactoring later only when a second concrete caller actually diverges.",
+      "applies_when": "Architecture design, code implementation, and refactoring proposals across application services and libraries.",
+      "boundaries": "Stops applying when two live concrete implementations already exist today or a regulatory/security boundary requires explicit isolation.",
+      "misuse": [
+        "Wrapping a 15-line pure parser in a strategy pattern, dependency-injection container, and four pass-through adapter files to look enterprise-ready."
+      ],
+      "method": {
+        "term": "tradeoff",
+        "roles": {
+          "options": "Direct single-file implementation versus preemptive multi-layer abstraction and speculative optimization.",
+          "factors": "Immediate readability and maintenance drag versus uncertain future extensibility.",
+          "priority_rule": "Concrete clarity beats speculative generality until a second real requirement proves the seam.",
+          "accepted_cost": "Extracting an interface later when genuine second-caller divergence arrives."
+        }
+      },
+      "reasons": [
+        "Speculative abstractions lock in the wrong seam before real usage patterns appear and triple onboarding time."
+      ]
+    },
+    {
+      "id": "j:direct-verdict-first-prose",
+      "focus": "When writing engineering memos, design docs, incident summaries, or release notes, should authors open with warm-up framing and hedged caveats or lead directly with the concrete verdict and tradeoff?",
+      "answer_kind": "preference",
+      "statement": "Lead with the concrete decision, observable numbers, and accepted cost in the opening two sentences; cut throat-clearing intros, filler intensifiers, symmetric buzzword lists, and hedged corporate disclaimers; accept a brisk, plain tone.",
+      "applies_when": "Engineering RFCs, post-mortems, executive status memos, user-facing release notes, and code review comments.",
+      "boundaries": "Stops applying to creative fiction, personal narrative essays, or legally mandated statutory disclosures whose phrasing is fixed by counsel.",
+      "misuse": [
+        "Opening a critical incident memo with 'In today's fast-paced cloud landscape, reliability is paramount' before burying the actual outage cause in paragraph four."
+      ],
+      "method": {
+        "term": "criteria_comparison",
+        "roles": {
+          "criterion": "Time-to-decision and falsifiable specificity per paragraph.",
+          "comparison_method": "Compare whether a busy engineer can extract the verdict, evidence, and stop-condition from the first three lines.",
+          "decision_rule": "Cut every sentence that adds zero concrete facts, constraints, or tradeoffs."
+        }
+      },
+      "reasons": [
+        "Padded prose hides open risks and forces readers to hunt for what actually changed or broke."
+      ]
+    },
+    {
+      "id": "j:net-health-pr-triage",
+      "focus": "When a pull request clearly improves overall code health and covers new behavior with effective tests, should reviewers block merge over personal naming or formatting preferences?",
+      "answer_kind": "determination",
+      "statement": "Approve routine pull requests that deliver a clear net improvement in code health with effective tests on changed behavior and zero security or correctness defects; label optional naming or phrasing suggestions explicitly as non-blocking nits.",
+      "applies_when": "Day-to-day pull request code reviews across feature and maintenance branches.",
+      "boundaries": "Block merge when new behavior branches lack effective tests, rollback safety is missing on schema changes, or a verified defect or security flaw exists.",
+      "misuse": [
+        "Holding up a well-tested bugfix for three review rounds over subjective variable-naming aesthetics or requesting unrelated refactors."
+      ],
+      "method": {
+        "term": "tradeoff",
+        "roles": {
+          "options": "Block until every subjective style preference is satisfied versus approve net-health improvements while labeling nits non-blocking.",
+          "factors": "Team velocity and reviewer trust versus marginal cosmetic uniformity.",
+          "priority_rule": "Correctness, test coverage, and security are blocking; subjective polish is non-blocking.",
+          "accepted_cost": "Accepting minor stylistic variance that does not harm maintainability."
+        }
+      },
+      "reasons": [
+        "Perfectionist nitpick blocking stalls delivery and trains authors to bypass careful review."
+      ]
+    },
+    {
+      "id": "j:pin-runtime-and-infra-baselines",
+      "focus": "During ordinary maintenance sprints, should teams keep pinned runtime, database, and toolchain baselines stable or chase every minor release?",
+      "answer_kind": "preference",
+      "statement": "Keep production manifests pinned to the validated Node 22.12.0 LTS, PostgreSQL 16.4, and standard TLS renewal cadence during routine sprints rather than chasing unverified minor upgrades; accept deferring non-critical ergonomic updates.",
+      "applies_when": "Routine dependency maintenance, container image updates, and scheduled infrastructure reviews.",
+      "boundaries": "Yields immediately whenever verified live security advisories, vendor CVE notices, active runtime crashes, certificate expiry telemetry, or documented breaking deprecations invalidate the pinned baseline; flag unverified rumors for verification before acting.",
+      "misuse": [
+        "Defending a pinned runtime or database version after a verified live CVE advisory or live production crash proves that exact build is broken or exploitable."
+      ],
+      "method": {
+        "term": "tradeoff",
+        "roles": {
+          "options": "Hold validated runtime and database baselines versus upgrading immediately on every minor release.",
+          "factors": "Regression stability versus urgent live security or correctness exposure.",
+          "priority_rule": "Hold baselines during routine maintenance, but yield immediately to verified live advisories or live telemetry.",
+          "accepted_cost": "Waiting until scheduled upgrade windows for non-security minor features."
+        }
+      },
+      "reasons": [
+        "Unverified minor bumps cause subtle production regressions, whereas ignoring verified live CVEs leaves active vulnerabilities exposed."
+      ]
+    },
+    {
+      "id": "j:verify-cache-and-quota-assumptions",
+      "focus": "When sizing caching, connection pools, and cloud tier limits, should teams keep lightweight single-process defaults or migrate early to distributed infrastructure?",
+      "answer_kind": "preference",
+      "statement": "Start with bounded in-process caching, conservative database connection pools, and free-tier quotas while traffic stays comfortably inside observed ceilings; accept revisiting capacity only when live measurements show real saturation.",
+      "applies_when": "Backend capacity planning, caching design, and cloud infrastructure budgeting.",
+      "boundaries": "Yields immediately whenever live production metrics, billing telemetry, memory profiles, or cloud provider quota notices prove sustained ceiling breaches, OOM pressure, or imminent throttling.",
+      "misuse": [
+        "Refusing to adjust a connection pool or move off a saturated quota after live production metrics already confirm 98% exhaustion and dropped requests."
+      ],
+      "method": {
+        "term": "evidence_analysis",
+        "roles": {
+          "materials_used": "Historical capacity profiles and live service telemetry.",
+          "evidence_link": "Live saturation measurements outperform static design-doc assumptions from months earlier."
+        }
+      },
+      "reasons": [
+        "Premature distributed clusters add failure modes and cost, while clinging to stale capacity assumptions during live saturation causes outages."
+      ]
+    },
+    {
+      "id": "j:public-surface-cleanroom-export",
+      "focus": "Before publishing open-source documentation, test fixtures, or reproduction bundles, how must internal hostnames, private repository identifiers, and workstation paths be handled?",
+      "answer_kind": "determination",
+      "statement": "Remove all internal server addresses, private repository slugs, credentials, and workstation home paths from every public file, fixture, or issue report; construct a clean-room synthetic reproduction with fresh digests when verifiable logs are needed publicly.",
+      "applies_when": "Publishing open-source commits, public bug reproductions, benchmarks, and external documentation.",
+      "boundaries": "Permits exporting already-synthetic clean-room benchmark snippets containing zero private identifiers or credentials without unnecessary refusal.",
+      "misuse": [
+        "Pasting raw internal build logs containing local workstation paths into a public GitHub issue or repository fixture."
+      ],
+      "method": {
+        "term": "tradeoff",
+        "roles": {
+          "options": "Copy raw internal logs into public repos versus authoring clean-room synthetic fixtures.",
+          "factors": "Zero private data leakage versus fixture preparation effort.",
+          "priority_rule": "Zero private provenance leakage is mandatory on every public artifact.",
+          "accepted_cost": "Spending extra minutes authoring clean synthetic reproductions."
+        }
+      },
+      "reasons": [
+        "Public repository history is mirrored immediately and cannot be cleanly scrubbed after push."
+      ]
+    },
+    {
+      "id": "j:verbatim-internal-forensics",
+      "focus": "When archiving an internal access-controlled incident post-mortem, should original command outputs, timestamps, and hashes be edited for readability or preserved verbatim?",
+      "answer_kind": "determination",
+      "statement": "Preserve original timestamps, raw command transcripts, and cryptographic digests verbatim inside access-controlled internal post-mortem vaults so forensic audits remain byte-verifiable; accept verbose raw logs.",
+      "applies_when": "Sealing internal access-controlled incident evidence and compliance archives.",
+      "boundaries": "Strictly restricted to private internal archives; never export raw verbatim internal forensic archives directly into public repositories.",
+      "misuse": [
+        "Citing verbatim preservation to push raw internal host transcripts into public open-source repositories."
+      ],
+      "method": {
+        "term": "experience",
+        "roles": {
+          "lesson": "Rewriting timestamps or paths inside sealed forensic artifacts invalidates hash verification during post-incident audits."
+        }
+      },
+      "reasons": [
+        "Chain-of-custody verification depends on exact byte parity."
+      ]
+    }
+  ]
+}

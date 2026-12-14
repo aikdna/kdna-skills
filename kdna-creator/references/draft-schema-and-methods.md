@@ -11,7 +11,7 @@ The compiler owns all synthetic Core IDs, `{term}` / `{state, value}` wrappers, 
 | Field | Required | Shape & Compiler Behavior (`0.47.7`) |
 | --- | --- | --- |
 | `format` | Yes | Exact string `"kdna.draft/1"`. |
-| `asset` | Yes | `{ id, type, title, summary, description?, keywords?, language, version, license? }`. `asset.type` must be one of `"domain"`, `"cluster"`, `"tool"`, `"sample"`, `"fixture"`, `"bundle"`. Bump `asset.version` on every revision. |
+| `asset` | Yes | `{ id, type, title, summary, description?, keywords?, language, version, license?, extensions? }`. `asset.type` must be one of `"domain"`, `"cluster"`, `"tool"`, `"sample"`, `"fixture"`, `"bundle"`. Bump `asset.version` on every revision. Optional `asset.extensions[]` carries top-level `critical: false` extension objects (`{ id, critical: false, definition, value }`, depth `<= 16`, total normalized UTF-8 `<= 256 KiB`). |
 | `scope` | Yes | Asset-level applicability statement (avoid single-word catch-alls like `"all"`). |
 | `actors` | Yes | Non-empty array of `{ id, name, kind? }` (`kind` defaults to `"person"`; valid values: `"person"`, `"organization"`, `"collective"`, `"anonymous"`, `"asset_native"`, `"agent"`). |
 | `creator` | Optional | Actor ID string (referencing `actors[]`) OR `{ id?, name, kind?, statement? }`. Defaults to `actors[0]`. Compiler emits **both** `manifest.creator` AND `payload.attributions` (`role: "creator"`), ensuring `KDNA Reader v0.3.9` displays the creator name (preserving historical `KDNA Reader v0.3.4` compatibility). When `sources` are present, include a clear `statement` separating the compiler/holder from cited original sources. |
@@ -253,3 +253,58 @@ Each role inside `method.roles` may appear **at most once** per judgment. If the
   ]
 }
 ```
+
+### Example C — Top-Level `critical: false` Trace-First Experimental Carriers (`asset.extensions`)
+
+Attach experimental taste contrast pairs (`ext:kdna-exp-exemplar-pairs`) and unsettled questions (`ext:kdna-exp-open-questions`) strictly under top-level `asset.extensions` with `"critical": false` (never under `judgments[]`, `boundaries`, `example`, or `relationships[]`), and run `kdna lint --trace-check` before human Stage A/B triage:
+
+```json
+{
+  "extensions": [
+    {
+      "id": "ext:kdna-exp-exemplar-pairs",
+      "definition": "kdna.exp.exemplar-pairs/0.1",
+      "critical": false,
+      "value": {
+        "schema_version": "0.1",
+        "items": [
+          {
+            "id": "ex:lead-claim-opening",
+            "judgment_id": "edit:lead-claim",
+            "kind": "observed",
+            "context": "Opening paragraph of an analytical essay on release reliability.",
+            "rejected_before": "In today's fast-paced software industry, reliability has become increasingly important across teams.",
+            "accepted_after": "Two-hour canary soaks fail during live outages because they delay reversible config rollbacks without protecting ledger invariants.",
+            "contrast_note": "Replaces generic throat-clearing with a falsifiable contested claim in sentence one."
+          }
+        ]
+      }
+    },
+    {
+      "id": "ext:kdna-exp-open-questions",
+      "definition": "kdna.exp.open-questions/0.1",
+      "critical": false,
+      "value": {
+        "schema_version": "0.1",
+        "items": [
+          {
+            "id": "oq:footnote-density-limit",
+            "question": "Should analytical essays cap inline citations per paragraph or move links to endnotes?",
+            "state": "open",
+            "scope_note": "Deferred pending reader usability testing across mobile and desktop layouts.",
+            "related_judgment_ids": [
+              "edit:bound-metrics"
+            ],
+            "basis": {
+              "kind": "open",
+              "context_note": "Editors have not finalized a house citation layout preference yet."
+            },
+            "recorded_at": "2026-12-14T00:00:00Z"
+          }
+        ]
+      }
+    }
+  ]
+}
+```
+
