@@ -1,0 +1,48 @@
+{
+  "schema": "kdna.hook-recipe/1.0.0",
+  "host": "opencode",
+  "class": "class_1_deterministic_zero_llm",
+  "runner": "scripts/kdna-agent-hook.mjs",
+  "action_authorized": false,
+  "auto_apply_allowed": false,
+  "lock_schemas_supported": [
+    "kdna.lock/1.0.0",
+    "kdna.lock/1.1.0"
+  ],
+  "events": {
+    "session_start": {
+      "command": [
+        "node",
+        "/absolute/installed/kdna-skills/scripts/kdna-agent-hook.mjs",
+        "session-start",
+        "--cwd",
+        "."
+      ],
+      "strict_flag_when_exit_2_honored": "--strict"
+    },
+    "pre_tool_use": {
+      "command": [
+        "node",
+        "/absolute/installed/kdna-skills/scripts/kdna-agent-hook.mjs",
+        "pre-tool-use",
+        "--cwd",
+        ".",
+        "--tool",
+        "Bash",
+        "--command",
+        "<command-text>"
+      ],
+      "strict_flag_when_exit_2_honored": "--strict",
+      "notes": "Reminder-only by default (exit 0); append --strict only where the OpenCode plugin/hook runner honors exit code 2 fail-closed blocking."
+    },
+    "stop": {
+      "command": [
+        "node",
+        "/absolute/installed/kdna-skills/scripts/kdna-agent-hook.mjs",
+        "stop",
+        "--cwd",
+        "."
+      ]
+    }
+  }
+}

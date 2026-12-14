@@ -16,7 +16,10 @@ import {
   runPreToolUse,
   runSessionStart,
   runStop,
+  runVerifyEvidence,
+  validateEvidenceReceipt,
 } from "./kdna-agent-hook.mjs";
+import { runPrePushGate } from "./kdna-pre-push-hook.mjs";
 
 const HOOK_SCRIPT = fileURLToPath(new URL("./kdna-agent-hook.mjs", import.meta.url));
 const FIXTURE_KDNA = path.resolve(
@@ -655,4 +658,270 @@ test("security regressions: poisoned proposals never enter pendingProposals, loc
   const redosStart = Date.now();
   assert.equal(detectHighRiskAction({ commandText: "git " + "-c -! ".repeat(5000) + "status" }).high_risk, false);
   assert.ok(Date.now() - redosStart < 500, "git_push detection must stay linear-time on repeated -c flags");
+});
+
+test("kdna.lock/1.1.0 schema negotiation, layers[] + hard_floor, duplicate role refusal, and 1.0.0 downgrade protection", t => {
+  const dir = makeTempWorkspace("kdna-lock-110-");
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+  const floorPath = path.join(dir, "security-floor.kdna");
+  const stylePath = path.join(dir, "team-style.kdna");
+  fs.copyFileSync(FIXTURE_KDNA, floorPath);
+  fs.copyFileSync(FIXTURE_KDNA, stylePath);
+  const floorDigest = sha256Prefixed(floorPath);
+  const styleDigest = sha256Prefixed(stylePath);
+
+  // 1. Omitted schema parses as kdna.lock/1.0.0
+  fs.writeFileSync(path.join(dir, "kdna.lock"), JSON.stringify({ file: "./security-floor.kdna", artifact_digest: floorDigest }));
+  const omitted = loadKdnaLock(dir);
+  assert.equal(omitted.valid, true);
+  assert.equal(omitted.schema, "kdna.lock/1.0.0");
+  assert.match(omitted.lock_digest, /^sha256:[0-9a-f]{64}$/);
+
+  // 2. kdna.lock/1.0.0 rejects layers[] and evidence_binding (fail closed KDNA_LOCK_INVALID_SCHEMA)
+  fs.writeFileSync(path.join(dir, "kdna.lock"), JSON.stringify({
+    schema: "kdna.lock/1.0.0",
+    layers: [{ role: "security-floor", file: "./security-floor.kdna", artifact_digest: floorDigest, hard_floor: true }],
+  }));
+  const bad100Layers = loadKdnaLock(dir);
+  assert.equal(bad100Layers.valid, false);
+  assert.equal(bad100Layers.error, "KDNA_LOCK_INVALID_SCHEMA");
+
+  fs.writeFileSync(path.join(dir, "kdna.lock"), JSON.stringify({
+    schema: "kdna.lock/1.0.0",
+    file: "./security-floor.kdna",
+    evidence_binding: { require_git_head_sha: true },
+  }));
+  const bad100Eb = loadKdnaLock(dir);
+  assert.equal(bad100Eb.valid, false);
+  assert.equal(bad100Eb.error, "KDNA_LOCK_INVALID_SCHEMA");
+
+  // 3. kdna.lock/1.1.0 rejects mixing layers[] and assets[]
+  fs.writeFileSync(path.join(dir, "kdna.lock"), JSON.stringify({
+    schema: "kdna.lock/1.1.0",
+    layers: [{ role: "security-floor", file: "./security-floor.kdna", artifact_digest: floorDigest, hard_floor: true }],
+    assets: [{ file: "./team-style.kdna", artifact_digest: styleDigest }],
+  }));
+  const mixed = loadKdnaLock(dir);
+  assert.equal(mixed.valid, false);
+  assert.equal(mixed.error, "KDNA_LOCK_INVALID_SCHEMA");
+
+  // 4. Duplicate layer role fails closed with KDNA_LOCK_DUPLICATE_ROLE
+  fs.writeFileSync(path.join(dir, "kdna.lock"), JSON.stringify({
+    schema: "kdna.lock/1.1.0",
+    layers: [
+      { role: "security-floor", file: "./security-floor.kdna", artifact_digest: floorDigest, hard_floor: true },
+      { role: "security-floor", file: "./team-style.kdna", artifact_digest: styleDigest, hard_floor: false },
+    ],
+  }));
+  const dupRole = loadKdnaLock(dir);
+  assert.equal(dupRole.valid, false);
+  assert.equal(dupRole.error, "KDNA_LOCK_DUPLICATE_ROLE");
+
+  // 5. Valid kdna.lock/1.1.0 layers[] preserves priority order & hard_floor roles
+  fs.writeFileSync(path.join(dir, "kdna.lock"), JSON.stringify({
+    schema: "kdna.lock/1.1.0",
+    proposal_dir: ".kdna-proposals",
+    layers: [
+      { role: "security-floor", file: "./security-floor.kdna", asset_id: "asset:org-security", asset_version: "1.0.0", artifact_digest: floorDigest, hard_floor: true },
+      { role: "team-style", file: "./team-style.kdna", artifact_digest: styleDigest, hard_floor: false },
+    ],
+  }));
+  const valid110 = loadKdnaLock(dir);
+  assert.equal(valid110.valid, true);
+  assert.equal(valid110.schema, "kdna.lock/1.1.0");
+  assert.equal(valid110.layered, true);
+  assert.deepEqual(valid110.hard_floor_roles, ["security-floor"]);
+  assert.equal(valid110.entries[0].role, "security-floor");
+  assert.equal(valid110.entries[0].hard_floor, true);
+  assert.equal(valid110.entries[0].priority, 0);
+  assert.equal(valid110.entries[1].role, "team-style");
+  assert.equal(valid110.entries[1].hard_floor, false);
+  assert.equal(valid110.entries[1].priority, 1);
+
+  const start110 = runSessionStart({ cwd: dir, strict: true });
+  assert.equal(start110.status, "ok");
+  assert.equal(start110.schema, "kdna.lock/1.1.0");
+  assert.deepEqual(start110.hard_floor_roles, ["security-floor"]);
+  assert.match(start110.additionalContext, /\[security-floor:hard_floor\]/);
+  assert.equal(start110.action_authorized, false);
+});
+
+test("kdna.evidence-receipt/0.1 verifies live git HEAD, clean worktree, exit_code, lock_digest, and freshness; fails closed KDNA_EVIDENCE_STALE_HEAD exit 2", t => {
+  const dir = makeTempWorkspace("kdna-evidence-git-");
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+  const git = args => spawnSync("git", args, { cwd: dir, encoding: "utf8", shell: false });
+  assert.equal(git(["init"]).status, 0);
+  assert.equal(git(["config", "user.name", "aikdna"]).status, 0);
+  assert.equal(git(["config", "user.email", "283974009+aikdna@users.noreply.github.com"]).status, 0);
+
+  const policyPath = path.join(dir, "security-floor.kdna");
+  fs.copyFileSync(FIXTURE_KDNA, policyPath);
+  const digest = sha256Prefixed(policyPath);
+  fs.writeFileSync(path.join(dir, ".gitignore"), ".kdna-evidence/\n");
+  fs.writeFileSync(path.join(dir, "kdna.lock"), JSON.stringify({
+    schema: "kdna.lock/1.1.0",
+    layers: [{ role: "security-floor", file: "./security-floor.kdna", artifact_digest: digest, hard_floor: true }],
+    evidence_binding: { require_git_head_sha: true, receipt_dir: ".kdna-evidence", max_receipt_age_sec: 3600 },
+  }));
+  assert.equal(git(["add", "."]).status, 0);
+  assert.equal(git(["commit", "-m", "init policy"]).status, 0);
+  const headSha = git(["rev-parse", "HEAD"]).stdout.trim();
+  const lockDigest = loadKdnaLock(dir).lock_digest;
+  const cmdDigest = "sha256:" + createHash("sha256").update("npm test").digest("hex");
+
+  const evDir = path.join(dir, ".kdna-evidence");
+  fs.mkdirSync(evDir, { mode: 0o700 });
+  const writeReceipt = overrides => fs.writeFileSync(
+    path.join(evDir, "latest.json"),
+    JSON.stringify({
+      schema: "kdna.evidence-receipt/0.1",
+      check_id: "ci-local-01",
+      git_head_sha: headSha,
+      worktree_clean: true,
+      command_digest: cmdDigest,
+      exit_code: 0,
+      created_at: new Date().toISOString().replace(/\.\d+Z$/, "Z"),
+      lock_digest: lockDigest,
+      action_authorized: false,
+      ...overrides,
+    }),
+  );
+
+  // 1. Fresh valid receipt passes pre-tool-use --strict and verify-evidence --strict
+  writeReceipt({});
+  const okPre = spawnSync(process.execPath, [HOOK_SCRIPT, "pre-tool-use", "--cwd", dir, "--tool", "Bash", "--command", "git push origin main", "--strict"], { encoding: "utf8" });
+  assert.equal(okPre.status, 0, okPre.stderr || okPre.stdout);
+  assert.equal(JSON.parse(okPre.stdout).status, "high_risk_reminder");
+  assert.equal(JSON.parse(okPre.stdout).action_authorized, false);
+
+  const okEv = runVerifyEvidence({ cwd: dir, strict: true });
+  assert.equal(okEv.status, "ok");
+  assert.equal(okEv.matched_receipt.git_head_sha, headSha);
+
+  // 2. Stale commit SHA fails closed with KDNA_EVIDENCE_STALE_HEAD (exit 2)
+  writeReceipt({ git_head_sha: "0".repeat(40) });
+  const staleRes = spawnSync(process.execPath, [HOOK_SCRIPT, "pre-tool-use", "--cwd", dir, "--tool", "Bash", "--command", "git push", "--strict"], { encoding: "utf8" });
+  assert.equal(staleRes.status, 2);
+  const staleJson = JSON.parse(staleRes.stdout);
+  assert.equal(staleJson.status, "evidence_stale_head");
+  assert.equal(staleJson.lock_error, "KDNA_EVIDENCE_STALE_HEAD");
+
+  // 3. Expired receipt fails closed
+  writeReceipt({ created_at: "2020-01-01T00:00:00Z" });
+  const expiredRes = spawnSync(process.execPath, [HOOK_SCRIPT, "verify-evidence", "--cwd", dir, "--strict"], { encoding: "utf8" });
+  assert.equal(expiredRes.status, 2);
+  assert.equal(JSON.parse(expiredRes.stdout).error, "KDNA_EVIDENCE_STALE_HEAD");
+
+  // 4. Non-zero exit_code, lock_digest mismatch, action_authorized: true fail closed
+  for (const bad of [
+    { exit_code: 1 },
+    { lock_digest: "sha256:" + "f".repeat(64) },
+    { action_authorized: true },
+    { worktree_clean: false },
+  ]) {
+    const check = validateEvidenceReceipt(
+      {
+        schema: "kdna.evidence-receipt/0.1",
+        check_id: "c1",
+        git_head_sha: headSha,
+        worktree_clean: true,
+        command_digest: cmdDigest,
+        exit_code: 0,
+        created_at: new Date().toISOString().replace(/\.\d+Z$/, "Z"),
+        lock_digest: lockDigest,
+        action_authorized: false,
+        ...bad,
+      },
+      { gitHeadSha: headSha, worktreeClean: true, lockDigest, maxReceiptAgeSec: 3600 },
+    );
+    assert.equal(check.valid, false);
+    assert.equal(check.code, "KDNA_EVIDENCE_STALE_HEAD");
+  }
+
+  // 5. Dirty live worktree fails closed even if receipt claims worktree_clean: true
+  writeReceipt({});
+  fs.writeFileSync(path.join(dir, "dirty.txt"), "uncommitted change\n");
+  const dirtyRes = spawnSync(process.execPath, [HOOK_SCRIPT, "pre-tool-use", "--cwd", dir, "--tool", "Bash", "--command", "git push", "--strict"], { encoding: "utf8" });
+  assert.equal(dirtyRes.status, 2);
+  assert.equal(JSON.parse(dirtyRes.stdout).lock_error, "KDNA_EVIDENCE_STALE_HEAD");
+
+  // 6. Write/Edit matcher flags kdna.lock and *.kdna mutations, while normal source files stay ok
+  assert.equal(detectHighRiskAction({ toolName: "Write", toolInput: { file_path: "src/index.ts" } }).high_risk, false);
+  assert.equal(detectHighRiskAction({ toolName: "Edit", toolInput: { file_path: "./kdna.lock" } }).high_risk, true);
+  assert.equal(detectHighRiskAction({ toolName: "Write", toolInput: { file_path: "./policy/team.kdna" } }).high_risk, true);
+});
+
+test("all 5 Class 1 deterministic native hook recipes stay strictly zero-LLM, zero-judgment_refs, and fail closed in git pre-push", t => {
+  const repoRoot = path.resolve(path.dirname(HOOK_SCRIPT), "..");
+
+  // 1. Claude Code hooks.json (Bash|Write|Edit + --strict)
+  const claudeHooks = JSON.parse(fs.readFileSync(path.join(repoRoot, "integrations/claude-code/hooks.json"), "utf8"));
+  assert.equal(claudeHooks.hooks.PreToolUse[0].matcher, "Bash|Write|Edit");
+  assert.match(claudeHooks.hooks.SessionStart[0].hooks[0].command, /kdna-agent-hook\.mjs session-start --strict$/);
+  assert.match(claudeHooks.hooks.PreToolUse[0].hooks[0].command, /kdna-agent-hook\.mjs pre-tool-use --strict$/);
+
+  // 2 & 3. Codex & OpenCode thin recipes
+  for (const host of ["codex", "opencode"]) {
+    const recipe = JSON.parse(fs.readFileSync(path.join(repoRoot, `integrations/${host}/hooks-recipe.json`), "utf8"));
+    assert.equal(recipe.class, "class_1_deterministic_zero_llm");
+    assert.equal(recipe.action_authorized, false);
+    assert.equal(recipe.auto_apply_allowed, false);
+    assert.deepEqual(recipe.lock_schemas_supported, ["kdna.lock/1.0.0", "kdna.lock/1.1.0"]);
+  }
+
+  // 4. KDNA Work .coworker/hooks.json strictly obeys 7 _CONDITION_OPS, zero judgment_refs, gate=block, observe=mark
+  const allowedOps = new Set(["tool", "path_prefix", "path_prefix_not", "field", "field_matches", "state_from", "state_to"]);
+  const gatePoints = new Set(["pre_tool_call", "goal_transition", "subagent_spawn"]);
+  const observePoints = new Set(["post_tool_call", "subagent_verdict"]);
+  const coworkerHooks = JSON.parse(fs.readFileSync(path.join(repoRoot, "integrations/kdna-work/coworker-hooks.json"), "utf8"));
+  assert.ok(Array.isArray(coworkerHooks.rules) && coworkerHooks.rules.length >= 5);
+  const seenOps = new Set();
+  for (const rule of coworkerHooks.rules) {
+    assert.equal(Object.hasOwn(rule, "judgment_refs"), false, `${rule.name} must never carry judgment_refs`);
+    assert.ok(rule.timeout_ms > 0 && rule.timeout_ms <= 500);
+    if (gatePoints.has(rule.hook_point)) assert.equal(rule.action, "block");
+    if (observePoints.has(rule.hook_point)) assert.equal(rule.action, "mark");
+    for (const [op, val] of Object.entries(rule.when)) {
+      assert.ok(allowedOps.has(op), `unsupported op ${op}`);
+      seenOps.add(op);
+      if (op === "field_matches") {
+        for (const pat of Object.values(val)) assert.doesNotThrow(() => new RegExp(pat));
+      }
+    }
+  }
+  // Confirm all 7 deterministic operators are exercised cleanly across the recipe
+  assert.equal(seenOps.size, 7);
+
+  // 5. git pre-push serial gate (pre-tool-use + kdna resolve --lock + verify-evidence)
+  const prePushShell = fs.readFileSync(path.join(repoRoot, "integrations/git-hooks/pre-push"), "utf8");
+  assert.match(prePushShell, /kdna-pre-push-hook\.mjs/);
+
+  const dir = makeTempWorkspace("kdna-pre-push-");
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const assetPath = path.join(dir, "floor.kdna");
+  fs.copyFileSync(FIXTURE_KDNA, assetPath);
+  const digest = sha256Prefixed(assetPath);
+  fs.writeFileSync(path.join(dir, "kdna.lock"), JSON.stringify({
+    schema: "kdna.lock/1.1.0",
+    layers: [{ role: "security-floor", file: "./floor.kdna", artifact_digest: digest, hard_floor: true }],
+  }));
+
+  // Mock kdna CLI that returns KDNA_HARD_FLOOR_CONFLICT (exit 2)
+  const mockConflict = path.join(dir, "mock-conflict.mjs");
+  fs.writeFileSync(mockConflict, 'process.stdout.write(JSON.stringify({ code: "KDNA_HARD_FLOOR_CONFLICT", action_authorized: false })); process.exit(2);\n');
+  const blocked = runPrePushGate({ cwd: dir, kdnaBin: process.execPath, kdnaArgsPrefix: [mockConflict] });
+  assert.equal(blocked.status, "blocked");
+  assert.equal(blocked.exit_code, 2);
+  assert.equal(blocked.code, "KDNA_HARD_FLOOR_CONFLICT");
+  assert.equal(blocked.action_authorized, false);
+
+  // Mock kdna CLI that succeeds (exit 0)
+  const mockOk = path.join(dir, "mock-ok.mjs");
+  fs.writeFileSync(mockOk, 'process.stdout.write(JSON.stringify({ status: "resolved", action_authorized: false })); process.exit(0);\n');
+  const passed = runPrePushGate({ cwd: dir, kdnaBin: process.execPath, kdnaArgsPrefix: [mockOk] });
+  assert.equal(passed.status, "ok");
+  assert.equal(passed.exit_code, 0);
+  assert.equal(passed.action_authorized, false);
 });

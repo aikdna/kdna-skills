@@ -1590,3 +1590,37 @@ test("concurrent reads and kdna.diff survive kdna activate hot-refresh without M
 
   await s.close();
 });
+
+test("default model-facing reads and initialize instructions emit standardized 1-sentence Reality > File precedence header while keeping full/audit envelopes untouched", async t => {
+  const s = launch(t, { fixture: "graph-cross.kdna" });
+  const initRes = await s.rpc("initialize", init);
+  assert.equal(initRes.result?.protocolVersion, "2024-11-05");
+  assert.match(initRes.result?.instructions ?? "", /Reality > File:/);
+  s.notify("notifications/initialized");
+
+  const catalog = bodyView(await s.call("kdna.catalog", budget));
+  assert.match(catalog.precedence_notice ?? "", /^Reality > File:/);
+  assert.deepEqual(catalog.content, bodyReference("graph-cross.kdna").content);
+
+  const ov = decoded(await s.call("kdna.overview", {}));
+  assert.match(ov.precedence_notice ?? "", /^Reality > File:/);
+
+  const selection = {
+    asset_id: catalog.fingerprint.asset.asset_id,
+    asset_version: catalog.fingerprint.asset.asset_version,
+    judgment_id: catalog.content.catalog[0].judgment_id,
+  };
+  const readBody = bodyView(await s.call("kdna.read", { ...budget, selection }));
+  assert.match(readBody.precedence_notice ?? "", /^Reality > File:/);
+
+  const readTask = decoded(await s.call("kdna.read", { ...budget, selection, presentation: "task", view_budget_bytes: 1000000 }));
+  assert.match(readTask.precedence_notice ?? "", /^Reality > File:/);
+
+  // Full presentation and kdna.audit stay strictly untouched official envelopes
+  const readFull = decoded(await s.call("kdna.read", { ...budget, selection, presentation: "full" }));
+  assert.equal(Object.hasOwn(readFull, "precedence_notice"), false);
+  const audited = decoded(await s.call("kdna.audit", { ...budget, audit_ref: readTask.audit.audit_ref }));
+  assert.equal(Object.hasOwn(audited, "precedence_notice"), false);
+
+  await s.close();
+});
