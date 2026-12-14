@@ -1,0 +1,77 @@
+{
+  "rules": [
+    {
+      "hook_point": "pre_tool_call",
+      "name": "block-direct-kdna-lock-overwrite",
+      "when": {
+        "tool": "write_file",
+        "path_prefix": "kdna.lock"
+      },
+      "action": "block",
+      "timeout_ms": 100,
+      "reason": "Class 1 deterministic machine guard: kdna.lock updates require explicit operator review rather than direct tool overwrites."
+    },
+    {
+      "hook_point": "pre_tool_call",
+      "name": "block-outside-workspace-kdna-write",
+      "when": {
+        "tool": "write_file",
+        "path_prefix_not": ".kdna-proposals/",
+        "field_matches": {
+          "arguments.path": "\\.kdna$"
+        }
+      },
+      "action": "block",
+      "timeout_ms": 100,
+      "reason": "Class 1 deterministic machine guard: prevent direct in-place .kdna binary writes outside proposal staging; use atomic kdna activate instead."
+    },
+    {
+      "hook_point": "pre_tool_call",
+      "name": "block-shell-force-push",
+      "when": {
+        "tool": "run_shell",
+        "field_matches": {
+          "arguments.command": "(^|[;&|]\\s*)git\\b[^;&|]*\\bpush\\b"
+        }
+      },
+      "action": "block",
+      "timeout_ms": 100,
+      "reason": "Class 1 deterministic machine guard: require explicit operator sign-off before git push."
+    },
+    {
+      "hook_point": "pre_tool_call",
+      "name": "block-protected-secret-read-mode",
+      "when": {
+        "tool": "run_shell",
+        "field": {
+          "arguments.allow_unverified_publish": true
+        }
+      },
+      "action": "block",
+      "timeout_ms": 100,
+      "reason": "Class 1 deterministic machine guard: refuse unverified publication flags."
+    },
+    {
+      "hook_point": "goal_transition",
+      "name": "block-unverified-ship-transition",
+      "when": {
+        "state_from": "draft",
+        "state_to": "shipped"
+      },
+      "action": "block",
+      "timeout_ms": 500,
+      "reason": "Class 1 deterministic machine guard: goals cannot jump directly from draft to shipped without passing verification."
+    },
+    {
+      "hook_point": "post_tool_call",
+      "name": "mark-proposal-sidecar-written",
+      "when": {
+        "tool": "write_file",
+        "path_prefix": ".kdna-proposals/"
+      },
+      "action": "mark",
+      "timeout_ms": 100,
+      "reason": "Audit mark: recorded a read-only proposal sidecar under .kdna-proposals/ for explicit human kdna diff + kdna activate review."
+    }
+  ]
+}

@@ -3,6 +3,8 @@ import { AdapterError } from "./operator-binding.mjs";
 import { compactTaskContent } from "./task-content.mjs";
 
 const object = v => v !== null && typeof v === "object" && !Array.isArray(v);
+const REALITY_PRECEDENCE_HEADER =
+  "Reality > File: verified live facts (current code, tests, logs, security advisories) override stale assumptions inside this asset; note the stale premise explicitly while keeping non-waivable safety boundaries intact.";
 const encode = v => JSON.stringify(v);
 const bytes = v => Buffer.byteLength(encode(v));
 const digest = v => "sha256:" + createHash("sha256").update(encode(v)).digest("hex");
@@ -126,6 +128,7 @@ export class ReadingViews {
     const verification_summary = verificationSummary(e.verification);
     const ref = "audit:" + randomUUID(), fullText = encode(value);
     const model = {
+      precedence_notice: REALITY_PRECEDENCE_HEADER,
       contract: { id: "kdna.mcp.task-presentation", version: "0.1.0" },
       status: e.status, mode: e.mode, request_id: e.request_id,
       official_contract: e.contract, tuple: e.tuple, asset: e.asset, snapshot_id: e.snapshot_id,

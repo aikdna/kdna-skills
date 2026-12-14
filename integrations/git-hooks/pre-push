@@ -1,0 +1,14 @@
+#!/usr/bin/env sh
+# Thin Class 1 deterministic git pre-push hook recipe (zero LLM calls, action_authorized: false).
+# Copy to .git/hooks/pre-push (chmod +x) and set KDNA_SKILLS_DIR to your installed kdna-skills checkout.
+set -eu
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+HOOK_RUNNER="${KDNA_SKILLS_DIR:-$REPO_ROOT}/scripts/kdna-pre-push-hook.mjs"
+
+if [ ! -f "$HOOK_RUNNER" ]; then
+  echo "KDNA pre-push blocked: set KDNA_SKILLS_DIR to your installed kdna-skills directory." >&2
+  exit 2
+fi
+
+exec node "$HOOK_RUNNER" --cwd "$REPO_ROOT"

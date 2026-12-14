@@ -5,14 +5,14 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node /absolute/installed/kdna-skills/scripts/kdna-agent-hook.mjs session-start"
+            "command": "node /absolute/installed/kdna-skills/scripts/kdna-agent-hook.mjs session-start --strict"
           }
         ]
       }
     ],
     "PreToolUse": [
       {
-        "matcher": "Bash",
+        "matcher": "Bash|Write|Edit",
         "hooks": [
           {
             "type": "command",
