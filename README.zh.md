@@ -26,11 +26,11 @@
 
 ```sh
 # 1. 免账号拉取官方校验通过的公开 .kdna 作品，并查看目录
-npx -y @aikdna/kdna-cli@0.47.8 pull aikdna/code-review-system --lang zh-CN
+npx -y @aikdna/kdna-cli@0.47.8 pull aikdna/code-review-system --lang zh-CN --out code-review-system.zh-CN.kdna
 npx -y @aikdna/kdna-cli@0.47.8 read code-review-system.zh-CN.kdna --mode catalog --allow-read --format human
 
 # 2. 或直接把本地 .kdna 文件以只读 stdio 方式接入支持 MCP 的客户端
-npx -y @aikdna/kdna-mcp-server@0.9.0 --asset /绝对路径/code-review-system.zh-CN.kdna
+npx -y @aikdna/kdna-mcp-server@0.9.0 --asset /绝对路径/code-review-system.zh-CN.kdna --allow-read
 ```
 
 **免克隆在线入口（直接发给支持终端命令的 Agent）：**
@@ -108,7 +108,7 @@ npx --registry=https://registry.npmmirror.com -y @aikdna/kdna-cli@0.47.8 --help
   "mcpServers": {
     "kdna": {
       "command": "npx",
-      "args": ["-y", "@aikdna/kdna-mcp-server@0.9.0", "--asset", "/绝对路径/work.kdna"]
+      "args": ["-y", "@aikdna/kdna-mcp-server@0.9.0", "--asset", "/绝对路径/work.kdna", "--allow-read"]
     }
   }
 }

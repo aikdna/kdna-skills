@@ -26,11 +26,11 @@ You do **not** need to clone this repository to pull, read, or create `.kdna` wo
 
 ```sh
 # 1. Pull an account-free verified public .kdna work and inspect its catalog
-npx -y @aikdna/kdna-cli@0.47.8 pull aikdna/code-review-system --lang en
+npx -y @aikdna/kdna-cli@0.47.8 pull aikdna/code-review-system --lang en --out code-review-system.en.kdna
 npx -y @aikdna/kdna-cli@0.47.8 read code-review-system.en.kdna --mode catalog --allow-read --format human
 
 # 2. Or bind any local .kdna file directly to an MCP-capable client (local stdio)
-npx -y @aikdna/kdna-mcp-server@0.9.0 --asset /absolute/path/to/code-review-system.en.kdna
+npx -y @aikdna/kdna-mcp-server@0.9.0 --asset /absolute/path/to/code-review-system.en.kdna --allow-read
 ```
 
 **Zero-clone entry guides for any tool-capable agent:**
@@ -108,7 +108,7 @@ For MCP-capable clients that prefer structured tool calls over shell commands, [
   "mcpServers": {
     "kdna": {
       "command": "npx",
-      "args": ["-y", "@aikdna/kdna-mcp-server@0.9.0", "--asset", "/absolute/path/to/work.kdna"]
+      "args": ["-y", "@aikdna/kdna-mcp-server@0.9.0", "--asset", "/absolute/path/to/work.kdna", "--allow-read"]
     }
   }
 }
