@@ -1,6 +1,6 @@
 # KDNA with WorkBuddy（桌面端通用 Agent）
 
-Current 0.9.0 candidate runtime coordinates (0.9.0 candidate — unpublished to npm): MCP 0.9.0 / vendored CLI 0.47.8 / Core 0.37.17 / Read 0.13.11 (contract kdna.read/0.7.0-candidate). The published npm baseline remains MCP 0.8.11 / CLI 0.47.7, so keep using the pinned `@aikdna/kdna-mcp-server@0.8.11` / `@aikdna/kdna-cli@0.47.7` install commands below until 0.9.0 ships. Candidate install commands after publication: `npx -y @aikdna/kdna-cli@0.47.8 --help`, `npm install -g @aikdna/kdna-cli@0.47.8`, and `CLI 0.47.8 for MCP 0.9.0`.
+Published runtime coordinates: `@aikdna/kdna-mcp-server@0.9.0` / `@aikdna/kdna-cli@0.47.8` / Core `0.37.17` / Read `0.13.11` (contract `kdna.read/0.7.0-candidate`). WorkBuddy Desktop (`5.12.3`) is a GUI-only Electron runtime with no headless CLI MCP verifier; standalone stdio vectors and CLI `0.47.8` were verified locally while interactive GUI sessions remain unverified in [`docs/agent-support-matrix.json`](../../docs/agent-support-matrix.json).
 
 WorkBuddy（腾讯桌面端 Agent）原生支持 **Agent Skills** 与 **stdio MCP**。用户级配置位于 `~/.workbuddy/`（macOS / Linux）或 `%USERPROFILE%\.workbuddy\`（Windows），项目级配置位于 `<项目目录>\.workbuddy\`。
 
@@ -27,31 +27,31 @@ From a `kdna-skills` checkout, install both Skills (`kdna-loader/` with `referen
 
 ## 2. Install or Verify the Official KDNA CLI
 
-Requires **Node.js >= 22**. Choose either the npm package (recommended for `0.47.7` authoring & reading) or the checkout's offline vendored graph (powers local MCP `0.9.0` candidate / CLI `0.47.8` — published npm baseline remains `0.8.11`):
+Requires **Node.js >= 22**. Choose either the published npm package (`@aikdna/kdna-cli@0.47.8`) or the checkout's offline vendored graph (`CLI 0.47.8 for MCP 0.9.0`):
 
 ```sh
 # Option A — macOS / Linux npm (add --registry=https://registry.npmmirror.com only on CN timeout)
-npx -y @aikdna/kdna-cli@0.47.7 --help
+npx -y @aikdna/kdna-cli@0.47.8 --help
 # or install globally:
-npm install -g @aikdna/kdna-cli@0.47.7
+npm install -g @aikdna/kdna-cli@0.47.8
 
-# Option B — Offline verified read-only graph inside this kdna-skills checkout (CLI 0.47.8 for local MCP 0.9.0 candidate)
+# Option B — Offline verified read-only graph inside this kdna-skills checkout (CLI 0.47.8 for MCP 0.9.0)
 bash install-cli.sh
 ```
 
 Windows PowerShell（若直连 npm 超时可追加 `--registry=https://registry.npmmirror.com`）：
 
 ```powershell
-npx.cmd -y @aikdna/kdna-cli@0.47.7 --help
+npx.cmd -y @aikdna/kdna-cli@0.47.8 --help
 # 全局安装：
-npm install -g @aikdna/kdna-cli@0.47.7
+npm install -g @aikdna/kdna-cli@0.47.8
 # 或在本仓库 mcp-server\ 内离线安装已校验依赖图：
 npm --prefix mcp-server ci --offline --ignore-scripts --omit=optional --no-audit --no-fund
 ```
 
 ## 3. Direct CLI Workflow (Recommended Default)
 
-When WorkBuddy has terminal access, use `@aikdna/kdna-cli@0.47.7` directly for the exact file the user selected:
+When WorkBuddy has terminal access, use `@aikdna/kdna-cli@0.47.8` directly for the exact file the user selected:
 
 ### Reading a `.kdna` Asset (`kdna-loader`)
 
@@ -69,9 +69,9 @@ kdna read /absolute/selected.kdna --expand-target example:<id> --allow-read --fo
 Windows PowerShell（使用 `npx.cmd` 或全局 `kdna`）：
 
 ```powershell
-npx.cmd -y @aikdna/kdna-cli@0.47.7 read "C:\Users\<you>\Documents\selected.kdna" --mode overview --budget-strategy degrade --allow-read --format human
-npx.cmd -y @aikdna/kdna-cli@0.47.7 read "C:\Users\<you>\Documents\selected.kdna" --mode catalog --allow-read --format human
-npx.cmd -y @aikdna/kdna-cli@0.47.7 read "C:\Users\<you>\Documents\selected.kdna" --mode exact_selection --judgment-id <id-1>,<id-2> --allow-read --format human
+npx.cmd -y @aikdna/kdna-cli@0.47.8 read "C:\Users\<you>\Documents\selected.kdna" --mode overview --budget-strategy degrade --allow-read --format human
+npx.cmd -y @aikdna/kdna-cli@0.47.8 read "C:\Users\<you>\Documents\selected.kdna" --mode catalog --allow-read --format human
+npx.cmd -y @aikdna/kdna-cli@0.47.8 read "C:\Users\<you>\Documents\selected.kdna" --mode exact_selection --judgment-id <id-1>,<id-2> --allow-read --format human
 ```
 
 - Use `--mode overview` for whole-asset/meta questions, or read `catalog` first and select only the 1–5 judgment IDs relevant to the current task (`0` is valid when none apply).
@@ -115,7 +115,7 @@ When you prefer an operator-bound stdio MCP session scoped to explicit local `.k
         "command": "npx.cmd",
         "args": [
           "-y",
-          "@aikdna/kdna-mcp-server@0.8.11",
+          "@aikdna/kdna-mcp-server@0.9.0",
           "--asset",
           "C:\\Users\\<you>\\Documents\\selected.kdna",
           "--allow-read"
@@ -149,11 +149,11 @@ When you prefer an operator-bound stdio MCP session scoped to explicit local `.k
 
 ### MCP Boundaries and Presentation Modes
 
-No model-supplied path or initialize approval can create a binding. Do not let the model rewrite launch arguments or automatically pick files. Overlapping parallel calls queue safely per bound asset session with per-request isolation. Read `kdna.catalog` once, then request the task's required `judgment_ids` together in one `kdna.read` with an explicit budget. Expand only using an actual issued handle when the task needs that detail. `kdna.inspect` is technical only. `kdna.cancel` ends further use and closes the binding; switching assets requires a new operator-controlled launch, while atomic replacements of an already-bound `--asset` via `kdna activate` hot-refresh safely via `kdna.reload` / `resources/subscribe` (`notifications/resources/updated`; 0.9.0 candidate — unpublished to npm) and invalidate prior-generation handles.
+No model-supplied path or initialize approval can create a binding. Do not let the model rewrite launch arguments or automatically pick files. Overlapping parallel calls queue safely per bound asset session with per-request isolation. Read `kdna.catalog` once, then request the task's required `judgment_ids` together in one `kdna.read` with an explicit budget. Expand only using an actual issued handle when the task needs that detail. `kdna.inspect` is technical only. `kdna.cancel` ends further use and closes the binding; switching assets requires a new operator-controlled launch, while atomic replacements of an already-bound `--asset` via `kdna activate` hot-refresh safely via `kdna.reload` / `resources/subscribe` (`notifications/resources/updated`) and invalidate prior-generation handles.
 
-The server also advertises read-only MCP `resources` (`kdna://asset/<asset_id>/overview`, `kdna://asset/<asset_id>/catalog`), read-only `kdna.diff`, and non-destructive `kdna.propose` (`auto_apply_allowed: false`; writes `.proposal.json` only when `--proposal-out-dir` was explicitly configured at startup). **Status: `resources`, `kdna.diff`, `kdna.propose`, and `--proposal-out-dir` are a 0.9.0 candidate — unpublished to npm; the published MCP 0.8.11 tarball does not include them.**
+Published `@aikdna/kdna-mcp-server@0.9.0` advertises read-only MCP `resources` (`kdna://asset/<asset_id>/overview`, `kdna://asset/<asset_id>/catalog`), read-only `kdna.diff`, `kdna.reload`, and non-destructive `kdna.propose` (`auto_apply_allowed: false`; writes `.proposal.json` only when `--proposal-out-dir` was explicitly configured at startup). This checkout also prepends a 1-sentence `Reality > File` precedence notice on default model-facing read views ahead of the next patch release.
 
-For `kdna.catalog`, `kdna.read` and `kdna.expand`, omitted `presentation` returns the installed Read package's body view (authored content plus one fingerprint, supporting optional `budget_strategy: "degrade"`); for whole-asset/meta questions use `kdna.overview` or `kdna.overview_all`; when Read cannot project, the default is the complete official envelope, and an explicit `presentation: "body"` is refused. Explicit `presentation: "task"` requires `view_budget_bytes` in addition to the unchanged official `budget_bytes`; full and body reject the view budget. Task mode supplies the adapter's `kdna.mcp.task-presentation/0.1.0` representation: read all canonical content, states, `verification_summary` and external `content_aliases`; do not treat alias placeholders as missing author content. Expand accepts exactly one of `handle`, `handle_ref`, `handle_id`, or `expand_target` (with optional `asset_id` and `artifact_digest`). `kdna.audit` accepts only `audit_ref` and `budget_bytes` to retrieve one exact past full result; it adds no read permission or fresh verification. References are bound to the same live process/snapshot/asset/tuple/Host epoch and expire within 60 seconds, no later than the original expiry for short handles. See [presentation and capacity details](../../mcp-server/README.md#optional-task-presentation-and-exact-audit). Named Host delivery and semantic adoption on this Host remain unassessed in [`docs/agent-support-matrix.json`](../../docs/agent-support-matrix.json).
+For `kdna.catalog`, `kdna.read` and `kdna.expand`, omitted `presentation` returns the installed Read package's body view (authored content plus one fingerprint, supporting optional `budget_strategy: "degrade"`); for whole-asset/meta questions use `kdna.overview` or `kdna.overview_all`; when Read cannot project, the default is the complete official envelope, and an explicit `presentation: "body"` is refused. Explicit `presentation: "task"` requires `view_budget_bytes` in addition to the unchanged official `budget_bytes`; full and body reject the view budget. Task mode supplies the adapter's `kdna.mcp.task-presentation/0.1.0` representation: read all canonical content, states, `verification_summary` and external `content_aliases`; do not treat alias placeholders as missing author content. Expand accepts exactly one of `handle`, `handle_ref`, `handle_id`, or `expand_target` (with optional `asset_id` and `artifact_digest`). `kdna.audit` accepts only `audit_ref` and `budget_bytes` to retrieve one exact past full result; it adds no read permission or fresh verification. References are bound to the same live process/snapshot/asset/tuple/Host epoch and expire within 60 seconds, no later than the original expiry for short handles. See [presentation and capacity details](../../mcp-server/README.md#optional-task-presentation-and-exact-audit). Interactive WorkBuddy Desktop GUI MCP startup and model turns remain unverified in [`docs/agent-support-matrix.json`](../../docs/agent-support-matrix.json).
 
 ## 5. Cross-Platform Lifecycle Hooks & `kdna.lock` (Zero-Bash)
 

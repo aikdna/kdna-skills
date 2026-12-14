@@ -4,7 +4,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "@aikdna/kdna-mcp-server@0.8.11",
+        "@aikdna/kdna-mcp-server@0.9.0",
         "--asset",
         "/absolute/selected.kdna",
         "--allow-read"
