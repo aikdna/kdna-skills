@@ -5,8 +5,26 @@ const path = require("node:path");
 const assert = require("node:assert/strict");
 const ROOT = path.resolve(__dirname, "..");
 const tools = ["kdna.binding-status", "kdna.inspect", "kdna.overview", "kdna.overview_all", "kdna.catalog", "kdna.catalog_all", "kdna.read", "kdna.expand", "kdna.audit", "kdna.diff", "kdna.propose", "kdna.reload", "kdna.cancel"];
-const runtime = {"mcp":"0.9.0","cli":"0.47.8","core":"0.37.17","read":"0.13.11","read_contract":"kdna.read/0.7.0-candidate","private":false,"publication":"candidate_unpublished","publication_scope":"Release candidate @aikdna/kdna-mcp-server@0.9.0 (0.9.0 candidate — unpublished to npm) pins exact published npm companions CLI 0.47.8, Core 0.37.17, and Read 0.13.11. Same-minor forward compatibility keeps the runtime guard accepting CLI 0.47.8+ (MIN_RUNTIME_VERSIONS.cli stays 0.47.7); CLI 0.48.0 remains excluded. Published companion CLI 0.47.8 is live on npm while the published MCP baseline remains 0.8.11 until 0.9.0 ships. The local source checkout also adds the 0.9.0-candidate kdna.diff, kdna.propose, kdna.reload, and MCP resources capabilities."};
-const expectedLocalVerification = {"date":"2026-12-02","node_version":"22.22.3","mcp_version":"0.8.6","cli_version":"0.47.1","assets_exercised":["kdna-whitepaper-1.0.2.en.kdna","kdna-whitepaper-1.0.2.zh-CN.kdna"],"stdio_tools_verified":["kdna.binding-status","kdna.inspect","kdna.catalog","kdna.catalog_all","kdna.read","kdna.cancel"],"skill_installer_verified":true,"scope":"Local stdio MCP server, direct CLI 0.47.1 read/inspect/validate, and install.sh skill placement verified; named interactive Host UI behavior remains governed by separate Host observations."};
+const runtime = {
+  mcp: "0.9.0",
+  cli: "0.47.8",
+  core: "0.37.17",
+  read: "0.13.11",
+  read_contract: "kdna.read/0.7.0-candidate",
+  private: false,
+  publication: "published",
+  publication_scope: "Published @aikdna/kdna-mcp-server@0.9.0 pins exact published npm companions CLI 0.47.8, Core 0.37.17, and Read 0.13.11 (kdna.read/0.7.0-candidate). Same-minor forward compatibility keeps the runtime guard accepting CLI 0.47.8+ (MIN_RUNTIME_VERSIONS.cli stays 0.47.7); CLI 0.48.0 remains excluded. Published MCP 0.9.0 includes kdna.diff, kdna.propose, kdna.reload, and read-only MCP resources; this local source checkout additionally includes the default Reality > File precedence notice ahead of the next patch release.",
+};
+const expectedLocalVerification = {
+  date: "2026-12-15",
+  node_version: "26.5.0",
+  mcp_version: "0.9.0",
+  cli_version: "0.47.8",
+  assets_exercised: ["graph-cross.kdna"],
+  stdio_tools_verified: tools,
+  skill_installer_verified: true,
+  scope: "Local stdio MCP 0.9.0 server (including default Reality > File precedence notice), direct CLI 0.47.8 read/inspect/validate, and cross-platform skill placement verified; named interactive Host model-turn behavior remains governed by separate Host observations.",
+};
 const binding = {control_channel:"operator_or_trusted_launcher_OS_argv",model_tools_can_bind:false,initialize_can_bind:false,finite_assets:"bounded_explicit_argv_allowlist",max_finite_assets:16,directory_scanning:false,persistent_permission:false,transport:"local_stdio_only"};
 const dimensions = {"named_host_delivery":"observed_codex_cli_full_and_task_cases_only","semantic_adoption":"observed_codex_cli_full_and_task_cases_only","task_presentation_named_host_delivery":"observed_codex_cli_task_case_only","task_presentation_semantic_adoption":"observed_codex_cli_task_case_only","audit_named_model_use":"not_run","real_human_acceptance":"not_run"};
 const codexObservation = {"date":"2026-10-11","host":"Codex CLI","host_version":"0.154.0","model":"not_separately_recorded","input":"one synthetic native public asset","task":"apply project-update judgments while retaining uncertainty and action limits","tools":["kdna.binding-status","kdna.catalog","kdna.read","kdna.read","kdna.cancel"],"result":"two ready reads from one catalog snapshot; task answer used the judgments; binding closed; exit 0","installation":"retained verified offline archive graph; not public registry cold acquisition","startup":"temporary trusted command-line binding; no persistent global configuration edit; other execution surfaces disabled for this turn","not_run":["task presentation","kdna.audit","kdna.expand","MCP creation","Studio protection Host","Codex Desktop","Codex IDE","real human acceptance"],"certification":"none","presentation":"full","implementation_scope":"Prior full-presentation implementation; this case does not validate the task/audit extension."};
@@ -115,23 +133,101 @@ const presentation = {
 };
 const codexTaskObservation = {"date":"2026-10-11","host":"Codex CLI","host_version":"0.154.0","model":"not_separately_recorded","status":"observed_bounded_case","presentation":"task","input":"one synthetic native public asset with three selected judgments","task":"apply project-update judgments while retaining uncertainty and action limits","tools":["kdna.binding-status","kdna.catalog","kdna.read","kdna.cancel"],"selection":"one exact selection batched all three task judgments from the catalog snapshot","result":"ready read; answer applied the judgments and retained scope, undeclared method, claimed-unverified confirmation and action limits; binding closed; exit 0","verification":"inline summary retained absent signature and optional signature policy satisfied; no new verification was inferred","duplicate_ready_selection_reads":0,"audit_calls":0,"expand_calls":0,"installation":"retained verified offline archive graph; not public registry cold acquisition","startup":"temporary trusted command-line binding; no persistent global configuration edit; other execution surfaces disabled for this turn","host_truncation":"raw tool result complete and no truncation reported by the model under the configured display limits; not a general no-truncation guarantee","file_boundary":"no Host-file read attempt or success observed with other execution surfaces disabled in this case","not_run":["kdna.audit named model use","kdna.expand","MCP creation","Studio protection Host","Codex Desktop","Codex IDE","other Host brands","real human acceptance"],"certification":"none","token_fee_comparison":"not established"};
 const codexTruncationObservation = {"date":"2026-10-11","host":"Codex CLI","host_version":"0.154.0","model":"not_separately_recorded","status":"observed_host_truncation_stop_case","presentation":"task","condition":"deliberately constrained Host display budget","catalog":"complete MCP catalog event was truncated in Host presentation","followup_read":"automatic approval rejected one follow-up read before MCP dispatch; its parameters also lacked the required strict selection shape","result":"model cancelled the binding and stopped without inventing judgment content; no shell or Host-file read observed","not_established":["successful reading after Host truncation","named-model audit retrieval","reproduction of an external OpenCode experiment","general Host certification"]};
-const evidenceScope = "This matrix covers named MCP Host routes. The frozen prior full-presentation case and a separate task-presentation case each cover one synthetic native public task on Codex CLI 0.154.0. A separate forced-truncation case records stopping, not successful continuation. Named-model audit use, other Hosts and direct CLI authoring retain separate scope. Guide availability is not certification.";
+const expectedHostVerifications = {
+  "claude-code": {
+    support: "observed_local_mcp_handshake",
+    runtime_verification: {
+      date: "2026-12-15",
+      host: "Claude Code",
+      host_version: "2.1.301",
+      runtime_tested: { mcp: "0.9.0", cli: "0.47.8", node: "26.5.0" },
+      status: "mcp_stdio_connected",
+      config_surface_tested: "isolated CLAUDE_CONFIG_DIR via claude mcp add -s user kdna -- <node> kdna-mcp.mjs --asset <fixture> --allow-read, plus project .mcp.json discovery",
+      result: "claude mcp list and claude mcp get kdna reported Connected against local MCP 0.9.0 stdio server; project .mcp.json reported Pending approval until operator approval; direct CLI 0.47.8 catalog read exited 0",
+      interactive_model_turn_run: false,
+      not_run: ["interactive LLM tool-call turn", "semantic adoption", "kdna.audit named model use", "Claude Code desktop hooks runtime", "real human acceptance"],
+      certification: "none",
+    },
+  },
+  opencode: {
+    support: "observed_local_config_registration",
+    runtime_verification: {
+      date: "2026-12-15",
+      host: "OpenCode CLI",
+      host_version: "2.5.1",
+      runtime_tested: { mcp: "0.9.0", cli: "0.47.8", node: "26.5.0" },
+      status: "config_registered_standalone_list_empty",
+      config_surface_tested: "isolated HOME via opencode mcp add (--global and project), opencode debug config --standalone, and opencode mcp list --standalone",
+      result: "opencode mcp add exited 0 and wrote opencode.json using mcp.servers.kdna (parsed by opencode debug config --standalone); opencode mcp list timed out waiting on background serve --service in isolated HOME and opencode mcp list --standalone exited 0 reporting 'No MCP servers configured'; standalone MCP 0.9.0 stdio vector and direct CLI 0.47.8 catalog read exited 0",
+      interactive_model_turn_run: false,
+      not_run: ["live MCP stdio handshake inside OpenCode host session", "interactive LLM tool-call turn", "semantic adoption", "real human acceptance"],
+      certification: "none",
+    },
+  },
+  cursor: {
+    support: "observed_local_mcp_handshake",
+    runtime_verification: {
+      date: "2026-12-15",
+      host: "Cursor Agent CLI",
+      host_version: "2025.08.22-82fb571",
+      runtime_tested: { mcp: "0.9.0", cli: "0.47.8", node: "26.5.0" },
+      status: "mcp_stdio_tools_listed",
+      config_surface_tested: "isolated workspace .cursor/mcp.json with cursor mcp list-tools kdna",
+      tools_listed_count: 13,
+      result: "cursor mcp list-tools kdna connected live to local MCP 0.9.0 stdio and enumerated all 13 advertised tools (including kdna.diff, kdna.propose, and kdna.reload); direct CLI 0.47.8 catalog read exited 0",
+      interactive_model_turn_run: false,
+      not_run: ["interactive LLM tool-call turn", "semantic adoption", "Cursor Desktop IDE UI hooks", "kdna.audit named model use", "real human acceptance"],
+      certification: "none",
+    },
+  },
+  antigravity: {
+    support: "observed_local_config_registration",
+    runtime_verification: {
+      date: "2026-12-15",
+      host: "Antigravity CLI (agy)",
+      host_version: "1.5.30",
+      runtime_tested: { mcp: "0.9.0", cli: "0.47.8", node: "26.5.0" },
+      status: "config_registered_headless_rpc_unavailable",
+      config_surface_tested: "isolated HOME via agy mcp add kdna -- <node> kdna-mcp.mjs --asset <fixture> --allow-read and agy mcp list",
+      result: "agy mcp add registered kdna into .gemini/config/mcp_config.json and agy mcp list reported stdio enabled; agy mcp list does not execute a headless MCP initialize/tools/list probe; standalone MCP 0.9.0 stdio vector and direct CLI 0.47.8 catalog read exited 0",
+      interactive_model_turn_run: false,
+      not_run: ["headless MCP stdio handshake via agy host process", "interactive LLM tool-call turn", "semantic adoption", "real human acceptance"],
+      certification: "none",
+    },
+  },
+  workbuddy: {
+    support: "environment_unavailable_headless_gui_only",
+    runtime_verification: {
+      date: "2026-12-15",
+      host: "WorkBuddy Desktop (Electron GUI)",
+      host_version: "5.12.3",
+      runtime_tested: { mcp: "0.9.0", cli: "0.47.8", node: "26.5.0" },
+      status: "gui_only_no_headless_mcp_cli",
+      config_surface_tested: "local desktop bundle presence check plus shipped integrations/workbuddy/mcp.macos-linux.json stdio vector against MCP 0.9.0",
+      result: "Desktop Electron bundle is installed locally but ships no headless CLI MCP healthcheck binary; standalone MCP 0.9.0 stdio vector and direct CLI 0.47.8 catalog read exited 0; interactive GUI MCP loading remains unverified",
+      interactive_model_turn_run: false,
+      not_run: ["interactive WorkBuddy Desktop GUI MCP startup", "interactive LLM tool-call turn", "semantic adoption", "Windows desktop execution", "real human acceptance"],
+      certification: "none",
+    },
+  },
+};
+const evidenceScope = "This matrix separates non-LLM host runtime checks from interactive model turns. The frozen 2026-10-11 Codex CLI 0.154.0 cases remain the only observed interactive model turns (full, task, and forced-truncation stop). On 2026-12-15, non-LLM local checks verified live MCP 0.9.0 stdio connection on Claude Code 2.1.301 and 13-tool listing on Cursor Agent CLI 2025.08.22-82fb571, config registration without headless host MCP handshake on Antigravity CLI 1.5.30 and OpenCode 2.5.1, and GUI-only absence of a headless CLI verifier on WorkBuddy Desktop 5.12.3; GitHub Copilot-compatible hosts remain unassessed. Interactive model turns on non-Codex hosts, named-model audit use, external desktop hook execution, and real human acceptance remain unverified (certification: none).";
 const {verifySource} = require("../mcp-server/scripts/verify-runtime-candidates.mjs");
 function validateAgentSupport(root = ROOT, supplied) {
   const matrix = supplied ?? JSON.parse(fs.readFileSync(path.join(root,"docs/agent-support-matrix.json"),"utf8"));
   const pkg = JSON.parse(fs.readFileSync(path.join(root,"mcp-server/package.json"),"utf8"));
-  assert.equal(matrix.schema_version,12);
+  assert.equal(matrix.schema_version,13);
   assert.equal(matrix.overall_status,"local_stdio_adapter");
   assert.deepEqual(matrix.candidate_runtime,runtime);
-  // Host setup tracks the published release until the next package reaches npm.
   assert.equal(pkg.version, "0.9.0");
   assert.equal(pkg.private, undefined);
   assert.deepEqual(matrix.local_stdio_cli_verification,expectedLocalVerification);
   assert.deepEqual(matrix.tool_surface,tools); assert.deepEqual(matrix.binding,binding);
   assert.deepEqual(matrix.protocol_capabilities,{
-    release_stage:"local_next_release_0.9.0_candidate_unpublished",
-    published_baseline_mcp:"0.8.11",
-    unpublished_local_additions:["kdna.diff","kdna.propose","kdna.reload","resources"],
+    release_stage:"published_0.9.0",
+    published_baseline_mcp:"0.9.0",
+    published_0_9_0_additions:["kdna.diff","kdna.propose","kdna.reload","resources"],
+    local_unreleased_additions:["reality_precedence_header"],
     mcp_protocol_version:"2024-11-05",
     advertised:{tools:{},resources:{subscribe:true,listChanged:true}},
     resource_uris:["kdna://asset/<asset_id>/overview","kdna://asset/<asset_id>/catalog","kdna://slot/<slot_index>/overview","kdna://slot/<slot_index>/catalog"],
@@ -143,14 +239,28 @@ function validateAgentSupport(root = ROOT, supplied) {
   assert.deepEqual(matrix.lifecycle_hooks,{
     runner:"scripts/kdna-agent-hook.mjs",
     runtime:"pure_nodejs_zero_bash",
-    events:["session-start","pre-tool-use","stop"],
+    events:["session-start","pre-tool-use","stop","verify-evidence"],
     lockfile:"kdna.lock",
+    lock_schemas:["kdna.lock/1.0.0","kdna.lock/1.1.0"],
+    evidence_receipt_schema:"kdna.evidence-receipt/0.1",
+    recipes:[
+      "integrations/claude-code/hooks.json",
+      "integrations/codex/hooks-recipe.json",
+      "integrations/opencode/hooks-recipe.json",
+      "integrations/kdna-work/coworker-hooks.json",
+      "integrations/git-hooks/pre-push"
+    ],
     action_authorized:false,
     local_unit_tests_verified:true,
     external_desktop_host_hooks_verified:false,
-    note:"Local pure-Node hook runner and stdio resource/proposal/diff/reload behavior verified locally; pre-tool-use --strict fails closed (exit 2) on absent or invalid kdna.lock, on entries missing artifact_digest/sha256 (lock_invalid), and on missing or digest-mismatched asset bytes, while reminder-only mode still exits 0. External desktop Host hook execution and MCP resource subscription UI remain unverified on external Hosts."
+    note:"Local pure-Node hook runner supports kdna.lock/1.0.0 and kdna.lock/1.1.0 (layers[], hard_floor) plus kdna.evidence-receipt/0.1 (verify-evidence and pre-tool-use --strict fail closed with exit 2 and KDNA_EVIDENCE_STALE_HEAD on HEAD/worktree/digest/age drift, and with KDNA_LOCK_INVALID_SCHEMA / KDNA_LOCK_MISSING_DIGEST / missing_asset / digest_mismatch on invalid locks), paired with 5 Class 1 deterministic native hook recipes. External desktop Host hook execution remains unverified."
   });
-  if (fs.existsSync(path.join(root,"scripts"))) assert.ok(fs.statSync(path.join(root,matrix.lifecycle_hooks.runner)).isFile());
+  if (fs.existsSync(path.join(root,"scripts"))) {
+    assert.ok(fs.statSync(path.join(root,matrix.lifecycle_hooks.runner)).isFile());
+    for (const recipe of matrix.lifecycle_hooks.recipes) {
+      assert.ok(fs.statSync(path.join(root, recipe)).isFile(), `missing recipe ${recipe}`);
+    }
+  }
   assert.deepEqual(matrix.evidence_dimensions,dimensions);
   assert.deepEqual(matrix.presentation,presentation);
   assert.equal(matrix.evidence_scope,evidenceScope);
@@ -170,8 +280,19 @@ function validateAgentSupport(root = ROOT, supplied) {
       assert.deepEqual(agent.observation,codexObservation);
       assert.deepEqual(agent.task_observation,codexTaskObservation);
       assert.deepEqual(agent.truncation_observation,codexTruncationObservation);
+      assert.equal(Object.hasOwn(agent,"runtime_verification"),false);
+    } else if (Object.hasOwn(expectedHostVerifications, agent.id)) {
+      const expected = expectedHostVerifications[agent.id];
+      assert.equal(agent.support, expected.support);
+      assert.deepEqual(agent.runtime_verification, expected.runtime_verification);
+      assert.equal(agent.runtime_verification.interactive_model_turn_run, false);
+      assert.equal(agent.runtime_verification.certification, "none");
+      assert.equal(Object.hasOwn(agent,"observation"),false);
+      assert.equal(Object.hasOwn(agent,"task_observation"),false);
+      assert.equal(Object.hasOwn(agent,"truncation_observation"),false);
     } else {
       assert.equal(agent.support,"unassessed");
+      assert.equal(Object.hasOwn(agent,"runtime_verification"),false);
       assert.equal(Object.hasOwn(agent,"observation"),false);
       assert.equal(Object.hasOwn(agent,"task_observation"),false);
       assert.equal(Object.hasOwn(agent,"truncation_observation"),false);
@@ -189,14 +310,16 @@ function validateAgentSupport(root = ROOT, supplied) {
       `CLI ${runtime.cli} for MCP ${runtime.mcp}`,
     ]) assert.ok(guide.includes(example), agent.guide + ": stale installation example " + example);
     for (const token of ["presentation", "view_budget_bytes", "content_aliases", "handle_ref", "kdna.audit", "audit_ref"]) assert.ok(guide.includes(token),agent.guide + ": missing " + token);
-    assert.doesNotMatch(guide,/NOT_RUN/); return {id:agent.id,guide:agent.guide,vector};
+    assert.doesNotMatch(guide,/NOT_RUN/);
+    assert.doesNotMatch(guide,/unpublished to npm/i, agent.guide + ": stale unpublished header");
+    return {id:agent.id,guide:agent.guide,vector};
   });
   const loader=fs.readFileSync(path.join(root,"kdna-loader/SKILL.md"),"utf8");
   assert.match(loader, /^---\n[\s\S]*?\bname:\s*kdna-loader\b[\s\S]*?\bversion:\s*0\.47\.7\b[\s\S]*?\bcli_target:\s*"?@aikdna\/kdna-cli@0\.47\.7"?[\s\S]*?\n---/);
   for (const token of ["argv","mandatory","not_evaluated","kdna.cancel","--session --allow-read","--asset-password-file"]) assert.ok(loader.includes(token),token);
   const contract=fs.readFileSync(path.join(root,"docs/KDNA_LOADER_CONTRACT.md"),"utf8");
   assert.match(contract,/not a second public/);
-  return {status:"SOURCE_AND_GUIDE_STRUCTURE_VALID",runtime,tools,source,guide_vectors:vectors,proof_limit:"Source archives, graph and guide structure only; actual process tests run separately. Separate bounded Codex CLI full and task cases are recorded; forced truncation establishes stopping only. Named-model audit use, other Hosts, routes and human acceptance remain unassessed."};
+  return {status:"SOURCE_AND_GUIDE_STRUCTURE_VALID",runtime,tools,source,guide_vectors:vectors,proof_limit:"Source archives, graph, guide structure, and non-LLM local host runtime checks only; actual process tests run separately. Separate bounded Codex CLI full and task cases remain the only observed interactive model turns; forced truncation establishes stopping only. Named-model audit use, non-Codex interactive turns, external desktop hook execution, and human acceptance remain unverified."};
 }
 module.exports={validateAgentSupport};
 if(require.main===module) {

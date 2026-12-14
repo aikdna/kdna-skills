@@ -1,5 +1,5 @@
 {
-  "schema_version": 12,
+  "schema_version": 13,
   "loader_skill": "kdna-loader/SKILL.md",
   "mcp_server": "mcp-server/",
   "overall_status": "local_stdio_adapter",
@@ -10,8 +10,8 @@
     "read": "0.13.11",
     "read_contract": "kdna.read/0.7.0-candidate",
     "private": false,
-    "publication": "candidate_unpublished",
-    "publication_scope": "Release candidate @aikdna/kdna-mcp-server@0.9.0 (0.9.0 candidate — unpublished to npm) pins exact published npm companions CLI 0.47.8, Core 0.37.17, and Read 0.13.11. Same-minor forward compatibility keeps the runtime guard accepting CLI 0.47.8+ (MIN_RUNTIME_VERSIONS.cli stays 0.47.7); CLI 0.48.0 remains excluded. Published companion CLI 0.47.8 is live on npm while the published MCP baseline remains 0.8.11 until 0.9.0 ships. The local source checkout also adds the 0.9.0-candidate kdna.diff, kdna.propose, kdna.reload, and MCP resources capabilities."
+    "publication": "published",
+    "publication_scope": "Published @aikdna/kdna-mcp-server@0.9.0 pins exact published npm companions CLI 0.47.8, Core 0.37.17, and Read 0.13.11 (kdna.read/0.7.0-candidate). Same-minor forward compatibility keeps the runtime guard accepting CLI 0.47.8+ (MIN_RUNTIME_VERSIONS.cli stays 0.47.7); CLI 0.48.0 remains excluded. Published MCP 0.9.0 includes kdna.diff, kdna.propose, kdna.reload, and read-only MCP resources; this local source checkout additionally includes the default Reality > File precedence notice ahead of the next patch release."
   },
   "tool_surface": [
     "kdna.binding-status",
@@ -145,26 +145,92 @@
     {
       "id": "claude-code",
       "name": "Claude Code",
-      "support": "unassessed",
+      "support": "observed_local_mcp_handshake",
       "adapter": "operator_bound_local_stdio",
       "skill_path": "~/.claude/skills/kdna-loader/",
-      "guide": "integrations/claude-code/README.md"
+      "guide": "integrations/claude-code/README.md",
+      "runtime_verification": {
+        "date": "2026-12-15",
+        "host": "Claude Code",
+        "host_version": "2.1.301",
+        "runtime_tested": {
+          "mcp": "0.9.0",
+          "cli": "0.47.8",
+          "node": "26.5.0"
+        },
+        "status": "mcp_stdio_connected",
+        "config_surface_tested": "isolated CLAUDE_CONFIG_DIR via claude mcp add -s user kdna -- <node> kdna-mcp.mjs --asset <fixture> --allow-read, plus project .mcp.json discovery",
+        "result": "claude mcp list and claude mcp get kdna reported Connected against local MCP 0.9.0 stdio server; project .mcp.json reported Pending approval until operator approval; direct CLI 0.47.8 catalog read exited 0",
+        "interactive_model_turn_run": false,
+        "not_run": [
+          "interactive LLM tool-call turn",
+          "semantic adoption",
+          "kdna.audit named model use",
+          "Claude Code desktop hooks runtime",
+          "real human acceptance"
+        ],
+        "certification": "none"
+      }
     },
     {
       "id": "opencode",
       "name": "OpenCode",
-      "support": "unassessed",
+      "support": "observed_local_config_registration",
       "adapter": "operator_bound_local_stdio",
       "skill_path": "~/.agents/skills/kdna-loader/",
-      "guide": "integrations/opencode/README.md"
+      "guide": "integrations/opencode/README.md",
+      "runtime_verification": {
+        "date": "2026-12-15",
+        "host": "OpenCode CLI",
+        "host_version": "2.5.1",
+        "runtime_tested": {
+          "mcp": "0.9.0",
+          "cli": "0.47.8",
+          "node": "26.5.0"
+        },
+        "status": "config_registered_standalone_list_empty",
+        "config_surface_tested": "isolated HOME via opencode mcp add (--global and project), opencode debug config --standalone, and opencode mcp list --standalone",
+        "result": "opencode mcp add exited 0 and wrote opencode.json using mcp.servers.kdna (parsed by opencode debug config --standalone); opencode mcp list timed out waiting on background serve --service in isolated HOME and opencode mcp list --standalone exited 0 reporting 'No MCP servers configured'; standalone MCP 0.9.0 stdio vector and direct CLI 0.47.8 catalog read exited 0",
+        "interactive_model_turn_run": false,
+        "not_run": [
+          "live MCP stdio handshake inside OpenCode host session",
+          "interactive LLM tool-call turn",
+          "semantic adoption",
+          "real human acceptance"
+        ],
+        "certification": "none"
+      }
     },
     {
       "id": "cursor",
       "name": "Cursor",
-      "support": "unassessed",
+      "support": "observed_local_mcp_handshake",
       "adapter": "operator_bound_local_stdio",
       "skill_path": "~/.cursor/skills/kdna-loader/",
-      "guide": "integrations/cursor/README.md"
+      "guide": "integrations/cursor/README.md",
+      "runtime_verification": {
+        "date": "2026-12-15",
+        "host": "Cursor Agent CLI",
+        "host_version": "2025.08.22-82fb571",
+        "runtime_tested": {
+          "mcp": "0.9.0",
+          "cli": "0.47.8",
+          "node": "26.5.0"
+        },
+        "status": "mcp_stdio_tools_listed",
+        "config_surface_tested": "isolated workspace .cursor/mcp.json with cursor mcp list-tools kdna",
+        "tools_listed_count": 13,
+        "result": "cursor mcp list-tools kdna connected live to local MCP 0.9.0 stdio and enumerated all 13 advertised tools (including kdna.diff, kdna.propose, and kdna.reload); direct CLI 0.47.8 catalog read exited 0",
+        "interactive_model_turn_run": false,
+        "not_run": [
+          "interactive LLM tool-call turn",
+          "semantic adoption",
+          "Cursor Desktop IDE UI hooks",
+          "kdna.audit named model use",
+          "real human acceptance"
+        ],
+        "certification": "none"
+      }
     },
     {
       "id": "copilot-compatible",
@@ -177,18 +243,61 @@
     {
       "id": "antigravity",
       "name": "Antigravity",
-      "support": "unassessed",
+      "support": "observed_local_config_registration",
       "adapter": "operator_bound_local_stdio",
       "skill_path": "~/.gemini/antigravity/skills/kdna-loader/",
-      "guide": "integrations/antigravity/README.md"
+      "guide": "integrations/antigravity/README.md",
+      "runtime_verification": {
+        "date": "2026-12-15",
+        "host": "Antigravity CLI (agy)",
+        "host_version": "1.5.30",
+        "runtime_tested": {
+          "mcp": "0.9.0",
+          "cli": "0.47.8",
+          "node": "26.5.0"
+        },
+        "status": "config_registered_headless_rpc_unavailable",
+        "config_surface_tested": "isolated HOME via agy mcp add kdna -- <node> kdna-mcp.mjs --asset <fixture> --allow-read and agy mcp list",
+        "result": "agy mcp add registered kdna into .gemini/config/mcp_config.json and agy mcp list reported stdio enabled; agy mcp list does not execute a headless MCP initialize/tools/list probe; standalone MCP 0.9.0 stdio vector and direct CLI 0.47.8 catalog read exited 0",
+        "interactive_model_turn_run": false,
+        "not_run": [
+          "headless MCP stdio handshake via agy host process",
+          "interactive LLM tool-call turn",
+          "semantic adoption",
+          "real human acceptance"
+        ],
+        "certification": "none"
+      }
     },
     {
       "id": "workbuddy",
       "name": "WorkBuddy",
-      "support": "unassessed",
+      "support": "environment_unavailable_headless_gui_only",
       "adapter": "operator_bound_local_stdio",
       "skill_path": "~/.workbuddy/skills/kdna-loader/",
-      "guide": "integrations/workbuddy/README.md"
+      "guide": "integrations/workbuddy/README.md",
+      "runtime_verification": {
+        "date": "2026-12-15",
+        "host": "WorkBuddy Desktop (Electron GUI)",
+        "host_version": "5.12.3",
+        "runtime_tested": {
+          "mcp": "0.9.0",
+          "cli": "0.47.8",
+          "node": "26.5.0"
+        },
+        "status": "gui_only_no_headless_mcp_cli",
+        "config_surface_tested": "local desktop bundle presence check plus shipped integrations/workbuddy/mcp.macos-linux.json stdio vector against MCP 0.9.0",
+        "result": "Desktop Electron bundle is installed locally but ships no headless CLI MCP healthcheck binary; standalone MCP 0.9.0 stdio vector and direct CLI 0.47.8 catalog read exited 0; interactive GUI MCP loading remains unverified",
+        "interactive_model_turn_run": false,
+        "not_run": [
+          "interactive WorkBuddy Desktop GUI MCP startup",
+          "interactive LLM tool-call turn",
+          "semantic adoption",
+          "Windows desktop execution",
+          "real human acceptance"
+        ],
+        "certification": "none"
+      }
     }
   ],
   "validation": {
@@ -196,7 +305,7 @@
     "direct_cli": "mcp-server/test/explicit-cli-flow.test.mjs",
     "packed_stdio": "mcp-server/test/packed-consumer.test.mjs"
   },
-  "evidence_scope": "This matrix covers named MCP Host routes. The frozen prior full-presentation case and a separate task-presentation case each cover one synthetic native public task on Codex CLI 0.154.0. A separate forced-truncation case records stopping, not successful continuation. Named-model audit use, other Hosts and direct CLI authoring retain separate scope. Guide availability is not certification.",
+  "evidence_scope": "This matrix separates non-LLM host runtime checks from interactive model turns. The frozen 2026-10-11 Codex CLI 0.154.0 cases remain the only observed interactive model turns (full, task, and forced-truncation stop). On 2026-12-15, non-LLM local checks verified live MCP 0.9.0 stdio connection on Claude Code 2.1.301 and 13-tool listing on Cursor Agent CLI 2025.08.22-82fb571, config registration without headless host MCP handshake on Antigravity CLI 1.5.30 and OpenCode 2.5.1, and GUI-only absence of a headless CLI verifier on WorkBuddy Desktop 5.12.3; GitHub Copilot-compatible hosts remain unassessed. Interactive model turns on non-Codex hosts, named-model audit use, external desktop hook execution, and real human acceptance remain unverified (certification: none).",
   "presentation": {
     "default": "body",
     "choices": [
@@ -301,33 +410,42 @@
     }
   },
   "local_stdio_cli_verification": {
-    "date": "2026-12-02",
-    "node_version": "22.22.3",
-    "mcp_version": "0.8.6",
-    "cli_version": "0.47.1",
+    "date": "2026-12-15",
+    "node_version": "26.5.0",
+    "mcp_version": "0.9.0",
+    "cli_version": "0.47.8",
     "assets_exercised": [
-      "kdna-whitepaper-1.0.2.en.kdna",
-      "kdna-whitepaper-1.0.2.zh-CN.kdna"
+      "graph-cross.kdna"
     ],
     "stdio_tools_verified": [
       "kdna.binding-status",
       "kdna.inspect",
+      "kdna.overview",
+      "kdna.overview_all",
       "kdna.catalog",
       "kdna.catalog_all",
       "kdna.read",
+      "kdna.expand",
+      "kdna.audit",
+      "kdna.diff",
+      "kdna.propose",
+      "kdna.reload",
       "kdna.cancel"
     ],
     "skill_installer_verified": true,
-    "scope": "Local stdio MCP server, direct CLI 0.47.1 read/inspect/validate, and install.sh skill placement verified; named interactive Host UI behavior remains governed by separate Host observations."
+    "scope": "Local stdio MCP 0.9.0 server (including default Reality > File precedence notice), direct CLI 0.47.8 read/inspect/validate, and cross-platform skill placement verified; named interactive Host model-turn behavior remains governed by separate Host observations."
   },
   "protocol_capabilities": {
-    "release_stage": "local_next_release_0.9.0_candidate_unpublished",
-    "published_baseline_mcp": "0.8.11",
-    "unpublished_local_additions": [
+    "release_stage": "published_0.9.0",
+    "published_baseline_mcp": "0.9.0",
+    "published_0_9_0_additions": [
       "kdna.diff",
       "kdna.propose",
       "kdna.reload",
       "resources"
+    ],
+    "local_unreleased_additions": [
+      "reality_precedence_header"
     ],
     "mcp_protocol_version": "2024-11-05",
     "advertised": {
@@ -354,12 +472,25 @@
     "events": [
       "session-start",
       "pre-tool-use",
-      "stop"
+      "stop",
+      "verify-evidence"
     ],
     "lockfile": "kdna.lock",
+    "lock_schemas": [
+      "kdna.lock/1.0.0",
+      "kdna.lock/1.1.0"
+    ],
+    "evidence_receipt_schema": "kdna.evidence-receipt/0.1",
+    "recipes": [
+      "integrations/claude-code/hooks.json",
+      "integrations/codex/hooks-recipe.json",
+      "integrations/opencode/hooks-recipe.json",
+      "integrations/kdna-work/coworker-hooks.json",
+      "integrations/git-hooks/pre-push"
+    ],
     "action_authorized": false,
     "local_unit_tests_verified": true,
     "external_desktop_host_hooks_verified": false,
-    "note": "Local pure-Node hook runner and stdio resource/proposal/diff/reload behavior verified locally; pre-tool-use --strict fails closed (exit 2) on absent or invalid kdna.lock, on entries missing artifact_digest/sha256 (lock_invalid), and on missing or digest-mismatched asset bytes, while reminder-only mode still exits 0. External desktop Host hook execution and MCP resource subscription UI remain unverified on external Hosts."
+    "note": "Local pure-Node hook runner supports kdna.lock/1.0.0 and kdna.lock/1.1.0 (layers[], hard_floor) plus kdna.evidence-receipt/0.1 (verify-evidence and pre-tool-use --strict fail closed with exit 2 and KDNA_EVIDENCE_STALE_HEAD on HEAD/worktree/digest/age drift, and with KDNA_LOCK_INVALID_SCHEMA / KDNA_LOCK_MISSING_DIGEST / missing_asset / digest_mismatch on invalid locks), paired with 5 Class 1 deterministic native hook recipes. External desktop Host hook execution remains unverified."
   }
 }

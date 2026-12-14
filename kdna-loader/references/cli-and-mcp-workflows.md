@@ -55,7 +55,7 @@ After MCP `initialize` and `notifications/initialized`:
 2. `kdna.overview` / `kdna.overview_all` returns whole-asset overviews with optional `budget_bytes` (default `1000000`) and `budget_strategy: "degrade"`.
 3. `kdna.catalog` (with `asset_id` / `artifact_digest` on multi-asset bindings) or `kdna.catalog_all` returns catalogs, followed by batched `kdna.read` (`selection: { asset_id, asset_version, artifact_digest?, judgment_ids }`, `budget_bytes`, optional `budget_strategy: "degrade"` in default `body` presentation).
 4. `kdna.expand` takes **exactly one** of `handle_id` (`retained-handle:<uuid>` from `body` or `overview`), `expand_target` (`"<kind>:<id>"`, e.g. `"example:origins"`), `handle_ref` (from `task` presentation), or `handle` (from `full` presentation), plus `budget_bytes` and optional `asset_id` / `artifact_digest` (fails closed with `MCP_ARTIFACT_DIGEST_MISMATCH` on digest mismatch).
-5. **Local next-release (`0.9.0` candidate, unpublished to npm) MCP additions**:
+5. **Published `@aikdna/kdna-mcp-server@0.9.0` MCP additions**:
    - `kdna.diff`: read-only structural comparison (`json`/`human`) between two operator-bound assets.
    - `kdna.propose`: builds and validates a non-destructive `kdna.proposal/1.0.0` artifact (`auto_apply_allowed: false`; writes `.proposal.json` only when `--proposal-out-dir` was explicitly configured at startup; never modifies any `.kdna` file).
    - `kdna.reload`: checks bound `--asset` file stats and atomically rotates updated files (e.g. after `kdna activate`), bumping generation and invalidating prior handles.
