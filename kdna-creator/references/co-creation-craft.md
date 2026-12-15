@@ -1,6 +1,6 @@
 # Human + Agent Co-Creation Craft Playbook (Native `0.6.0`)
 
-This reference expands the procedural craft behind [`SKILL.md`](../SKILL.md) for turning lived experience, authored works, or compared reference materials into high-signal native `0.6.0` `.kdna` assets using `@aikdna/kdna-cli@0.47.7`. It encodes interaction discipline and anti-distortion safeguards without replacing Core's structural authority or introducing numerical quality scores.
+This reference expands the procedural craft behind [`SKILL.md`](../SKILL.md) for turning lived experience, authored works, or compared reference materials into high-signal native `0.6.0` `.kdna` assets using `@aikdna/kdna-cli@0.47.9`. It encodes interaction discipline and anti-distortion safeguards without replacing Core's structural authority or introducing numerical quality scores.
 
 ---
 
@@ -120,7 +120,7 @@ Before presenting the review table, verify every candidate judgment against six 
 1. **Bidirectional Action-Question Framing (`focus`)**: Either `Q -> A` (from a recurring decision dilemma) or `conclusion/rule -> Q` (working backward from an existing rule to name the exact decision it settles). Phrase `focus` as a concrete **action or trade-off question** (*"When X and Y collide under Z, should we do A or B?"*), never a passive chapter heading or "book" topic label. Never discard a needed operational rule because its question sounds plain.
 2. **Catalog Blind-Readability & 4-Layer Anti-Bloat Cap (`<= 16–20` Operational Judgments)**:
    - Read `focus` with all bodies hidden: an unfamiliar Agent must be able to select or abstain from `catalog` alone.
-   - For focused operational playbooks, prevent catalog bloat by collapsing symptom-level rules through **4-layer root-cause triage** (*symptom -> recurring failure mechanism -> governing trade-off -> single root-cause judgment + concrete examples/exceptions*), keeping operational playbooks around **`<= 16–20` high-leverage judgments** unless genuine multi-domain coverage (such as a 40-judgment reference work) requires more.
+   - For focused operational playbooks, prevent catalog bloat by collapsing symptom-level rules through **4-layer root-cause triage** (*symptom -> recurring failure mechanism -> governing trade-off -> single root-cause judgment + concrete examples/exceptions*), keeping operational playbooks around **`<= 16–20` high-leverage judgments** unless genuine multi-domain coverage (such as a 44-judgment reference work) requires more.
 3. **Anti-Platitude & Calibrated Anti-Absolutism**:
    - Reject truisms nobody could disagree with (*"Communicate clearly and empathetically"*). Name what wins, what loses, and what cost is accepted.
    - Ban unverified outcome guarantees (*"Guarantees conflict resolution in 5 minutes"*) and mind-reading (*"They only interrupt because they lack confidence"*).
@@ -198,7 +198,7 @@ Ask the author whether the 18-character question leads to the merge decision whe
 | The author reports passing tests and the review needs the final commit's actual run. | Request fresh run evidence under #19. Read it alongside #01 when deciding whether to approve. |
 | A real production incident needs immediate containment. | Use #22's incident scope and floors for that case. |
 
-With CLI `0.47.7`, save the published Chinese asset locally (primary mirror [`dl.aikdna.com`](https://dl.aikdna.com/exemplars/code-review/1.0.2/kdna-code-review-system-1.0.2.zh-CN.kdna) or [GitHub Releases](https://github.com/aikdna/kdna-assets/releases/download/kdna-code-review-system-1.0.2/kdna-code-review-system-1.0.2.zh-CN.kdna)) and run the following reads. In raw JSON, check the original words in judgment entries under `envelope.content.closure` and the roles of the delivered relationship entries.
+With CLI `0.47.9`, save the published Chinese asset locally (primary mirror [`dl.aikdna.com`](https://dl.aikdna.com/exemplars/code-review/1.0.2/kdna-code-review-system-1.0.2.zh-CN.kdna) or [GitHub Releases](https://github.com/aikdna/kdna-assets/releases/download/kdna-code-review-system-1.0.2/kdna-code-review-system-1.0.2.zh-CN.kdna)) and run the following reads. In raw JSON, check the original words in judgment entries under `envelope.content.closure` and the roles of the delivered relationship entries.
 
 ```sh
 asset=./kdna-code-review-system-1.0.2.zh-CN.kdna

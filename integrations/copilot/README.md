@@ -1,6 +1,6 @@
 # KDNA with GitHub Copilot-compatible agents
 
-Published runtime coordinates: `@aikdna/kdna-mcp-server@0.9.0` / `@aikdna/kdna-cli@0.47.8` / Core `0.37.17` / Read `0.13.11` (contract `kdna.read/0.7.0-candidate`).
+Runtime coordinates: `@aikdna/kdna-mcp-server@0.9.1` / `@aikdna/kdna-cli@0.47.9` / Core `0.37.17` / Read `0.13.11` (contract `kdna.read/0.7.0-candidate`).
 
 ## 1. Install Both KDNA Skills (`kdna-loader` + `kdna-creator`)
 
@@ -24,21 +24,21 @@ node scripts/install-cross-platform.mjs --copilot
 
 ## 2. Install or Verify the Official KDNA CLI
 
-Requires **Node.js >= 22**. Choose either the published npm package (`@aikdna/kdna-cli@0.47.8`) or the checkout's offline vendored graph (`CLI 0.47.8 for MCP 0.9.0`):
+Requires **Node.js >= 22**. Choose either the npm package (`@aikdna/kdna-cli@0.47.9`) or the checkout's offline vendored graph (`CLI 0.47.9 for MCP 0.9.1`):
 
 ```sh
 # Option A — Run or install from npm (add --registry=https://registry.npmmirror.com only on CN timeout)
-npx -y @aikdna/kdna-cli@0.47.8 --help
+npx -y @aikdna/kdna-cli@0.47.9 --help
 # or install globally:
-npm install -g @aikdna/kdna-cli@0.47.8
+npm install -g @aikdna/kdna-cli@0.47.9
 
-# Option B — Offline verified read-only graph inside this kdna-skills checkout (CLI 0.47.8 for MCP 0.9.0)
+# Option B — Offline verified read-only graph inside this kdna-skills checkout (CLI 0.47.9 for MCP 0.9.1)
 bash install-cli.sh
 ```
 
 ## 3. Direct CLI Workflow (Recommended Default)
 
-When the Copilot-compatible Agent has terminal access, use `@aikdna/kdna-cli@0.47.8` directly for the exact file the user selected:
+When the Copilot-compatible Agent has terminal access, use `@aikdna/kdna-cli@0.47.9` directly for the exact file the user selected:
 
 ### Reading a `.kdna` Asset (`kdna-loader`)
 
@@ -52,8 +52,8 @@ kdna read /absolute/selected.kdna --expand-target example:<id> --allow-read --fo
 ```
 
 - Use `--mode overview` for whole-asset/meta questions, or read `catalog` first and select only the 1–5 judgment IDs relevant to the current task (`0` is valid when none apply).
-- Pass `--format human` or `--compact` (with `--budget-strategy degrade` under tight context budgets) on multi-judgment works (such as the *AIKDNA Whitepaper* `v2.1.2`) so output stays compact while preserving full `scope`, `boundaries`, conditional `exceptions`, `misuse`, and `closure`.
-- On Windows PowerShell, use `npx.cmd -y @aikdna/kdna-cli@0.47.8 ...` (and `$env:KDNA_PASS = "..."` outside chat for `--password-env KDNA_PASS`).
+- Pass `--format human` or `--compact` (with `--budget-strategy degrade` under tight context budgets) on multi-judgment works (such as the *AIKDNA Whitepaper* `2.2.0`) so output stays compact while preserving full `scope`, `boundaries`, conditional `exceptions`, `misuse`, and `closure`.
+- On Windows PowerShell, use `npx.cmd -y @aikdna/kdna-cli@0.47.9 ...` (and `$env:KDNA_PASS = "..."` outside chat for `--password-env KDNA_PASS`).
 - For password-protected `0.6.0` assets, pass `--password-env <VAR>` (user exports outside chat), `--password-prompt` (interactive TTY), `--password-file /path/to/0600-passphrase.txt`, or `--password-fd <n>` (`n >= 3`) — never pass a password in `argv` or chat, and never use `/dev/stdin` with `--session`.
 
 ### Co-Creating, Revising, and Protecting a `.kdna` Asset (`kdna-creator`)
@@ -113,7 +113,7 @@ Windows (`.vscode\mcp.json`, using `npx.cmd` or `C:\\Program Files\\nodejs\\node
       "command": "npx.cmd",
       "args": [
         "-y",
-        "@aikdna/kdna-mcp-server@0.9.0",
+        "@aikdna/kdna-mcp-server@0.9.1",
         "--asset",
         "C:\\Users\\<you>\\Documents\\selected.kdna",
         "--allow-read"
