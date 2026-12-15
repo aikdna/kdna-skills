@@ -8,8 +8,8 @@ When integrating `.kdna` judgment works into an Agent Host (desktop workspaces s
 
 | Plane | Producer | What It Proves | Canonical Contracts |
 | --- | --- | --- | --- |
-| **`T_read` (Deterministic Disclosure)** | `@aikdna/kdna-core` (`0.37.17`), `@aikdna/kdna-read` (`0.13.11`), `@aikdna/kdna-cli` (`0.47.9`), `@aikdna/kdna-mcp-server` (`0.9.1`) | Which exact container bytes were admitted (`attested: { A, C, E }`), what `signature_status` was verified, which `loaded_judgment_ids` and mandatory closure nodes were delivered (plus `folded_transitive_judgments` when opt-in `--max-inline-brake-hops` is enabled in `Read 0.13.11` / `CLI 0.47.9`), and whether `budget_strategy: "degrade"` omitted lower-tier prose (`truncation_diagnostic`). | `kdna.read/0.7.0-candidate`, `kdna.read.model-view/0.2.0`, `kdna.read.compact/1.2.0`, `kdna.read.overview/1.0.0` |
-| **`T_gen` (Host Generation & Governance)** | Host application / Agent harness **after** LLM generation (`@aikdna/kdna-cli@0.47.9` `./sidecars`) | Which loaded judgments the model claims shaped its answer (`claim_basis`), how the answer diverged from pre-read baseline (`5`-state `disposition`), mechanical verification that cited IDs were actually loaded, and read-only `RFC-0023` Track A revision proposals. | `kdna.attribution/1.0.0`, `kdna.proposal/1.0.0` |
+| **`T_read` (Deterministic Disclosure)** | `@aikdna/kdna-core` (`0.37.17`), `@aikdna/kdna-read` (`0.13.11`), `@aikdna/kdna-cli` (`0.47.10`), `@aikdna/kdna-mcp-server` (`0.9.2`) | Which exact container bytes were admitted (`attested: { A, C, E }`), what `signature_status` was verified, which `loaded_judgment_ids` and mandatory closure nodes were delivered (plus `folded_transitive_judgments` when opt-in `--max-inline-brake-hops` is enabled in `Read 0.13.11` / `CLI 0.47.10`), and whether `budget_strategy: "degrade"` omitted lower-tier prose (`truncation_diagnostic`). | `kdna.read/0.7.0-candidate`, `kdna.read.model-view/0.2.0`, `kdna.read.compact/1.2.0`, `kdna.read.overview/1.0.0` |
+| **`T_gen` (Host Generation & Governance)** | Host application / Agent harness **after** LLM generation (`@aikdna/kdna-cli@0.47.10` `./sidecars`) | Which loaded judgments the model claims shaped its answer (`claim_basis`), how the answer diverged from pre-read baseline (`5`-state `disposition`), mechanical verification that cited IDs were actually loaded, and read-only `RFC-0023` Track A revision proposals. | `kdna.attribution/1.0.0`, `kdna.proposal/1.0.0` |
 
 **Non-negotiable boundary**: `@aikdna/kdna-read`, `@aikdna/kdna-cli` (`read`), and `@aikdna/kdna-mcp-server` never call an LLM, never evaluate live external facts, never claim semantic compliance, and never grant `action_authorization`. All post-generation attribution and proposal sidecars live in the **Host (`T_gen`)** layer.
 
@@ -67,7 +67,7 @@ Hosts that persist audit trails or render citation badges in UI store a closed-s
 - `"gap"`: The concrete task exposed a genuine collision not covered by the asset's current judgments or exceptions (`delta_summary` and `counterexample` required; `judgment_ids` may be `[]` when no loaded judgment covers the collision; eligible for `kdna.proposal/1.0.0` export).
 
 ### Mechanical Host Verification Checklist (`@aikdna/kdna-cli/sidecars` & `kdna attribution-check`)
-Before displaying citation pills or persisting `kdna.attribution/1.0.0`, verify deterministically in code (via `validateAttributionTrace(trace, receipts)` from `@aikdna/kdna-cli/sidecars` or `kdna attribution-check` in `CLI 0.47.9`):
+Before displaying citation pills or persisting `kdna.attribution/1.0.0`, verify deterministically in code (via `validateAttributionTrace(trace, receipts)` from `@aikdna/kdna-cli/sidecars` or `kdna attribution-check` in `CLI 0.47.10`):
 1. **Loaded-body subset check (`event.judgment_ids ⊆ binding.loaded_judgment_ids`)**: Every ID cited in `events[].judgment_ids` must exist in `loaded_judgment_ids` returned by `kdna read --compact` (or `exact_selection` / `expand` body delivery) for that exact `artifact_digest`. Reject any ID that appeared only in `catalog`, `overview`, or `folded_transitive_judgments` without inline body delivery.
 2. **Multi-asset & bilingual `artifact_digest` binding**: Two bound files (for example `en` and `zh-CN` editions of the same work) can share `(asset_id, asset_version)` and identical `judgment_id` strings while having distinct `artifact_digest` (`attested.A`) hashes. `bindings[]` forbids duplicate `(asset_id, artifact_digest)` pairs, and multi-asset traces fail closed whenever an event omits `artifact_digest` across ambiguous bindings.
 3. **Abstention parity**: When the router abstains (`loaded_judgment_ids: []`), no non-`gap` event may cite any judgment ID and no attribution footer or badge is rendered.
@@ -76,7 +76,7 @@ Before displaying citation pills or persisting `kdna.attribution/1.0.0`, verify 
 
 ## 3. Host-Emitted `kdna.proposal/1.0.0` (`RFC-0023` Track A — Zero Silent `.kdna` Mutation)
 
-When an attribution trace records `"overridden_by_live_fact"` or `"gap"` (or a human explicitly requests capturing a revision candidate), the Host or CLI (`compileProposalsFromAttribution` / `kdna proposal-pack` in `CLI 0.47.9`) emits a **read-only external proposal envelope** (`kdna.proposal/1.0.0`):
+When an attribution trace records `"overridden_by_live_fact"` or `"gap"` (or a human explicitly requests capturing a revision candidate), the Host or CLI (`compileProposalsFromAttribution` / `kdna proposal-pack` in `CLI 0.47.10`) emits a **read-only external proposal envelope** (`kdna.proposal/1.0.0`):
 
 ```json
 {
@@ -119,7 +119,7 @@ When an attribution trace records `"overridden_by_live_fact"` or `"gap"` (or a h
 - `auto_apply_allowed` is locked to `false`; `operations` is bounded to `1..32` `draft-patch`-compatible entries; every string field is bounded to `<= 4000` characters.
 - Proposals live strictly outside the `.kdna` container and are **never auto-injected into future `T_read` prompts** as if they were adopted author stance.
 
-### End-to-End Verification, Patching & Atomic Activation (`@aikdna/kdna-cli@0.47.9`)
+### End-to-End Verification, Patching & Atomic Activation (`@aikdna/kdna-cli@0.47.10`)
 
 ```sh
 # 1. Mechanically verify T_gen attribution against the exact T_read receipt(s)
@@ -179,5 +179,5 @@ Forcing Stage 3 to emit a single monolithic JSON object such as `{"markdown_answ
 
 - Never pass token estimates (e.g. `1200`) to `budget_bytes` / `--budget` — KDNA budgets measure **UTF-8 bytes** (default `1,000,000` bytes).
 - When a Host operates under a tight context window and sets an explicit byte cap (for example `budget_bytes: 16384` with `budget_strategy: "degrade"` on `kdna.overview` or `kdna.read`), `@aikdna/kdna-read/compact-view` drops lower-priority auxiliary prose first (Tiers 5 → 1) while protecting Tier-0 safety constraints.
-- If `budget_bytes` is smaller than the Tier-0 safety floor, CLI `0.47.9` and MCP `0.9.1` fail closed with `code: "READ_BUDGET_INSUFFICIENT"` and report `budget.floor_bytes`. If `Number(budget.floor_bytes)` is within the Host's maximum tool ceiling, retry once automatically with `budget_bytes: Number(budget.floor_bytes)`.
-- On dense multi-edge judgment graphs (`Read 0.13.11` / `CLI 0.47.9`), Hosts may opt into `--max-inline-brake-hops 1` on `kdna read --compact` so selected judgments (`0` hop) and direct `1`-hop `conflict`/`qualify`/`support` brakes remain inline in `loaded_judgment_ids`, while `>= 2`-hop transitive peers fold into `folded_transitive_judgments: [{ id, focus, hop, handle_id }]` without altering `CanonicalIR` or `ir_digest`.
+- If `budget_bytes` is smaller than the Tier-0 safety floor, CLI `0.47.10` and MCP `0.9.2` fail closed with `code: "READ_BUDGET_INSUFFICIENT"` and report `budget.floor_bytes`. If `Number(budget.floor_bytes)` is within the Host's maximum tool ceiling, retry once automatically with `budget_bytes: Number(budget.floor_bytes)`.
+- On dense multi-edge judgment graphs (`Read 0.13.11` / `CLI 0.47.10`), Hosts may opt into `--max-inline-brake-hops 1` on `kdna read --compact` so selected judgments (`0` hop) and direct `1`-hop `conflict`/`qualify`/`support` brakes remain inline in `loaded_judgment_ids`, while `>= 2`-hop transitive peers fold into `folded_transitive_judgments: [{ id, focus, hop, handle_id }]` without altering `CanonicalIR` or `ir_digest`.

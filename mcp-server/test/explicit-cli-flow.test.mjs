@@ -21,13 +21,15 @@ function run(args){
  record({started,completed:new Date().toISOString(),pid:result.pid,argv:[process.execPath,...argv],cwd:root,node:process.version,status:result.status,signal:result.signal},"",result.stdout??"",result.stderr??"");
  assert.equal(result.error,undefined); return {...result,value:JSON.parse(result.stdout)};
 }
-test("Loader direct inspect is technical and unapproved read discloses no body",()=>{
+test("Loader direct inspect is technical, explicit-path read works without --allow-read, and missing path fails closed (zero auto-discovery)",()=>{
  const inspected=run(["inspect",fixture]); assert.equal(inspected.status,0);
  assert.equal(inspected.value.status,"accepted");
  for(const state of ["writer","confirmation","read_permission","action_authorization"]) assert.equal(inspected.value.states[state],"not_evaluated");
- const refused=run(["read",fixture,"--mode","catalog","--budget","1000000"]);
- assert.notEqual(refused.status,0); assert.notEqual(refused.value.envelope?.status,"ready");
- assert.equal(refused.value.envelope?.content??null,null);
+ const explicitDefault=run(["read",fixture,"--mode","catalog","--budget","1000000"]);
+ assert.equal(explicitDefault.status,0);
+ assert.equal(explicitDefault.value.status,"catalog_only");
+ const missingPath=spawnSync(process.execPath,[cli,"read","--mode","catalog","--budget","1000000"],{cwd:root,env:process.env,encoding:"utf8",timeout:30000});
+ assert.notEqual(missingPath.status,0);
 });
 test("Loader one-shot examples select actual catalog identifiers and preserve original catalog",()=>{
  // With the installed Read, an unviewed read answers with the projected body

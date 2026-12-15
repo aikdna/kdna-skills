@@ -1,6 +1,6 @@
 # KDNA with Codex
 
-Runtime coordinates: `@aikdna/kdna-mcp-server@0.9.1` / `@aikdna/kdna-cli@0.47.9` / Core `0.37.17` / Read `0.13.11` (contract `kdna.read/0.7.0-candidate`). Separate **Codex CLI 0.154.0** model turns
+Runtime coordinates: `@aikdna/kdna-mcp-server@0.9.2` / `@aikdna/kdna-cli@0.47.10` / Core `0.37.17` / Read `0.13.11` (contract `kdna.read/0.7.0-candidate`). Separate **Codex CLI 0.154.0** model turns
 have used full and task presentations to read a synthetic native public asset
 and apply its judgments. For Agent-led setup and authoring, see the
 [getting-started guide](../../docs/GETTING_STARTED.md).
@@ -27,21 +27,21 @@ node scripts/install-cross-platform.mjs --codex
 
 ## 2. Install or Verify the Official KDNA CLI
 
-Requires **Node.js >= 22**. Choose either the npm package (`@aikdna/kdna-cli@0.47.9`) or the checkout's offline vendored graph (`CLI 0.47.9 for MCP 0.9.1`):
+Requires **Node.js >= 22**. Choose either the npm package (`@aikdna/kdna-cli@0.47.10`) or the checkout's offline vendored graph (`CLI 0.47.10 for MCP 0.9.2`):
 
 ```sh
 # Option A — Run or install from npm (add --registry=https://registry.npmmirror.com only on CN timeout)
-npx -y @aikdna/kdna-cli@0.47.9 --help
+npx -y @aikdna/kdna-cli@0.47.10 --help
 # or install globally:
-npm install -g @aikdna/kdna-cli@0.47.9
+npm install -g @aikdna/kdna-cli@0.47.10
 
-# Option B — Offline verified read-only graph inside this kdna-skills checkout (CLI 0.47.9 for MCP 0.9.1)
+# Option B — Offline verified read-only graph inside this kdna-skills checkout (CLI 0.47.10 for MCP 0.9.2)
 bash install-cli.sh
 ```
 
 ## 3. Direct CLI Workflow (Recommended Default)
 
-When Codex has shell tool access, use `@aikdna/kdna-cli@0.47.9` directly for the exact file the user selected:
+When Codex has shell tool access, use `@aikdna/kdna-cli@0.47.10` directly for the exact file the user selected:
 
 ### Reading a `.kdna` Asset (`kdna-loader`)
 
@@ -56,7 +56,7 @@ kdna read /absolute/selected.kdna --expand-target example:<id> --allow-read --fo
 
 - Use `--mode overview` for whole-asset/meta questions, or read `catalog` first and select only the 1–5 judgment IDs relevant to the current task (`0` is valid when none apply).
 - Pass `--format human` or `--compact` (with `--budget-strategy degrade` under tight context budgets) on multi-judgment works (such as the *AIKDNA Whitepaper* `2.2.0`) so output stays compact while preserving full `scope`, `boundaries`, conditional `exceptions`, `misuse`, and `closure`.
-- On Windows PowerShell, use `npx.cmd -y @aikdna/kdna-cli@0.47.9 ...` (and `$env:KDNA_PASS = "..."` outside chat for `--password-env KDNA_PASS`).
+- On Windows PowerShell, use `npx.cmd -y @aikdna/kdna-cli@0.47.10 ...` (and `$env:KDNA_PASS = "..."` outside chat for `--password-env KDNA_PASS`).
 - For password-protected `0.6.0` assets, pass `--password-env <VAR>` (user exports outside chat), `--password-prompt` (interactive TTY), `--password-file /path/to/0600-passphrase.txt`, or `--password-fd <n>` (`n >= 3`) — never pass a password in `argv` or chat, and never use `/dev/stdin` with `--session`.
 
 ### Co-Creating, Revising, and Protecting a `.kdna` Asset (`kdna-creator`)
@@ -100,7 +100,7 @@ Windows (`%USERPROFILE%\.codex\config.toml`, using `npx.cmd` or `C:\\Program Fil
 ```toml
 [mcp_servers.kdna]
 command = "npx.cmd"
-args = ["-y", "@aikdna/kdna-mcp-server@0.9.1", "--asset", "C:\\Users\\<you>\\Documents\\selected.kdna", "--allow-read"]
+args = ["-y", "@aikdna/kdna-mcp-server@0.9.2", "--asset", "C:\\Users\\<you>\\Documents\\selected.kdna", "--allow-read"]
 ```
 
 `--asset` must be an absolute canonical path. Repeat it at startup for a finite allowlist. To read a file outside that allowlist or a revised file, start a new operator-authorized process.
@@ -109,7 +109,7 @@ args = ["-y", "@aikdna/kdna-mcp-server@0.9.1", "--asset", "C:\\Users\\<you>\\Doc
 
 No model-supplied path or initialize approval can create a binding. Do not let the model rewrite launch arguments or automatically pick files. Read `kdna.catalog` once, then request the task's required `judgment_ids` together in one `kdna.read` with an explicit budget. Expand only using an actual issued handle when the task needs that detail. `kdna.inspect` is technical only. `kdna.cancel` ends further use and closes the binding; switching assets requires a new operator-controlled launch, while atomic replacements of an already-bound `--asset` via `kdna activate` hot-refresh safely via `kdna.reload` / `resources/subscribe` (`notifications/resources/updated`) and invalidate prior-generation handles.
 
-`@aikdna/kdna-mcp-server@0.9.1` advertises read-only MCP `resources` (`kdna://asset/<asset_id>/overview`, `kdna://asset/<asset_id>/catalog`), read-only `kdna.diff`, `kdna.reload`, non-destructive `kdna.propose` (`auto_apply_allowed: false`; writes `.proposal.json` only when `--proposal-out-dir` was explicitly configured at startup), and the default 1-sentence `Reality > File` precedence notice on model-facing read views.
+`@aikdna/kdna-mcp-server@0.9.2` advertises read-only MCP `resources` (`kdna://asset/<asset_id>/overview`, `kdna://asset/<asset_id>/catalog`), read-only `kdna.diff`, `kdna.reload`, non-destructive `kdna.propose` (`auto_apply_allowed: false`; writes `.proposal.json` only when `--proposal-out-dir` was explicitly configured at startup), and the default 1-sentence `Reality > File` precedence notice on model-facing read views.
 
 For `kdna.catalog`, `kdna.read` and `kdna.expand`, omitted `presentation` returns the installed Read package's body view (authored content plus one fingerprint, supporting optional `budget_strategy: "degrade"`); for whole-asset/meta questions use `kdna.overview` or `kdna.overview_all`; when Read cannot project, the default is the complete official envelope, and an explicit `presentation: "body"` is refused. Explicit `presentation: "task"` requires `view_budget_bytes` in addition to the unchanged official `budget_bytes`; full and body reject the view budget. Task mode supplies the adapter's `kdna.mcp.task-presentation/0.1.0` representation: read all canonical content, states, `verification_summary` and external `content_aliases`; do not treat alias placeholders as missing author content. Expand accepts exactly one of `handle`, `handle_ref`, `handle_id`, or `expand_target` (with optional `asset_id` and `artifact_digest`). `kdna.audit` accepts only `audit_ref` and `budget_bytes` to retrieve one exact past full result; it adds no read permission or fresh verification. References are bound to the same live process/snapshot/asset/tuple/Host epoch and expire within 60 seconds, no later than the original expiry for short handles. See [presentation and capacity details](../../mcp-server/README.md#optional-task-presentation-and-exact-audit).
 
