@@ -411,7 +411,7 @@
         }
       },
       "reasons": [
-        "Instituted under June 2026 storage constraints: legacy physical read replicas suffered 30-to-90-second replication lag spikes without LSN-pinned primary fallback, legacy 30-day archive transitions used deep-glacier storage requiring 12-hour manual restores, automated `audit_events` drops lacked live byte-identical Parquet parity and legal-hold exclusion verification, and two legacy services on shared `core-cache` stored non-reconstructible sliding-window rate-limit ledgers and idempotency dedup tokens."
+        "Instituted under June 2026 storage constraints: legacy physical read replicas suffered 30-to-90-second replication lag spikes without LSN-pinned primary fallback, legacy 30-day archive transitions used deep-glacier storage requiring 12-hour manual restores, automated `audit_events` drops lacked live byte-identical Parquet row-count/SHA-256 export parity and active litigation legal-hold exclusion verification, and two legacy services on `core-cache` stored non-reconstructible sliding-window rate-limit ledgers and idempotency dedup tokens."
       ]
     },
     {
@@ -431,7 +431,7 @@
         }
       },
       "reasons": [
-        "Instituted under June 2026 pipeline constraints: legacy `invoice-ledger-events` producers emitted random partition keys, direct upload buckets lacked size/MIME enforcement and quarantine AV/CDR scanning, newly provisioned dedicated email IPs lacked verified external ISP warmup reputation and automated bounce/complaint circuit breakers, and long-running SEPA/ACH settlement and bank reconciliation batch handlers inside `billing-workers` held multi-minute transactions without checkpoint-resume."
+        "Instituted under June 2026 pipeline constraints: legacy `invoice-ledger-events` producers emitted random partition keys, direct upload buckets lacked size/MIME enforcement and quarantine AV/CDR scanning, dedicated email sending IP pools lacked 30 days of verified live external ISP warmup reputation (Gmail/Outlook/Yahoo Postmaster bounce/complaint telemetry < 0.1%) and automated bounce/complaint auto-throttle circuit breakers, and long-running SEPA/ACH settlement and bank reconciliation batch handlers inside `billing-workers` held multi-minute transactions without checkpoint-resume."
       ]
     }
   ]
