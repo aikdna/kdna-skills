@@ -341,13 +341,26 @@ test("pre-tool-use --strict fails closed on invalid lock, digest mismatch, missi
   );
 });
 
-test("shipped Claude Code hooks enable pre-tool-use --strict and CLI help documents the contract", () => {
+test("shipped Claude Code hooks default to warn-only non-blocking commands (no --strict) and CLI help documents opt-in --strict", () => {
   const hooksPath = fileURLToPath(new URL("../integrations/claude-code/hooks.json", import.meta.url));
   const hooks = JSON.parse(fs.readFileSync(hooksPath, "utf8"));
+  const sessionStartCommands = hooks.hooks.SessionStart.flatMap(entry => entry.hooks.map(h => h.command));
   const preToolCommands = hooks.hooks.PreToolUse.flatMap(entry => entry.hooks.map(h => h.command));
+  const stopCommands = hooks.hooks.Stop.flatMap(entry => entry.hooks.map(h => h.command));
+  assert.ok(sessionStartCommands.length > 0);
   assert.ok(preToolCommands.length > 0);
+  assert.ok(stopCommands.length > 0);
+  for (const command of sessionStartCommands) {
+    assert.match(command, /kdna-agent-hook\.mjs session-start$/u, command);
+    assert.doesNotMatch(command, /--strict/u, command);
+  }
   for (const command of preToolCommands) {
-    assert.match(command, /kdna-agent-hook\.mjs pre-tool-use --strict$/u, command);
+    assert.match(command, /kdna-agent-hook\.mjs pre-tool-use$/u, command);
+    assert.doesNotMatch(command, /--strict/u, command);
+  }
+  for (const command of stopCommands) {
+    assert.match(command, /kdna-agent-hook\.mjs stop$/u, command);
+    assert.doesNotMatch(command, /--strict/u, command);
   }
 
   const help = spawnSync(process.execPath, [HOOK_SCRIPT, "--help"], { encoding: "utf8" });
@@ -856,11 +869,12 @@ test("kdna.evidence-receipt/0.1 verifies live git HEAD, clean worktree, exit_cod
 test("all 5 Class 1 deterministic native hook recipes stay strictly zero-LLM, zero-judgment_refs, and fail closed in git pre-push", t => {
   const repoRoot = path.resolve(path.dirname(HOOK_SCRIPT), "..");
 
-  // 1. Claude Code hooks.json (Bash|Write|Edit + --strict)
+  // 1. Claude Code hooks.json (Bash|Write|Edit, default warn-only without --strict)
   const claudeHooks = JSON.parse(fs.readFileSync(path.join(repoRoot, "integrations/claude-code/hooks.json"), "utf8"));
   assert.equal(claudeHooks.hooks.PreToolUse[0].matcher, "Bash|Write|Edit");
-  assert.match(claudeHooks.hooks.SessionStart[0].hooks[0].command, /kdna-agent-hook\.mjs session-start --strict$/);
-  assert.match(claudeHooks.hooks.PreToolUse[0].hooks[0].command, /kdna-agent-hook\.mjs pre-tool-use --strict$/);
+  assert.match(claudeHooks.hooks.SessionStart[0].hooks[0].command, /kdna-agent-hook\.mjs session-start$/);
+  assert.match(claudeHooks.hooks.PreToolUse[0].hooks[0].command, /kdna-agent-hook\.mjs pre-tool-use$/);
+  assert.doesNotMatch(JSON.stringify(claudeHooks), /--strict/);
 
   // 2 & 3. Codex & OpenCode thin recipes
   for (const host of ["codex", "opencode"]) {
@@ -924,4 +938,221 @@ test("all 5 Class 1 deterministic native hook recipes stay strictly zero-LLM, ze
   assert.equal(passed.status, "ok");
   assert.equal(passed.exit_code, 0);
   assert.equal(passed.action_authorized, false);
+});
+
+test("default Claude Code hooks.json never bricks non-KDNA repos or lock-warning repos, while explicit --strict fails closed exit 2", t => {
+  const repoRoot = path.resolve(path.dirname(HOOK_SCRIPT), "..");
+  const claudeHooks = JSON.parse(fs.readFileSync(path.join(repoRoot, "integrations/claude-code/hooks.json"), "utf8"));
+  const parseHookArgsFromCommand = cmd => {
+    const tokens = cmd.trim().split(/\s+/u);
+    assert.equal(tokens[0], "node");
+    assert.match(tokens[1], /kdna-agent-hook\.mjs$/u);
+    return tokens.slice(2);
+  };
+  const sessionArgs = parseHookArgsFromCommand(claudeHooks.hooks.SessionStart[0].hooks[0].command);
+  const preToolArgs = parseHookArgsFromCommand(claudeHooks.hooks.PreToolUse[0].hooks[0].command);
+  const stopArgs = parseHookArgsFromCommand(claudeHooks.hooks.Stop[0].hooks[0].command);
+
+  const runCmd = (args, { cwd, stdinObj = null } = {}) => spawnSync(
+    process.execPath,
+    [HOOK_SCRIPT, ...args],
+    {
+      cwd,
+      input: stdinObj !== null ? JSON.stringify(stdinObj) : "",
+      encoding: "utf8",
+      shell: false,
+    },
+  );
+
+  // (a) Non-KDNA repo (zero kdna.lock): default hooks.json commands MUST exit 0 across SessionStart, Bash git push, Write, Edit, and Stop
+  const nonKdnaDir = makeTempWorkspace("kdna-non-kdna-repo-");
+  t.after(() => fs.rmSync(nonKdnaDir, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(nonKdnaDir, "README.md"), "# ordinary repo\n");
+
+  const startNonKdna = runCmd(sessionArgs, { cwd: nonKdnaDir, stdinObj: { cwd: nonKdnaDir } });
+  assert.equal(startNonKdna.status, 0, startNonKdna.stderr);
+  assert.equal(JSON.parse(startNonKdna.stdout).status, "no_lock");
+
+  for (const [label, payload] of [
+    ["Bash git push", { cwd: nonKdnaDir, tool_name: "Bash", tool_input: { command: "git push origin main" } }],
+    ["Bash safe command", { cwd: nonKdnaDir, tool_name: "Bash", tool_input: { command: "npm test" } }],
+    ["Write normal file", { cwd: nonKdnaDir, tool_name: "Write", tool_input: { file_path: "src/app.js" } }],
+    ["Write kdna.lock", { cwd: nonKdnaDir, tool_name: "Write", tool_input: { file_path: "kdna.lock" } }],
+    ["Write *.kdna", { cwd: nonKdnaDir, tool_name: "Write", tool_input: { file_path: "rules.kdna" } }],
+    ["Edit normal file", { cwd: nonKdnaDir, tool_name: "Edit", tool_input: { file_path: "README.md" } }],
+    ["Edit kdna.lock", { cwd: nonKdnaDir, tool_name: "Edit", tool_input: { file_path: "./kdna.lock" } }],
+    ["Edit *.kdna", { cwd: nonKdnaDir, tool_name: "Edit", tool_input: { file_path: "policy/team.kdna" } }],
+  ]) {
+    const res = runCmd(preToolArgs, { cwd: nonKdnaDir, stdinObj: payload });
+    assert.equal(res.status, 0, `${label} must never block in default mode: ${res.stdout}${res.stderr}`);
+    assert.equal(JSON.parse(res.stdout).action_authorized, false, label);
+  }
+
+  const stopNonKdna = runCmd(stopArgs, { cwd: nonKdnaDir, stdinObj: { cwd: nonKdnaDir } });
+  assert.equal(stopNonKdna.status, 0, stopNonKdna.stderr);
+  assert.equal(JSON.parse(stopNonKdna.stdout).status, "clean");
+
+  // (b) Repo with kdna.lock issues in default mode -> warn-only exit 0 across every failure condition
+  const warnDir = makeTempWorkspace("kdna-warn-only-repo-");
+  t.after(() => fs.rmSync(warnDir, { recursive: true, force: true }));
+  const assetPath = path.join(warnDir, "team.kdna");
+  fs.copyFileSync(FIXTURE_KDNA, assetPath);
+  const validDigest = sha256Prefixed(assetPath);
+  const gitPushPayload = { cwd: warnDir, tool_name: "Bash", tool_input: { command: "git push origin main" } };
+  const editLockPayload = { cwd: warnDir, tool_name: "Edit", tool_input: { file_path: "./kdna.lock" } };
+
+  // b1. Invalid JSON lock
+  fs.writeFileSync(path.join(warnDir, "kdna.lock"), "{broken-json");
+  assert.equal(runCmd(sessionArgs, { cwd: warnDir }).status, 0);
+  const warnInvalid = runCmd(preToolArgs, { cwd: warnDir, stdinObj: gitPushPayload });
+  assert.equal(warnInvalid.status, 0);
+  assert.equal(JSON.parse(warnInvalid.stdout).status, "lock_invalid");
+
+  // b2. Unhashed lock
+  fs.writeFileSync(path.join(warnDir, "kdna.lock"), JSON.stringify({ schema: "kdna.lock/1.0.0", file: "./team.kdna" }));
+  assert.equal(runCmd(sessionArgs, { cwd: warnDir }).status, 0);
+  assert.equal(runCmd(preToolArgs, { cwd: warnDir, stdinObj: gitPushPayload }).status, 0);
+
+  // b3. Digest mismatch -> warn-only exit 0 with KDNA_LOCK_DIGEST_MISMATCH
+  fs.writeFileSync(path.join(warnDir, "kdna.lock"), JSON.stringify({
+    schema: "kdna.lock/1.1.0",
+    layers: [{ role: "org-floor", file: "./team.kdna", artifact_digest: "sha256:" + "0".repeat(64), hard_floor: true }],
+  }));
+  const warnStartMismatch = runCmd(sessionArgs, { cwd: warnDir });
+  assert.equal(warnStartMismatch.status, 0);
+  assert.equal(JSON.parse(warnStartMismatch.stdout).error, "KDNA_LOCK_DIGEST_MISMATCH");
+  const warnPreMismatch = runCmd(preToolArgs, { cwd: warnDir, stdinObj: gitPushPayload });
+  assert.equal(warnPreMismatch.status, 0);
+  assert.equal(JSON.parse(warnPreMismatch.stdout).status, "digest_mismatch");
+  assert.equal(JSON.parse(warnPreMismatch.stdout).lock_error, "KDNA_LOCK_DIGEST_MISMATCH");
+  assert.equal(runCmd(preToolArgs, { cwd: warnDir, stdinObj: editLockPayload }).status, 0);
+
+  // b4. Missing asset bytes -> warn-only exit 0
+  fs.rmSync(assetPath);
+  fs.writeFileSync(path.join(warnDir, "kdna.lock"), JSON.stringify({
+    schema: "kdna.lock/1.1.0",
+    layers: [{ role: "org-floor", file: "./team.kdna", artifact_digest: validDigest, hard_floor: true }],
+  }));
+  assert.equal(runCmd(sessionArgs, { cwd: warnDir }).status, 0);
+  assert.equal(runCmd(preToolArgs, { cwd: warnDir, stdinObj: gitPushPayload }).status, 0);
+
+  // (c) Explicit --strict opt-in -> fail closed exit 2 when kdna.lock is missing or violated
+  const strictNoLockBash = runCmd([...preToolArgs, "--strict"], {
+    cwd: nonKdnaDir,
+    stdinObj: { cwd: nonKdnaDir, tool_name: "Bash", tool_input: { command: "git push origin main" } },
+  });
+  assert.equal(strictNoLockBash.status, 2);
+  assert.equal(JSON.parse(strictNoLockBash.stdout).status, "missing_asset");
+
+  const strictNoLockWrite = runCmd([...preToolArgs, "--strict"], {
+    cwd: nonKdnaDir,
+    stdinObj: { cwd: nonKdnaDir, tool_name: "Write", tool_input: { file_path: "kdna.lock" } },
+  });
+  assert.equal(strictNoLockWrite.status, 2);
+  assert.equal(JSON.parse(strictNoLockWrite.stdout).status, "missing_asset");
+
+  const strictNoLockEdit = runCmd([...preToolArgs, "--strict"], {
+    cwd: nonKdnaDir,
+    stdinObj: { cwd: nonKdnaDir, tool_name: "Edit", tool_input: { file_path: "team.kdna" } },
+  });
+  assert.equal(strictNoLockEdit.status, 2);
+  assert.equal(JSON.parse(strictNoLockEdit.stdout).status, "missing_asset");
+
+  // Strict missing asset -> exit 2
+  const strictMissingAsset = runCmd([...preToolArgs, "--strict"], { cwd: warnDir, stdinObj: gitPushPayload });
+  assert.equal(strictMissingAsset.status, 2);
+  assert.equal(JSON.parse(strictMissingAsset.stdout).status, "missing_asset");
+
+  // Strict digest mismatch -> exit 2 with KDNA_LOCK_DIGEST_MISMATCH
+  fs.copyFileSync(FIXTURE_KDNA, assetPath);
+  fs.writeFileSync(path.join(warnDir, "kdna.lock"), JSON.stringify({
+    schema: "kdna.lock/1.1.0",
+    layers: [{ role: "org-floor", file: "./team.kdna", artifact_digest: "sha256:" + "0".repeat(64), hard_floor: true }],
+  }));
+  const strictMismatch = runCmd([...preToolArgs, "--strict"], { cwd: warnDir, stdinObj: gitPushPayload });
+  assert.equal(strictMismatch.status, 2);
+  assert.equal(JSON.parse(strictMismatch.stdout).lock_error, "KDNA_LOCK_DIGEST_MISMATCH");
+
+  // Strict valid digest-pinned lock -> exit 0 (high_risk_reminder)
+  fs.writeFileSync(path.join(warnDir, "kdna.lock"), JSON.stringify({
+    schema: "kdna.lock/1.1.0",
+    layers: [{ role: "org-floor", file: "./team.kdna", artifact_digest: validDigest, hard_floor: true }],
+  }));
+  const strictValid = runCmd([...preToolArgs, "--strict"], { cwd: warnDir, stdinObj: gitPushPayload });
+  assert.equal(strictValid.status, 0, strictValid.stderr);
+  assert.equal(JSON.parse(strictValid.stdout).status, "high_risk_reminder");
+});
+
+test("kdna.lock/1.0.0 and 1.1.0 error-code parity matches CLI resolve.js", t => {
+  const dir = makeTempWorkspace("kdna-lock-parity-");
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+  const assetPath = path.join(dir, "floor.kdna");
+  fs.copyFileSync(FIXTURE_KDNA, assetPath);
+  const digest = sha256Prefixed(assetPath);
+
+  // 1. kdna.lock/1.0.0 mixing flat file + assets[] -> KDNA_LOCK_INVALID_SCHEMA
+  fs.writeFileSync(path.join(dir, "kdna.lock"), JSON.stringify({
+    schema: "kdna.lock/1.0.0",
+    file: "./floor.kdna",
+    assets: [{ file: "./floor.kdna", artifact_digest: digest }],
+  }));
+  const mixed100 = loadKdnaLock(dir);
+  assert.equal(mixed100.valid, false);
+  assert.equal(mixed100.error, "KDNA_LOCK_INVALID_SCHEMA");
+
+  // 2. kdna.lock/1.1.0 top-level flat file -> KDNA_LOCK_INVALID_SCHEMA
+  fs.writeFileSync(path.join(dir, "kdna.lock"), JSON.stringify({
+    schema: "kdna.lock/1.1.0",
+    file: "./floor.kdna",
+    artifact_digest: digest,
+  }));
+  const flat110 = loadKdnaLock(dir);
+  assert.equal(flat110.valid, false);
+  assert.equal(flat110.error, "KDNA_LOCK_INVALID_SCHEMA");
+
+  // 3. kdna.lock/1.1.0 with null proposal_dir and null evidence_binding -> valid
+  fs.writeFileSync(path.join(dir, "kdna.lock"), JSON.stringify({
+    schema: "kdna.lock/1.1.0",
+    proposal_dir: null,
+    evidence_binding: null,
+    layers: [{ role: "org-floor", file: "./floor.kdna", artifact_digest: digest, hard_floor: true }],
+  }));
+  const nullable110 = loadKdnaLock(dir);
+  assert.equal(nullable110.valid, true);
+  assert.equal(nullable110.evidence_binding, null);
+  assert.equal(nullable110.proposalDir, null);
+
+  // 4. Invalid evidence_binding field -> KDNA_LOCK_INVALID (matches resolve.js)
+  fs.writeFileSync(path.join(dir, "kdna.lock"), JSON.stringify({
+    schema: "kdna.lock/1.1.0",
+    layers: [{ role: "org-floor", file: "./floor.kdna", artifact_digest: digest, hard_floor: true }],
+    evidence_binding: { unknown_key: true },
+  }));
+  const badEb = loadKdnaLock(dir);
+  assert.equal(badEb.valid, false);
+  assert.equal(badEb.error, "KDNA_LOCK_INVALID");
+
+  // 5. Digest mismatch in verify-evidence emits KDNA_LOCK_DIGEST_MISMATCH
+  fs.writeFileSync(path.join(dir, "kdna.lock"), JSON.stringify({
+    schema: "kdna.lock/1.1.0",
+    layers: [{ role: "org-floor", file: "./floor.kdna", artifact_digest: "sha256:" + "f".repeat(64), hard_floor: true }],
+  }));
+  const evMismatch = runVerifyEvidence({ cwd: dir, strict: true });
+  assert.equal(evMismatch.status, "digest_mismatch");
+  assert.equal(evMismatch.error, "KDNA_LOCK_DIGEST_MISMATCH");
+
+  // 6. Layer symlink emits KDNA_LOCK_SYMLINK_REFUSED in verify-evidence & pre-tool-use
+  const symLayer = path.join(dir, "sym-floor.kdna");
+  fs.symlinkSync(assetPath, symLayer);
+  fs.writeFileSync(path.join(dir, "kdna.lock"), JSON.stringify({
+    schema: "kdna.lock/1.1.0",
+    layers: [{ role: "org-floor", file: "./sym-floor.kdna", artifact_digest: digest, hard_floor: true }],
+  }));
+  const evSym = runVerifyEvidence({ cwd: dir, strict: true });
+  assert.equal(evSym.status, "missing_asset");
+  assert.equal(evSym.error, "KDNA_LOCK_SYMLINK_REFUSED");
+  const preSym = runPreToolUse({ cwd: dir, tool: "Bash", command: "git push", strict: true });
+  assert.equal(preSym.status, "missing_asset");
+  assert.equal(preSym.lock_error, "KDNA_LOCK_SYMLINK_REFUSED");
 });

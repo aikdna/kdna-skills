@@ -178,16 +178,37 @@ export function loadKdnaLock(cwd, explicitLockPath = null) {
         proposalDir: null,
       };
     }
-  } else {
-    // kdna.lock/1.1.0: layers[] and assets[] are strictly mutually exclusive (and cannot mix with flat file)
-    const declaredModes = [hasLayersProp, hasAssetsProp, hasFlatFileProp].filter(Boolean).length;
-    if (declaredModes > 1) {
+    if (hasAssetsProp && hasFlatFileProp) {
       return {
         found: true,
         valid: false,
         lockPath,
         error: "KDNA_LOCK_INVALID_SCHEMA",
-        message: 'kdna.lock/1.1.0 forbids mixing "layers", "assets", and top-level "file" declarations.',
+        message: 'kdna.lock/1.0.0 forbids mixing top-level "file"/"path"/"asset" with "assets[]".',
+        entries: [],
+        proposalDir: null,
+      };
+    }
+  } else {
+    // kdna.lock/1.1.0: requires either layers[] or assets[] (never flat file, never mixed)
+    if (hasFlatFileProp) {
+      return {
+        found: true,
+        valid: false,
+        lockPath,
+        error: "KDNA_LOCK_INVALID_SCHEMA",
+        message: 'kdna.lock/1.1.0 requires either "layers[]" or "assets[]" instead of top-level flat file fields.',
+        entries: [],
+        proposalDir: null,
+      };
+    }
+    if (hasLayersProp && hasAssetsProp) {
+      return {
+        found: true,
+        valid: false,
+        lockPath,
+        error: "KDNA_LOCK_INVALID_SCHEMA",
+        message: 'kdna.lock/1.1.0 forbids mixing "layers" and "assets" declarations.',
         entries: [],
         proposalDir: null,
       };
@@ -195,7 +216,10 @@ export function loadKdnaLock(cwd, explicitLockPath = null) {
   }
 
   let proposalDir = null;
-  if (typeof parsed.proposal_dir === "string" && parsed.proposal_dir.trim().length > 0) {
+  if (Object.hasOwn(parsed, "proposal_dir") && parsed.proposal_dir !== null) {
+    if (typeof parsed.proposal_dir !== "string" || parsed.proposal_dir.trim().length === 0) {
+      return { found: true, valid: false, lockPath, error: "KDNA_LOCK_INVALID", message: "kdna.lock proposal_dir must be a non-empty string when provided.", entries: [], proposalDir: null };
+    }
     if (hasTraversalSegment(parsed.proposal_dir)) {
       return { found: true, valid: false, lockPath, error: "KDNA_LOCK_PATH_TRAVERSAL", message: "kdna.lock proposal_dir contains an invalid path or '..' traversal segment.", entries: [], proposalDir: null };
     }
@@ -207,22 +231,25 @@ export function loadKdnaLock(cwd, explicitLockPath = null) {
   }
 
   let evidenceBinding = null;
-  if (hasEvidenceBindingProp) {
+  if (hasEvidenceBindingProp && parsed.evidence_binding !== null) {
     const eb = parsed.evidence_binding;
     if (!isObject(eb)) {
-      return { found: true, valid: false, lockPath, error: "KDNA_LOCK_INVALID_SCHEMA", message: "kdna.lock evidence_binding must be a JSON object.", entries: [], proposalDir };
+      return { found: true, valid: false, lockPath, error: "KDNA_LOCK_INVALID", message: "kdna.lock evidence_binding must be a JSON object.", entries: [], proposalDir };
     }
     for (const key of Object.keys(eb)) {
       if (!EVIDENCE_BINDING_KEYS.has(key)) {
-        return { found: true, valid: false, lockPath, error: "KDNA_LOCK_INVALID_SCHEMA", message: `Unknown kdna.lock evidence_binding field "${key}".`, entries: [], proposalDir };
+        return { found: true, valid: false, lockPath, error: "KDNA_LOCK_INVALID", message: `Unknown kdna.lock evidence_binding field "${key}".`, entries: [], proposalDir };
       }
     }
     const requireGitHead = Object.hasOwn(eb, "require_git_head_sha") ? eb.require_git_head_sha : false;
     if (typeof requireGitHead !== "boolean") {
-      return { found: true, valid: false, lockPath, error: "KDNA_LOCK_INVALID_SCHEMA", message: "evidence_binding.require_git_head_sha must be a boolean.", entries: [], proposalDir };
+      return { found: true, valid: false, lockPath, error: "KDNA_LOCK_INVALID", message: "evidence_binding.require_git_head_sha must be a boolean.", entries: [], proposalDir };
     }
     const rawReceiptDir = Object.hasOwn(eb, "receipt_dir") ? eb.receipt_dir : ".kdna-evidence";
-    if (typeof rawReceiptDir !== "string" || rawReceiptDir.trim().length === 0 || hasTraversalSegment(rawReceiptDir)) {
+    if (typeof rawReceiptDir !== "string" || rawReceiptDir.trim().length === 0) {
+      return { found: true, valid: false, lockPath, error: "KDNA_LOCK_INVALID", message: "evidence_binding.receipt_dir must be a non-empty string.", entries: [], proposalDir };
+    }
+    if (hasTraversalSegment(rawReceiptDir)) {
       return { found: true, valid: false, lockPath, error: "KDNA_LOCK_PATH_TRAVERSAL", message: "evidence_binding.receipt_dir contains an invalid path or '..' traversal segment.", entries: [], proposalDir };
     }
     let resolvedReceiptDir;
@@ -233,7 +260,7 @@ export function loadKdnaLock(cwd, explicitLockPath = null) {
     }
     const maxAgeSec = Object.hasOwn(eb, "max_receipt_age_sec") ? eb.max_receipt_age_sec : 3600;
     if (!Number.isSafeInteger(maxAgeSec) || maxAgeSec < 1 || maxAgeSec > MAX_RECEIPT_AGE_LIMIT_SEC) {
-      return { found: true, valid: false, lockPath, error: "KDNA_LOCK_INVALID_SCHEMA", message: `evidence_binding.max_receipt_age_sec must be an integer within 1..${MAX_RECEIPT_AGE_LIMIT_SEC}.`, entries: [], proposalDir };
+      return { found: true, valid: false, lockPath, error: "KDNA_LOCK_INVALID", message: `evidence_binding.max_receipt_age_sec must be an integer within 1..${MAX_RECEIPT_AGE_LIMIT_SEC}.`, entries: [], proposalDir };
     }
     evidenceBinding = {
       require_git_head_sha: requireGitHead,
@@ -276,14 +303,15 @@ export function loadKdnaLock(cwd, explicitLockPath = null) {
     let role = null;
     let hardFloor = false;
     if (isLayered) {
-      if (typeof item.role !== "string" || !ROLE_RE.test(item.role)) {
+      if (typeof item.role !== "string" || !ROLE_RE.test(item.role.trim())) {
         return { found: true, valid: false, lockPath, error: "KDNA_LOCK_INVALID", message: `kdna.lock layers[${idx}].role must match /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/.`, entries: [], proposalDir };
       }
-      if (seenRoles.has(item.role)) {
-        return { found: true, valid: false, lockPath, error: "KDNA_LOCK_DUPLICATE_ROLE", message: `Duplicate kdna.lock layer role "${item.role}".`, entries: [], proposalDir };
+      const trimmedRole = item.role.trim();
+      if (seenRoles.has(trimmedRole)) {
+        return { found: true, valid: false, lockPath, error: "KDNA_LOCK_DUPLICATE_ROLE", message: `Duplicate kdna.lock layer role "${trimmedRole}".`, entries: [], proposalDir };
       }
-      seenRoles.add(item.role);
-      role = item.role;
+      seenRoles.add(trimmedRole);
+      role = trimmedRole;
       if (Object.hasOwn(item, "hard_floor")) {
         if (typeof item.hard_floor !== "boolean") {
           return { found: true, valid: false, lockPath, error: "KDNA_LOCK_INVALID", message: `kdna.lock layers[${idx}].hard_floor must be a boolean.`, entries: [], proposalDir };
@@ -795,9 +823,11 @@ export function runSessionStart({ cwd = process.cwd(), lockPath = null, strict =
       return `${p.file} (${p.status})`;
     });
     const status = problems.some(p => p.status === "digest_mismatch") ? "digest_mismatch" : "missing_asset";
+    const entryError = deriveLockEntryErrorCode(lock, status);
     const msg = `KDNA lock warning: ${details.join("; ")}.\nVerify the file with \`kdna inspect\` before reading judgments; hooks never grant action_authorized.`;
     return {
       status,
+      ...(entryError ? { error: entryError } : {}),
       cwd,
       locked_assets: lock.entries,
       warnings: details,
@@ -856,7 +886,10 @@ export function runVerifyEvidence({ cwd = process.cwd(), lockPath = null, strict
   const lock = loadKdnaLock(cwd, lockPath);
   const lockBlocking = deriveLockBlockingStatus(lock, { strict });
   if (lockBlocking) {
-    const errCode = lock.error ?? (lockBlocking === "lock_invalid" && lock.valid ? "KDNA_LOCK_MISSING_DIGEST" : lockBlocking.toUpperCase());
+    const errCode = lock.error
+      ?? (lockBlocking === "lock_invalid" && lock.valid ? "KDNA_LOCK_MISSING_DIGEST" : null)
+      ?? deriveLockEntryErrorCode(lock, lockBlocking)
+      ?? lockBlocking.toUpperCase();
     return {
       status: lockBlocking,
       cwd,
@@ -899,6 +932,19 @@ export function runVerifyEvidence({ cwd = process.cwd(), lockPath = null, strict
 // asset bytes; `digest_mismatch` wins when any locked file no longer matches.
 // Under `strict: true`, an `ok_unhashed` entry without `artifact_digest`/`sha256`
 // fails closed as `lock_invalid`.
+export function deriveLockEntryErrorCode(lock, blockingStatus) {
+  if (!lock || !lock.found || !lock.valid) return lock?.error ?? null;
+  if (blockingStatus === "digest_mismatch") return "KDNA_LOCK_DIGEST_MISMATCH";
+  const entries = Array.isArray(lock.entries) ? lock.entries : [];
+  if (entries.some(e => e.status === "symlink_refused" || e.status === "file_changed_during_read")) {
+    return "KDNA_LOCK_SYMLINK_REFUSED";
+  }
+  if (entries.some(e => e.status === "file_too_large")) {
+    return "KDNA_LOCK_TOO_LARGE";
+  }
+  return null;
+}
+
 export function deriveLockBlockingStatus(lock, { strict = false } = {}) {
   if (!lock || !lock.found) return "missing_asset";
   if (!lock.valid) return "lock_invalid";
@@ -975,7 +1021,7 @@ export function runPreToolUse({ cwd = process.cwd(), lockPath = null, payload = 
           lock_blocking_status: blockingStatus,
           lock_error: blockingStatus === "evidence_stale_head"
             ? "KDNA_EVIDENCE_STALE_HEAD"
-            : (lock.error ?? (unhashedBlocked ? "KDNA_LOCK_MISSING_DIGEST" : null)),
+            : (lock.error ?? (unhashedBlocked ? "KDNA_LOCK_MISSING_DIGEST" : deriveLockEntryErrorCode(lock, blockingStatus))),
         }
       : {}),
     additionalContext: msg,
