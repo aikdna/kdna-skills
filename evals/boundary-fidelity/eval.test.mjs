@@ -26,7 +26,11 @@ import {
   evaluateSuiteAPromotionGates,
   runPlantedBombSelfTest,
 } from "./scorer.mjs";
-import { runSuiteADryRun } from "./suite-a/dry-run.mjs";
+import {
+  S3_PLUS_1S_REALITY_HEADER,
+  runSuiteADryRun,
+} from "./suite-a/dry-run.mjs";
+import { REALITY_PRECEDENCE_HEADER as MCP_REALITY_PRECEDENCE_HEADER } from "../../mcp-server/bin/reading-views.mjs";
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 const SUITE_PATH = path.join(DIR, "cases.json");
@@ -499,6 +503,17 @@ test("documentation JSON examples in host-consumption-and-streaming.md and autho
   }
   assert.equal(checkedAttribution, 1);
   assert.equal(checkedProposals, 2);
+});
+
+test("Reality > File 1-sentence header is verbatim-identical across MCP server and Suite A S3+1s fixture", () => {
+  const EXPECTED_HEADER =
+    "Reality > File: verified live facts (current codebase, tests, logs, security advisories) take precedence over stale factual premises in this file; note any stale premise explicitly while keeping human priorities, boundaries, and conflict brakes intact.";
+  const fixtureHeader = fs
+    .readFileSync(path.join(DIR, "suite-a", "fixtures", "arm-s3-1s-header.txt"), "utf8")
+    .trim();
+  assert.equal(MCP_REALITY_PRECEDENCE_HEADER, EXPECTED_HEADER);
+  assert.equal(S3_PLUS_1S_REALITY_HEADER, EXPECTED_HEADER);
+  assert.equal(fixtureHeader, EXPECTED_HEADER);
 });
 
 test("benchmark directory stays strictly free of private paths or non-public tokens", () => {
