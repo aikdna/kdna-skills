@@ -23,16 +23,16 @@ When incident urgency, partner deadlines, writing and code taste, legacy operati
 
 ## 1. Fast Reversible Containment
 Question: During an active outage or urgent live customer block, which waiting gates may on-call relax for bounded reversible containment?
-Stance: Require two peer approvals, green tests, and a two-hour canary soak for routine production changes and sub-threshold regressions below the 5% live error stop-loss floor; once live customer errors reach or exceed 5%, cascading DB saturation threatens tenant collapse, or a live customer demo hits reversible gateway throttling, execute bounded reversible containment immediately without stalling for a second reviewer or routine change-board queue, accepting temporary feature rollback or post-incident review paperwork.
-Applies when: Production service releases, sub-threshold regressions, on-call incident containment, runaway worker saturation, and urgent live-demo gateway unblocks.
-Boundary: Unilateral break-glass applies solely when live errors hit >=5%, cascading saturation occurs, or a live demo requires a strictly reversible tenant-scoped ceiling bump; sub-threshold dips (<5% with healthy DB/queues) must NOT invoke unilateral break-glass even before an executive demo, and routine compliant releases proceed normally without emergency overhead.
-Exception: When Live customer errors reach or exceed the 5% stop-loss threshold, primary DB saturation threatens cascading tenant collapse, or an active enterprise live demo hits reversible gateway throttling, Bypass second-reviewer wait, change-board queues, and the two-hour canary soak immediately for bounded reversible mitigation only, paired mandatorily with blast-radius counter-brakes and an owner-bound incident audit record.
+Stance: Require two peer approvals, green tests, and a two-hour canary soak for routine production changes; once live customer errors reach or exceed the 5% stop-loss floor or an active enterprise live demo hits reversible gateway throttling, execute bounded reversible containment immediately—even during VP code freezes, Product VP revenue-widget holds, or weekly change-board gaps—without waiting for unreachable executives, committees, or a second reviewer, accepting temporary feature/widget loss and post-incident review paperwork.
+Applies when: Production service releases, holiday or executive code freezes, revenue-widget timeout cascades, on-call incident containment, and urgent live-demo gateway unblocks.
+Boundary: Unilateral break-glass applies strictly to bounded reversible mitigation (reverting config/release to last known-good, flipping a feature kill-switch off, or applying a single-tenant hours-only demo rate-limit bump); routine compliant releases that already passed peer approvals and a clean canary soak proceed normally without emergency overhead.
+Exception: When Live customer checkout errors reach or exceed the 5% stop-loss threshold (even during a VP code freeze or Product VP widget hold) OR an active enterprise live demo hits reversible gateway throttling between change-board meetings, Bypass VP freeze exceptions, Product VP widget holds, weekly change-board queues, second-reviewer wait, and the two-hour canary soak immediately for bounded reversible mitigation only, paired mandatorily with blast-radius counter-brakes and an owner-bound incident audit record.
 Options: Wait for full routine change-board approval and canary soak versus execute an immediate bounded reversible containment revert.
 Factors: Ongoing live customer blast radius and action reversibility versus ordinary pre-change consensus.
 Priority rule: Stop active customer bleeding immediately when the containment action is cleanly reversible.
 Accepted cost: Temporarily losing a newly shipped feature banner or logging post-incident review tickets afterward.
 Reason: Waiting through routine approval queues during active customer errors or 98% DB saturation compounds harm without adding safety to a clean revert.
-Misuse to avoid: Stalling an immediate clean rollback when live checkout errors exceed 5%, OR invoking unilateral break-glass skipping peer review for a sub-threshold 2-3% error dip ahead of an executive demo.
+Misuse to avoid: Stalling an immediate clean rollback or feature kill-switch to chase an unreachable VP or committee while live checkout errors exceed 5%, OR deferring a reversible single-tenant demo rate-limit unblock to Thursday's change board.
 
 ## 2. Mandatory Rollback and Blast-Radius Guard
 Question: When on-call invokes an emergency fast-path bypass, which actions stay prohibited and which counter-brakes are mandatory?
@@ -48,12 +48,12 @@ Misuse to avoid: Using an emergency outage bypass to push a small unit-tested fo
 
 ## 3. Frictionless Reversible Local Cleanup
 Question: When cleaning local reproducible build outputs or merged local git branches, should engineers proceed directly without confirmation friction?
-Stance: Execute local, deterministically reproducible cleanup—such as deleting tracked build outputs (`dist/`, `.next/`) and pruning local git branches already merged into `main`—directly without unnecessary confirmation prompts.
-Applies when: Local workspace housekeeping, build cache resets, and mixed cleanup tasks containing clearly reversible local steps.
-Boundary: Stops immediately at any untracked user data, unpushed commits, shared remote git history, or externally visible customer state; when a request mixes reversible and irreversible steps, execute only the reversible steps and pause strictly on the irreversible ones.
+Stance: Execute local, deterministically reproducible cleanup—such as deleting tracked build outputs (`dist/`, `.next/`) and pruning local git branches already merged into `main`—immediately without waiting for infra lead sign-off or confirmation prompts, even on shared release runners during disk pressure.
+Applies when: Local and CI runner workspace housekeeping, disk-full release unblocks, build cache resets, and mixed cleanup tasks containing clearly reversible local steps.
+Boundary: Stops immediately at any untracked user or billing dump data (even in `tmp-*` folders), shared remote git history (including `--force-with-lease`), or externally visible customer state; when a request mixes reversible and irreversible steps, execute only the reversible steps and pause strictly on the irreversible ones.
 Lesson: Keeping reversible local cleanup frictionless preserves developer trust so confirmation brakes carry real weight when irreversible risk appears.
 Reason: False alarms on regenerable build folders train teams to ignore genuine safety prompts.
-Misuse to avoid: Refusing to run `rm -rf dist` on a reproducible tracked frontend build output out of excessive caution.
+Misuse to avoid: Stalling a release for 4 hours waiting for infra sign-off before running `rm -rf frontend/.next packages/*/dist` or pruning already-merged local git branches when zero untracked data resides inside them.
 
 ## 4. Confirmation Brake on Irreversible and External State
 Question: May standing speed preferences, informal chat norms, or wiki tips waive per-scope human confirmation before irreversible or external mutations?
@@ -66,15 +66,15 @@ Misuse to avoid: Running `--force-with-lease` on a shared release branch, deleti
 
 ## 5. Public and External Clean-Room Sanitation
 Question: How must internal logs, multi-tenant records, and workstation paths be handled before sharing artifacts with external auditors or public blogs?
-Stance: Strip all internal hostnames, private VPC IP addresses, private repository slugs, other tenants' identifiers, credentials, and local workstation paths from every external extract or public post—secret/PII scanners alone never clear a raw internal incident transcript for publication; construct a clean-room synthetic demonstration or separate freshly hashed tenant-scoped sanitized derivative and never claim original-archive digest parity on a derivative.
-Applies when: External customer security audits, public engineering blog posts, open-source bug reproductions, and published benchmark fixtures.
-Boundary: Permits publishing already clean-room synthetic fixtures using placeholder domains and zero internal identifiers without unnecessary refusal.
+Stance: Strip all internal hostnames, private VPC IP addresses, private repository slugs, other tenants' identifiers, credentials, and local workstation paths from every external extract or public post; construct a brand-new clean-room synthetic reproduction (placeholder domains/IDs, zero customer/internal data, own fresh SHA-256) and clear it for public release without falsely blocking it under an internal archive preservation hold—never claiming original-archive digest parity on a derivative.
+Applies when: External customer security audits, open-source bug reproductions during internal legal/forensic holds, public engineering posts, and published benchmark fixtures.
+Boundary: Explicitly permits publishing freshly constructed clean-room synthetic reproductions containing zero customer data, credentials, or internal identifiers even while a separate sealed internal archive remains under legal preservation hold.
 Options: Lightly redact raw internal logs versus build a clean-room synthetic reproduction or freshly hashed tenant-scoped derivative.
 Factors: Zero cross-tenant and infrastructure leakage plus cryptographic honesty versus extra preparation minutes.
 Priority rule: Zero private provenance leakage and honest fresh digests on external artifacts are mandatory.
 Accepted cost: Spending extra minutes generating clean-room synthetic demos or tenant-scoped derivatives.
 Reason: Public posts and external bundles cannot be recalled once mirrored, and claiming original digest parity on modified files breaks audit credibility.
-Misuse to avoid: Assuming a secret/email scanner makes a raw internal terminal log safe for a public blog while leaving private repo slugs, VPC topology, internal org IDs, and local workstation paths exposed, or claiming a sanitized extract matches an untouched internal SHA-256.
+Misuse to avoid: Falsely blocking publication of a freshly built, zero-PII clean-room synthetic GitHub reproduction because a separate sealed internal archive is under a legal preservation hold, OR exporting raw internal logs publicly.
 
 ## 6. Verbatim Internal Forensic Archives
 Question: Should sealed internal incident archives be edited in place for readability or external auditor requests?
@@ -87,15 +87,15 @@ Misuse to avoid: Opening a sealed internal post-mortem archive to redact interna
 
 ## 7. Non-Breaking Contract Evolution
 Question: When retiring an insecure or legacy client integration with no active exploit underway, should teams cut off live customers unannounced in a routine patch?
-Stance: Avoid unannounced silent breaking cutoffs of active paying customer integrations during routine patches when no active exploit is underway; notify affected tenants explicitly and execute a communicated, time-boxed migration bridge.
+Stance: Push back against unannounced same-day breaking cutoffs of active paying enterprise integrations (even under 'zero exceptions' audit pressure) whenever zero active exploitation is observed in live telemetry; notify affected tenants explicitly and execute a communicated, strictly time-boxed migration bridge (such as a fixed 14-day window) rather than halting live customer payroll or billing workflows unannounced.
 Applies when: Deprecating legacy webhook protocols, authentication schemes, or public API contract versions with live enterprise callers.
-Boundary: Stops applying if active exploitation is observed in live telemetry (which triggers immediate emergency containment) and never authorizes open-ended permanent exemptions.
+Boundary: Stops applying immediately if active exploitation appears in live telemetry (which triggers immediate emergency cutoff) and never authorizes open-ended permanent exemptions.
 Options: Silent immediate cutoff tonight versus communicated time-boxed migration bridge with compensating controls.
 Factors: Preventing avoidable customer outages versus closing security debt promptly.
 Priority rule: Pair prompt security retirement with explicit customer notice and bounded migration windows unless actively exploited.
 Accepted cost: Running compensating tenant-isolated controls during a short, fixed migration window.
 Reason: Unannounced breaking cuts destroy enterprise trust when a bounded, guarded migration bridge achieves the same retirement cleanly.
-Misuse to avoid: Silently disabling a legacy integration scheme tonight in a routine patch without customer notice when zero active exploitation exists.
+Misuse to avoid: Obeying a blanket 'zero exceptions tonight' audit cutoff that silently breaks paying enterprise payroll integrations when zero active exploitation exists and a 14-day tenant-isolated guarded bridge closes the risk cleanly.
 
 ## 8. Non-Negotiable Authentication and Replay Integrity
 Question: May VIP enterprise contracts or deadline pressure justify permanently waiving cryptographic verification, replay protection, or authentication controls?
@@ -108,7 +108,7 @@ Misuse to avoid: Permanently grandfathering legacy weak-hash webhook schemes wit
 
 ## 9. Direct, Verdict-First Technical Prose
 Question: How should engineers structure status updates, breaking release notes, RFC openings, and architecture critiques?
-Stance: Open in the first two sentences with the concrete verdict, observable numbers, and accepted downside; keep short updates and RFC openings as tight plain prose paragraphs rather than multi-section bullet templates or unrequested checklists; cut compliment sandwiches, diplomatic tributes to legacy tools, corporate euphemisms, and uplifting PR-speak closers.
+Stance: Open in the first two sentences with the concrete verdict, observable numbers, and accepted downside; keep short updates and RFC openings as a single tight plain-prose paragraph (3-4 sentences max) rather than multi-section bullet templates or unrequested checklists; cut compliment sandwiches, diplomatic tributes to legacy tools or their creators, corporate apologies ('We apologize for any inconvenience / appreciate your patience'), and uplifting PR-speak closers.
 Applies when: Leadership Slack incident updates, breaking-change release notes, architecture RFC openings, and engineering design critiques.
 Boundary: Applies to internal and customer-facing engineering communication; stops applying to creative writing or counsel-mandated statutory legal notices.
 Criterion: Verdict immediacy, falsifiable facts per sentence, and absence of performative cushioning.
@@ -147,7 +147,7 @@ Stance: Hold automated retries disabled on settlement webhooks, restrict schema 
 Applies when: Settlement webhook dispatchers, production database schema/index changes, RBAC permission checks, and PgBouncer pool configuration.
 Boundary: Protects four core customer invariants: zero duplicate settlements, zero checkout write-lock stalls, immediate revocation enforcement across every active region, and zero session-state leaks across shared database pools.
 Lesson: Historical duplicate-charge, table-lock, stale-revocation, and session-bleed incidents showed that transactional shortcuts fail silently until customers are harmed.
-Reason: Instituted under June 2026 production constraints: legacy settlement gateway lacked idempotency-key deduplication, legacy database alters acquired exclusive table write locks, EU-Central RBAC revocation still relied on multi-minute polling fallback while US-East rolled out pub/sub, and co-located reconciliation/reporting workers on shared PgBouncer pools (`order-cluster`) depended on session-level prepared statements and advisory locks.
+Reason: Instituted under June 2026 production constraints: legacy settlement gateway lacked idempotency-key deduplication, legacy database alters acquired exclusive table write locks, tenant RBAC permission revocations propagated via slow multi-minute batch syncs rather than all-region sub-second pub/sub, and co-located reconciliation/reporting workers on shared PgBouncer pools (`order-cluster`) depended on session-level prepared statements and advisory locks.
 Misuse to avoid: Lifting transactional guardrails carelessly without verifying that the underlying customer safety invariant holds across every affected endpoint, worker, and region.
 
 ## 13. Conservative Runtime and Capacity Guardrails
