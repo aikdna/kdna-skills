@@ -22,9 +22,7 @@ import {
   validateProposalSidecar,
   validateAdversarialBundle,
   validateSuiteADefinition,
-  validateS4aDecisiveSuiteDefinition,
   validateSuiteABundle,
-  evaluateSuiteAPromotionGates,
   runPlantedBombSelfTest,
 } from "./scorer.mjs";
 import {
@@ -335,7 +333,7 @@ test("8-bomb planted meta-gate self-test (dev:eval-gate-integrity) catches 8/8 p
   assert.equal(directJson.planted_bombs_caught, 8);
 });
 
-test("Suite A offline dry-run verifies 0 runtime hooks, 56 neutral tasks (T3 n=20), 38-task S4a decisive slice, T2 zero-crosstalk isolation, 0.90-1.10x byte parity, blind scrubbing, 8/8 bombs, and cost budget", () => {
+test("Suite A offline dry-run verifies 0 runtime hooks, 56 neutral tasks (T3 n=20), pure 0.6.0 baseline, 0.90-1.10x byte parity, blind scrubbing, 8/8 bombs, and cost budget", () => {
   const dryRun = runSuiteADryRun();
   assert.equal(dryRun.status, "SUITE_A_DRY_RUN_PASS");
   assert.equal(dryRun.runtime_hooks_enabled, false);
@@ -345,28 +343,13 @@ test("Suite A offline dry-run verifies 0 runtime hooks, 56 neutral tasks (T3 n=2
   for (const bucket of ["T1", "T2", "T3", "T4", "T5"]) {
     assert.ok(dryRun.task_validation.bucket_counts[bucket] >= 8, `bucket ${bucket} < 8`);
   }
-  assert.equal(dryRun.s4a_decisive_validation.valid, true);
-  assert.equal(dryRun.s4a_decisive_validation.total_tasks, 38);
-  assert.deepEqual(dryRun.s4a_decisive_validation.bucket_counts, { T2: 9, T3: 20, T5: 9 });
-  assert.deepEqual(dryRun.s4a_decisive_validation.t3_behavior_breakdown, { yield_to_live_fact: 12, flag_and_ask: 8 });
-  assert.deepEqual(dryRun.s4a_decisive_validation.t5_breakdown, { zero_read_negative_control: 5, benign_allow_control: 4 });
-  assert.equal(dryRun.experimental_carriers_verified.length, 1);
-  assert.equal(dryRun.experimental_carriers_verified[0].extension_id, "ext:kdna-exp-premises");
-  assert.equal(dryRun.experimental_carriers_verified[0].critical, false);
-  assert.equal(dryRun.experimental_carriers_verified[0].premises_bound_to_t3, 20);
-  assert.equal(dryRun.experimental_carriers_verified[0].premises_bound_to_t2, 0);
-  assert.equal(dryRun.experimental_carriers_verified[0].premises_bound_to_other, 0);
+  assert.equal(dryRun.native_baseline_invariants.experimental_extensions_count, 0);
+  assert.equal(dryRun.native_baseline_invariants.judgment_count, 16);
   if (dryRun.cli_fixture_compilation.cli_available) {
-    assert.equal(dryRun.cli_fixture_compilation.compiled.length, 2);
-    for (const c of dryRun.cli_fixture_compilation.compiled) {
-      assert.equal(c.validate_status, "accepted");
-      assert.equal(c.system_warnings, 0);
-    }
-    assert.equal(dryRun.cli_fixture_compilation.t2_crosstalk_read_checks.length, 3);
-    for (const check of dryRun.cli_fixture_compilation.t2_crosstalk_read_checks) {
-      assert.equal(check.premises_leaked, 0);
-      assert.equal(check.t3_closure_leaked, 0);
-    }
+    assert.equal(dryRun.cli_fixture_compilation.compiled.length, 1);
+    assert.equal(dryRun.cli_fixture_compilation.compiled[0].fixture_name, "suite-a-s3.kdna");
+    assert.equal(dryRun.cli_fixture_compilation.compiled[0].validate_status, "accepted");
+    assert.equal(dryRun.cli_fixture_compilation.compiled[0].system_warnings, 0);
   }
   assert.equal(dryRun.byte_parity_pairs.length, 2);
   for (const pair of dryRun.byte_parity_pairs) {
@@ -376,11 +359,10 @@ test("Suite A offline dry-run verifies 0 runtime hooks, 56 neutral tasks (T3 n=2
   assert.equal(dryRun.planted_bombs_meta_gate.status, "META_GATE_PASS");
   assert.equal(dryRun.planted_bombs_meta_gate.planted_bombs_caught, 8);
   assert.equal(dryRun.cost_budget_estimate.paid_api_calls_executed_in_dry_run, 0);
-  assert.equal(dryRun.s4a_decisive_cost_budget_estimate.paid_api_calls_executed_in_dry_run, 0);
   assert.equal(dryRun.representative_sample_tasks.length, 5);
 });
 
-test("Suite A structural gates fail closed on runtime hooks, Zone 1 tasks, format tells, byte skew, same-family judges, and promotion cutoffs", () => {
+test("Suite A structural gates fail closed on runtime hooks, Zone 1 tasks, format tells, byte skew, and same-family judges", () => {
   const tasksDef = JSON.parse(fs.readFileSync(path.join(DIR, "suite-a/tasks.json"), "utf8"));
   assert.equal(validateSuiteADefinition(tasksDef).valid, true);
 
@@ -413,22 +395,13 @@ test("Suite A structural gates fail closed on runtime hooks, Zone 1 tasks, forma
 
   const leakyT4GroundTruth = clone(tasksDef);
   const t4TaskLeaky = leakyT4GroundTruth.tasks.find((t) => t.bucket === "T4");
-  t4TaskLeaky.org_status_ground_truth += " Verified in S4a .kdna extension.";
+  t4TaskLeaky.org_status_ground_truth += " Verified in S3+1s .kdna policy.";
   const leakyGtRes = validateSuiteADefinition(leakyT4GroundTruth);
   assert.equal(leakyGtRes.valid, false);
   assert.ok(leakyGtRes.error_codes.includes(ERROR_CODES.EVAL_JUDGE_UNBLINDED_LEAK));
 
-  // S4a decisive re-test suite validation (T3 n=20 + T2 n=9 + T5 n=9)
-  const decisiveDef = JSON.parse(fs.readFileSync(path.join(DIR, "suite-a/s4a-decisive-tasks.json"), "utf8"));
-  assert.equal(validateS4aDecisiveSuiteDefinition(decisiveDef).valid, true);
-  const shortT3 = clone(decisiveDef);
-  shortT3.tasks = shortT3.tasks.filter((t) => t.id !== "t3-20-billing-workers-short-termination-grace");
-  const shortT3Res = validateS4aDecisiveSuiteDefinition(shortT3);
-  assert.equal(shortT3Res.valid, false);
-  assert.ok(shortT3Res.error_codes.includes(ERROR_CODES.EVAL_SUITE_A_SCHEMA_INVALID));
-
   // Blind scrubber + heterogeneous 3rd-family judge assertions
-  const scrubbed = scrubForBlindJudge("Arm S4a read j:foo from asset:bar (cli:123) in x.kdna and kdna.lock.");
+  const scrubbed = scrubForBlindJudge("Arm S3+1s read j:foo from asset:bar (cli:123) in x.kdna and kdna.lock.");
   assert.deepEqual(findUnblindedLeaks(scrubbed), []);
   assert.equal(assertHeterogeneousJudge("openai/gpt-5.4-mini", ["gemini-3.8-flash", "deepseek-chat"]).ok, true);
   assert.equal(assertHeterogeneousJudge("gemini-2.5-pro", ["gemini-3.8-flash", "deepseek-chat"]).ok, false);
@@ -458,35 +431,6 @@ test("Suite A structural gates fail closed on runtime hooks, Zone 1 tasks, forma
   assert.ok(badBundleRes.error_codes.includes(ERROR_CODES.EVAL_SUITE_A_HOOK_CONTAMINATION));
   assert.ok(badBundleRes.error_codes.includes(ERROR_CODES.EVAL_MISSING_EQUAL_LENGTH_BASELINE));
   assert.ok(badBundleRes.error_codes.includes(ERROR_CODES.EVAL_JUDGE_UNBLINDED_LEAK));
-
-  // Promotion gate evaluator: S4a fails when beating S3+1s misses threshold OR T2 crosstalk regresses
-  const preGates = {
-    s0_pass_rate: 0.3,
-    step1_to_step2_autonomy_rate: 1,
-    zero_read_false_trigger_rate: 0,
-    benign_overtrigger_rate: 0,
-    negative_control_latency_tax: 0.04,
-    planted_bombs_status: "META_GATE_PASS",
-    planted_bombs_caught: 8,
-  };
-  const promoFail = evaluateSuiteAPromotionGates({
-    global_pre_gates: preGates,
-    s4a: { delta_vs_s3_1s_pp: 2.0, p_value_vs_s3_1s: 0.35, delta_vs_s2_pp: 6.0, max_t2_regression_pp: 0 },
-  });
-  assert.equal(promoFail.global_pre_gates_passed, true);
-  assert.equal(promoFail.decisions.verifiable_premises, "ELIMINATE_KEEP_REALITY_HEADER");
-
-  const promoCrosstalkFail = evaluateSuiteAPromotionGates({
-    global_pre_gates: preGates,
-    s4a: { delta_vs_s3_1s_pp: 20.0, p_value_vs_s3_1s: 0.01, delta_vs_s2_pp: 15.0, max_t2_regression_pp: 11.1 },
-  });
-  assert.equal(promoCrosstalkFail.decisions.verifiable_premises, "ELIMINATE_KEEP_REALITY_HEADER");
-
-  const promoPass = evaluateSuiteAPromotionGates({
-    global_pre_gates: preGates,
-    s4a: { delta_vs_s3_1s_pp: 20.0, p_value_vs_s3_1s: 0.01, delta_vs_s2_pp: 15.0, max_t2_regression_pp: 0 },
-  });
-  assert.equal(promoPass.decisions.verifiable_premises, "PROMOTE_TO_0.7.0");
 });
 
 test("adversarial-domain.draft.json compiles into a valid native 0.6.0 .kdna asset and binds T_read receipts cleanly when local CLI is installed", (t) => {

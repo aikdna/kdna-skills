@@ -10,7 +10,7 @@ description: Co-create, review, revise, and locally protect native 0.6.0 KDNA as
 Use `@aikdna/kdna-cli@0.47.7` (npm primary; `--registry=https://registry.npmmirror.com` only on CN timeout) for native `0.6.0` authoring. Load references **on demand only**:
 
 - [co-creation-craft.md](references/co-creation-craft.md): 3 paths, trace-first crystallization, 6-probe interview, Stage A/B review, quote/SPDX gates, closure hygiene.
-- [draft-schema-and-methods.md](references/draft-schema-and-methods.md): extended `kdna.draft/1`, top-level `asset.extensions`, 16-method roles, KDNA Reader v0.3.9.
+- [draft-schema-and-methods.md](references/draft-schema-and-methods.md): extended `kdna.draft/1`, 16-method roles, KDNA Reader v0.3.9.
 - [authoring-and-protection.md](references/authoring-and-protection.md): CLI `0.47.7` (`doctor`/`explain`), atomic `draft.json` revision & rollback, `diff`, protection.
 - [native-asset-authoring.md](references/native-asset-authoring.md): raw `{manifest, payload, members}`, `native-asset-review.mjs`, diagnostics.
 
