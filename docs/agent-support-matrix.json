@@ -1,32 +1,23 @@
 {
-  "schema_version": 13,
+  "schema_version": 14,
   "loader_skill": "kdna-loader/SKILL.md",
   "mcp_server": "mcp-server/",
   "overall_status": "local_stdio_adapter",
   "candidate_runtime": {
-    "mcp": "0.9.1",
-    "cli": "0.47.9",
+    "mcp": "0.9.2",
+    "cli": "0.47.10",
     "core": "0.37.17",
     "read": "0.13.11",
     "read_contract": "kdna.read/0.7.0-candidate",
     "private": false,
     "publication": "candidate_local",
-    "publication_scope": "Local release candidate @aikdna/kdna-mcp-server@0.9.1 pins exact companion CLI 0.47.9, Core 0.37.17, and Read 0.13.11 (kdna.read/0.7.0-candidate). Same-minor forward compatibility keeps the runtime guard accepting CLI 0.47.7+ (MIN_RUNTIME_VERSIONS.cli stays 0.47.7); CLI 0.48.0 remains excluded. Published npm baseline remains MCP 0.9.0 / CLI 0.47.8; 0.9.1 adds the default Reality > File precedence notice, warn-only default Claude Code hooks (opt-in --strict), and kdna.lock/1.1.0 error-code parity with CLI resolve."
+    "publication_scope": "Local release candidate @aikdna/kdna-mcp-server@0.9.2 pins exact companion CLI 0.47.10, Core 0.37.17, and Read 0.13.11 (kdna.read/0.7.0-candidate). Same-minor forward compatibility keeps the runtime guard accepting CLI 0.47.7+ (MIN_RUNTIME_VERSIONS.cli stays 0.47.7); CLI 0.48.0 remains excluded. 0.9.2 slims default tools/list from 13 tools (18,172 B) to 4 core tools (kdna.catalog, kdna.read, kdna.diff, kdna.propose; 2,225 B < 2,500 B) while preserving full backward-compatible legacy tools/call dispatch, adds kdna.read single-asset auto-defaults and expand_handle, and upgrades MCP protocol version negotiation to 2026-07-28 (with 2025-* / 2024-11-05 compat, stateless _meta mode, and server/discover)."
   },
   "tool_surface": [
-    "kdna.binding-status",
-    "kdna.inspect",
-    "kdna.overview",
-    "kdna.overview_all",
     "kdna.catalog",
-    "kdna.catalog_all",
     "kdna.read",
-    "kdna.expand",
-    "kdna.audit",
     "kdna.diff",
-    "kdna.propose",
-    "kdna.reload",
-    "kdna.cancel"
+    "kdna.propose"
   ],
   "binding": {
     "control_channel": "operator_or_trusted_launcher_OS_argv",
@@ -412,31 +403,32 @@
   "local_stdio_cli_verification": {
     "date": "2026-12-15",
     "node_version": "26.5.0",
-    "mcp_version": "0.9.1",
-    "cli_version": "0.47.9",
+    "mcp_version": "0.9.2",
+    "cli_version": "0.47.10",
     "assets_exercised": [
       "graph-cross.kdna"
     ],
     "stdio_tools_verified": [
+      "kdna.catalog",
+      "kdna.read",
+      "kdna.diff",
+      "kdna.propose",
       "kdna.binding-status",
+      "kdna.binding_status",
       "kdna.inspect",
       "kdna.overview",
       "kdna.overview_all",
-      "kdna.catalog",
       "kdna.catalog_all",
-      "kdna.read",
       "kdna.expand",
       "kdna.audit",
-      "kdna.diff",
-      "kdna.propose",
       "kdna.reload",
       "kdna.cancel"
     ],
     "skill_installer_verified": true,
-    "scope": "Local stdio MCP 0.9.1 server (including default Reality > File precedence notice), direct CLI 0.47.9 read/inspect/validate, warn-only default hooks / opt-in --strict regression suite, and cross-platform skill placement verified; named interactive Host model-turn behavior remains governed by separate Host observations."
+    "scope": "Local stdio MCP 0.9.2 server (4-tool tools/list < 2,500 B, legacy tools/call dispatch, kdna.read auto-defaults, MCP 2026-07-28 negotiation + stateless mode + server/discover, and default Reality > File precedence notice), direct CLI 0.47.10 read/inspect/validate, warn-only default hooks / opt-in --strict regression suite, and cross-platform skill placement verified; named interactive Host model-turn behavior remains governed by separate Host observations."
   },
   "protocol_capabilities": {
-    "release_stage": "candidate_0.9.1",
+    "release_stage": "candidate_0.9.2",
     "published_baseline_mcp": "0.9.0",
     "published_0_9_0_additions": [
       "kdna.diff",
@@ -447,7 +439,34 @@
     "release_0_9_1_additions": [
       "reality_precedence_header"
     ],
-    "mcp_protocol_version": "2024-11-05",
+    "release_0_9_2_additions": [
+      "slim_4_tool_list",
+      "legacy_tools_call_dispatch",
+      "kdna_read_auto_defaults",
+      "mcp_protocol_2026_07_28_stateless_and_discover"
+    ],
+    "mcp_protocol_version": "2026-07-28",
+    "supported_protocol_versions": [
+      "2026-07-28",
+      "2025-11-25",
+      "2025-06-18",
+      "2025-03-26",
+      "2024-11-05"
+    ],
+    "stateless_2026_07_28": true,
+    "server_discover": true,
+    "legacy_dispatch_tools": [
+      "kdna.binding-status",
+      "kdna.binding_status",
+      "kdna.inspect",
+      "kdna.overview",
+      "kdna.overview_all",
+      "kdna.catalog_all",
+      "kdna.expand",
+      "kdna.audit",
+      "kdna.reload",
+      "kdna.cancel"
+    ],
     "advertised": {
       "tools": {},
       "resources": {

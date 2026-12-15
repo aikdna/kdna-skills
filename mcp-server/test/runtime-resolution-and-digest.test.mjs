@@ -123,21 +123,21 @@ test("npm 11 global co-install layout with isolated nested Core/Read starts clea
   const patched = buildGlobalCoInstallLayout(patchTemp, { includeNestedMcpCopies: false });
   const cliPkgPath = path.join(patched.cliDir, "package.json");
   const cliPkg = JSON.parse(fs.readFileSync(cliPkgPath, "utf8"));
-  cliPkg.version = "0.47.10";
+  cliPkg.version = "0.47.11";
   fs.writeFileSync(cliPkgPath, JSON.stringify(cliPkg, null, 2) + "\n");
   const bindingPath = path.join(patched.cliDir, "public-contract-binding.json");
   const cliBinding = JSON.parse(fs.readFileSync(bindingPath, "utf8"));
-  cliBinding.implementation.version = "0.47.10";
+  cliBinding.implementation.version = "0.47.11";
   cliBinding.source_binding_note = "Patch-forward compatibility test (changed bindingBytes SHA-256).";
   fs.writeFileSync(bindingPath, JSON.stringify(cliBinding, null, 2) + "\n");
   const patchRuntime = resolveNativeRuntime(patched.mcpDir);
-  assert.equal(patchRuntime.cli.value.version, "0.47.10");
+  assert.equal(patchRuntime.cli.value.version, "0.47.11");
 
   // 3. Real stdio MCP process spawned from global co-install layout completes handshake + catalog + cancel.
   const asset = path.join(fixturesDir, "graph-cross.kdna");
   const proc = launchMcp(t, path.join(mcpDir, "bin", "kdna-mcp.mjs"), ["--asset", asset, "--allow-read"]);
   const init = await proc.initialize();
-  assert.equal(init.serverInfo.version, "0.9.1");
+  assert.equal(init.serverInfo.version, "0.9.2");
   const status = decoded(await proc.call("kdna.binding-status"));
   assert.equal(status.state, "bound");
   assert.equal(status.body_view_contract, "kdna.read.model-view/0.2.0");
@@ -153,6 +153,7 @@ test("runtime guard still fails closed with MCP_RUNTIME_INVALID on diamond Core 
   assert.equal(isCompatibleSameMinor("0.47.7", "0.47.7"), true);
   assert.equal(isCompatibleSameMinor("0.47.8", "0.47.7"), true);
   assert.equal(isCompatibleSameMinor("0.47.9", "0.47.7"), true);
+  assert.equal(isCompatibleSameMinor("0.47.10", "0.47.7"), true);
   assert.equal(isCompatibleSameMinor("0.47.6", "0.47.7"), false);
   assert.equal(isCompatibleSameMinor("0.48.0", "0.47.7"), false);
   assert.equal(isCompatibleSameMinor("0.47.7-rc.1", "0.47.7"), false);

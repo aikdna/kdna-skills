@@ -1,6 +1,6 @@
-# KDNA MCP 0.9.1 — local stdio Read adapter
+# KDNA MCP 0.9.2 — local stdio Read adapter
 
-This local stdio MCP server (`@aikdna/kdna-mcp-server@0.9.1`) delegates native container `0.6.0` admission and scoped Read operations to the locally resolved CLI `0.47.9` / Core `0.37.17` / Read `0.13.11` graph (`kdna.read/0.7.0-candidate`); the runtime guard keeps minimums CLI `0.47.7` / Core `0.37.16` / Read `0.13.10` and accepts the newer same-minor patch line. `@aikdna/kdna-mcp-server@0.9.1` includes read-only MCP `resources`, `kdna.diff`, `kdna.propose`, `kdna.reload`, and the default 1-sentence `Reality > File` precedence notice on model-facing read views. Historical MCP `0.5.0`–`0.5.1` and CLI `0.36.x` workspace flows are superseded by this operator-bound native `0.6.0` adapter.
+This local stdio MCP server (`@aikdna/kdna-mcp-server@0.9.2`) delegates native container `0.6.0` admission and scoped Read operations to the locally resolved CLI `0.47.10` / Core `0.37.17` / Read `0.13.11` graph (`kdna.read/0.7.0-candidate`); the runtime guard keeps minimums CLI `0.47.7` / Core `0.37.16` / Read `0.13.10` and accepts the newer same-minor patch line. `@aikdna/kdna-mcp-server@0.9.2` slims default `tools/list` to `4` core tools (`kdna.catalog`, `kdna.read`, `kdna.diff`, `kdna.propose`; `< 2,500` UTF-8 bytes) while preserving full backward-compatible `tools/call` dispatch for all legacy tool names, upgrades MCP protocol version negotiation to `2026-07-28` (with `2025-*` / `2024-11-05` compatibility, stateless `_meta` calls, and `server/discover`), and retains read-only MCP `resources`, `kdna.reload`, and the default 1-sentence `Reality > File` precedence notice on model-facing read views. Historical MCP `0.5.0`–`0.5.1` and CLI `0.36.x` workspace flows are superseded by this operator-bound native `0.6.0` adapter.
 
 ## Operator-controlled startup
 
@@ -94,38 +94,49 @@ One server process serves one fixed, operator-bound asset allowlist for its whol
 
 Use newline-delimited JSON-RPC 2.0 over local stdio. Initialize with the client's
 supported `protocolVersion` string, a `capabilities` object and `clientInfo`
-containing string `name` and `version` fields. The adapter supports MCP
-`2024-11-05` and returns that version even when a client requests a newer one,
-following [MCP version negotiation](https://modelcontextprotocol.io/specification/2025-06-18/basic/lifecycle#version-negotiation).
-This does not enable newer protocol features or client-offered capabilities;
-the server advertises `tools: {}` and `resources: { subscribe: true, listChanged: true }`. A client that supports the returned
-version sends `notifications/initialized` before calling tools or reading resources; a client that
-cannot use it should disconnect. Initialization never grants file or action
-permission. Malformed initialization and tool requests before readiness remain
-errors.
+containing string `name` and `version` fields. The adapter supports MCP protocol
+versions `2026-07-28`, `2025-11-25`, `2025-06-18`, `2025-03-26`, and `2024-11-05`:
+when a client sends a supported version, `initialize` echoes that exact version;
+when a client sends an unknown or newer version, `initialize` negotiates `2026-07-28`.
+The server advertises `tools: {}` and `resources: { subscribe: true, listChanged: true }`.
+Legacy clients complete `initialize` and `notifications/initialized` before calling
+tools or reading resources; `2026-07-28` clients may also call `server/discover`
+statelessly or invoke `tools/list`, `tools/call`, `resources/list`, and `resources/read`
+directly with `_meta: { protocolVersion: "2026-07-28" }`. Neither initialization nor
+stateless discovery ever grants file or action permission. Malformed initialization
+and legacy tool requests before readiness remain errors.
 
 Request `params` may contain an optional `_meta` object. Its `progressToken`,
-when present, must be a string or finite number; `0` is valid. The adapter
-accepts this transport metadata without emitting progress notifications and
-ignores other metadata. Metadata is never forwarded into tool arguments,
-operator startup binding or public Read input. This adds no permitted tool
-argument or method parameter beyond request-level `_meta`.
+when present, must be a string or finite number (`0` is valid), and `protocolVersion`,
+when present, must be a non-empty string. The adapter accepts this transport metadata
+without emitting progress notifications and ignores other opaque metadata. Metadata
+is never forwarded into tool arguments, operator startup binding or public Read input.
+This adds no permitted tool argument or method parameter beyond request-level `_meta`.
 
-| Tool | Arguments | Result |
+### Default `tools/list` Surface (4 Core Tools, `< 2,500` B)
+
+| Core Tool | Arguments | Result |
 | --- | --- | --- |
-| kdna.binding-status | {} | Local binding state (including `bound_asset_count`, `bound_assets`, `body_view_contract`, `compact_view_contract`, and `overview_view_contract`), not a public authority receipt |
-| kdna.inspect | optional `asset_id`, optional `artifact_digest` | Official CLI technical admission/metadata (all bound assets when omitted in multi-asset mode) |
-| kdna.overview | optional `asset_id`, optional `artifact_digest`, optional `budget_bytes` (default 1000000), optional `budget_strategy` (`"strict"` or `"degrade"`) | Single-call bounded whole-asset overview (`kdna.read.overview/1.0.0`: identity, trust, attested `A`/`C`/`E`, sections, catalog, `worldview`, `value_order`, boundaries, misuse, conflict pairs, revisions, `shared_declarations`, sources, examples with `handle_id`, and counts) |
-| kdna.overview_all | optional `budget_bytes` (default 1000000), optional `budget_strategy` (`"strict"` or `"degrade"`) | Aggregated whole-asset overviews (`kdna.read.overview/1.0.0`) across all operator-bound assets (including each asset's `artifact_digest`) in one call |
-| kdna.catalog | optional `asset_id`, optional `artifact_digest`, optional `budget_bytes` (default 1000000), optional `budget_strategy`; optional `presentation` | Complete public catalog within the budget (projected body budget in default body mode; official envelope budget in full/task mode) |
-| kdna.catalog_all | optional `budget_bytes` (default 1000000), optional `budget_strategy`; optional `presentation` | Aggregated public catalogs across all operator-bound assets (including each asset's `artifact_digest`) in one call (fail-closed if any bound asset fails admission or exceeds budget) |
-| kdna.read | `selection` (optional `selection.artifact_digest`), `budget_bytes`, optional `budget_strategy`; optional `presentation` | Exact selection and mandatory closure (`selection.asset_id` + `selection.asset_version` + optional `selection.artifact_digest` routes strictly to the matching bound asset's isolated CLI session in multi-asset mode) |
-| kdna.expand | exactly one of `handle`, `handle_ref`, `handle_id`, or `expand_target` (`"<kind>:<id>"`), optional `asset_id`, optional `artifact_digest`, `budget_bytes`, optional `budget_strategy`; optional `presentation` | Expands an issued handle, task `handle_ref`, session `handle_id` (`retained-handle:<uuid>` from `body` or `overview`), or direct `expand_target` (e.g. `example:origins`, `source:s1`, `revision:2.1.0`) in the owning CLI session (target-scoped compact projection in default `body` mode; fails closed with `MCP_ARTIFACT_DIGEST_MISMATCH` if `artifact_digest` disagrees) |
-| kdna.audit | `audit_ref`, `budget_bytes` | Exact original full result of an earlier task delivery |
-| kdna.diff | `base_asset_id` / `target_asset_id` (or `asset_id`, `base_artifact_digest` / `target_artifact_digest`, `base_slot_index` / `target_slot_index`; omitted on 2-asset binding compares slot 0 vs 1), optional `format` (`"json"` / `"human"`), optional `verbose` | Read-only structural comparison (`kdna.diff/1` or human diff) of two operator-bound assets via official CLI `diff` |
-| kdna.propose | `proposals` or `attribution` (plus optional `asset_id`, `artifact_digest`, `target_version`, `summary`, `rationale`, `trace_id`; `auto_apply_allowed` locked to `false`) | Builds and validates a non-destructive `kdna.proposal/1.0.0` artifact (never modifies `.kdna`). Writes `.proposal.json` only if `--proposal-out-dir` was set at startup; otherwise returns `written_path: null` |
-| kdna.reload | {} | Checks bound `--asset` file stats (`dev`, `ino`, `mtimeMs`, `size`; zero directory scanning), rotates any valid `kdna activate` update, bumps `generation`, invalidates prior handles, and emits resource notifications |
-| kdna.cancel | {} | Closes every bound asset's session and revokes the entire process binding |
+| `kdna.catalog` | optional `asset_id`, optional `artifact_digest`, optional `view` (`"catalog"` \| `"overview"`, default `"catalog"`), optional `budget_bytes` (default 1000000), optional `budget_strategy`, optional `presentation` (`"body"` \| `"full"` \| `"task"`) | Lists catalog or overview of bound asset(s): omitting `asset_id` on a 1-asset binding returns that asset; omitting `asset_id` on a >1-asset binding returns all explicitly operator-bound assets (`catalog_all` or `overview_all`, zero directory scanning) |
+| `kdna.read` | `judgment_ids` (1..64 unique IDs; auto-defaults `asset_id`, `asset_version`, and `budget_bytes` on a 1-asset binding) OR `expand_handle` (session `retained-handle:<uuid>`, task `handle:<uuid>`, or direct `"<kind>:<id>"`), OR legacy `selection`; optional `asset_id`, `asset_version`, `artifact_digest`, `budget_bytes` (default 1000000), `budget_strategy`, `presentation` (`"body"` \| `"full"` \| `"task"`) | Exact selection with mandatory closure, or target-scoped expansion of an issued handle through the owning CLI session |
+| `kdna.diff` | `base_asset_id` / `target_asset_id` (or `asset_id`, `base_artifact_digest` / `target_artifact_digest`, `base_slot_index` / `target_slot_index`; omitted on 2-asset binding compares slot 0 vs 1), optional `format` (`"json"` / `"human"`), optional `verbose` | Read-only structural comparison (`kdna.diff/1` or human diff) of two operator-bound assets via official CLI `diff` |
+| `kdna.propose` | `proposals` or `attribution` (plus optional `asset_id`, `artifact_digest`, `target_version`, `summary`, `rationale`, `trace_id`; `auto_apply_allowed` locked to `false`) | Builds and validates a non-destructive `kdna.proposal/1.0.0` artifact (`human_only`, never modifies `.kdna`). Writes `.proposal.json` only if `--proposal-out-dir` was set at startup; otherwise returns `written_path: null` |
+
+### Backward-Compatible Legacy `tools/call` Aliases (Hidden from Default `tools/list`)
+
+All prior tool names remain transparently callable via `tools/call` so existing callers never break:
+
+| Legacy Tool | Arguments | Result |
+| --- | --- | --- |
+| `kdna.binding-status` / `kdna.binding_status` | {} | Local binding state (including `bound_asset_count`, `bound_assets`, `body_view_contract`, `compact_view_contract`, and `overview_view_contract`), not a public authority receipt |
+| `kdna.inspect` | optional `asset_id`, optional `artifact_digest` | Official CLI technical admission/metadata (all bound assets when omitted in multi-asset mode) |
+| `kdna.overview` | optional `asset_id`, optional `artifact_digest`, optional `budget_bytes` (default 1000000), optional `budget_strategy` (`"strict"` or `"degrade"`) | Single-call bounded whole-asset overview (`kdna.read.overview/1.0.0`) |
+| `kdna.overview_all` | optional `budget_bytes` (default 1000000), optional `budget_strategy` (`"strict"` or `"degrade"`) | Aggregated whole-asset overviews (`kdna.read.overview/1.0.0`) across all operator-bound assets in one call |
+| `kdna.catalog_all` | optional `budget_bytes` (default 1000000), optional `budget_strategy`; optional `presentation` | Aggregated public catalogs across all operator-bound assets in one call (fail-closed if any bound asset fails admission or exceeds budget) |
+| `kdna.expand` | exactly one of `handle`, `handle_ref`, `handle_id`, or `expand_target` (`"<kind>:<id>"`), optional `asset_id`, optional `artifact_digest`, `budget_bytes`, optional `budget_strategy`; optional `presentation` | Expands an issued handle, task `handle_ref`, session `handle_id`, or direct `expand_target` in the owning CLI session (fails closed with `MCP_ARTIFACT_DIGEST_MISMATCH` if `artifact_digest` disagrees) |
+| `kdna.audit` | `audit_ref`, `budget_bytes` | Exact original full result of an earlier task delivery |
+| `kdna.reload` | {} | Checks bound `--asset` file stats (`dev`, `ino`, `mtimeMs`, `size`; zero directory scanning), rotates any valid `kdna activate` update, bumps `generation`, invalidates prior handles, and emits resource notifications |
+| `kdna.cancel` | {} | Closes every bound asset's session and revokes the entire process binding |
 
 ### Read-Only MCP Resources & Hot-Refresh
 
@@ -341,7 +352,7 @@ The script verifies the source runtime, packs the current MCP implementation and
 writes a consumer manifest, lock, archive hashes and thirteen archives. It
 refuses an existing destination. Each runtime archive is an exact root `file:`
 dependency, with a matching root override. This lets npm resolve dependencies
-before extracting the MCP package. The published MCP manifest declares `@aikdna/kdna-cli@0.47.9` as its sole direct dependency (without duplicated transitive pins or `overrides`), while `@aikdna/kdna-core`, `@aikdna/kdna-read`, and `@aikdna/kdna-cli` use 3-package exact-pin atomic lockstep releases until `1.0` ABI stabilization; this explicit companion graph supplies the same checked bytes for offline use without depending on package-relative archive lookup.
+before extracting the MCP package. The published MCP manifest declares `@aikdna/kdna-cli@0.47.10` as its sole direct dependency (without duplicated transitive pins or `overrides`), while `@aikdna/kdna-core`, `@aikdna/kdna-read`, and `@aikdna/kdna-cli` use 3-package exact-pin atomic lockstep releases until `1.0` ABI stabilization; this explicit companion graph supplies the same checked bytes for offline use without depending on package-relative archive lookup.
 
 The MCP tar has ten regular members: bin modules, package metadata,
 README, LICENSE, and NOTICE (offline `vendor/*.tgz` archives stay excluded from
@@ -355,6 +366,6 @@ establish named Host adoption, human review, authorship or Creation acceptance.
 
 ## Native section contract boundary
 
-Until `1.0` ABI stabilization, `@aikdna/kdna-core`, `@aikdna/kdna-read`, and `@aikdna/kdna-cli` use **3-package exact-pin atomic lockstep releases**. At runtime, `@aikdna/kdna-mcp-server` resolves `@aikdna/kdna-core` and `@aikdna/kdna-read` strictly through `@aikdna/kdna-cli`'s own module graph (so isolated global co-installs work cleanly without `MCP_RUNTIME_INVALID`), loads `model-view` and `compact-view` from that same CLI-resolved Read directory, and maintains **same-minor forward compatibility** (`cli >= 0.47.7`, `core >= 0.37.16`, `read >= 0.13.10`) without brittle single-commit `bindingBytes` SHA-256 lockstep while remaining fail-closed against real diamond Core splits between CLI and Read, version downgrades, container/Read tuple drift (`0.6.0` / `kdna.read/0.7.0-candidate`), and untrusted symlink escapes. In this source checkout, the offline verification harness additionally pins the exact CLI `0.47.9` binding SHA-256 `529778c276538222af0ba4a52cc3eb67f190c997f8f60884fa9436cffb366bd6` and twelve vendored archives. The adapter delegates native admission and retained section reads to that runtime. Preserve catalog-only status, mandatory closure, native handle origin, diagnostics, absent declarations and explicit empty states. Technical validity, Read and static declarations do not establish live Creation authority, human confirmation or action permission.
+Until `1.0` ABI stabilization, `@aikdna/kdna-core`, `@aikdna/kdna-read`, and `@aikdna/kdna-cli` use **3-package exact-pin atomic lockstep releases**. At runtime, `@aikdna/kdna-mcp-server` resolves `@aikdna/kdna-core` and `@aikdna/kdna-read` strictly through `@aikdna/kdna-cli`'s own module graph (so isolated global co-installs work cleanly without `MCP_RUNTIME_INVALID`), loads `model-view` and `compact-view` from that same CLI-resolved Read directory, and maintains **same-minor forward compatibility** (`cli >= 0.47.7`, `core >= 0.37.16`, `read >= 0.13.10`) without brittle single-commit `bindingBytes` SHA-256 lockstep while remaining fail-closed against real diamond Core splits between CLI and Read, version downgrades, container/Read tuple drift (`0.6.0` / `kdna.read/0.7.0-candidate`), and untrusted symlink escapes. In this source checkout, the offline verification harness additionally pins the exact CLI `0.47.10` binding SHA-256 `cf7681851ded33db9c1f8ddec5bf843b6d733b36ddbee86f725ed0ad190a22e7` and twelve vendored archives. The adapter delegates native admission and retained section reads to that runtime. Preserve catalog-only status, mandatory closure, native handle origin, diagnostics, absent declarations and explicit empty states. Technical validity, Read and static declarations do not establish live Creation authority, human confirmation or action permission.
 
 The public regression corpus is generated from synthetic authored JSON with the fixed CLI. It tests real native containers and one deliberately truncated container; no legacy component-format asset is treated as current native input.

@@ -1,7 +1,7 @@
 # Local Loader adapter contract
 
 This file describes the repository's consumer adapter, not a second public KDNA
-protocol. The MCP 0.9.1 adapter pins CLI 0.47.9, Core 0.37.17, and
+protocol. The MCP 0.9.2 adapter pins CLI 0.47.10, Core 0.37.17, and
 Read 0.13.11 (with same-minor forward compatibility from MIN_RUNTIME_VERSIONS CLI 0.47.7 / Core 0.37.16 / Read 0.13.10). The checkout's offline lock binds the same dependency archive
 digests. Read 0.13.11 implements kdna.read/0.7.0-candidate.
 
@@ -48,9 +48,19 @@ Creator uses a separate authoring interface and permission channel.
 
 ## Presentation compatibility
 
-The ten-tool surface includes `kdna.overview` and `kdna.overview_all`
-(`kdna.read.overview/1.0.0`), `kdna.catalog_all` (for aggregated multi-asset
-operator-bound catalogs), and `kdna.audit`, plus optional
+Default `tools/list` advertises 4 core tools (`kdna.catalog`, `kdna.read`,
+`kdna.diff`, `kdna.propose`; `< 2,500` UTF-8 bytes), while `tools/call`
+preserves backward-compatible dispatch for all legacy tool names (`kdna.overview`,
+`kdna.overview_all`, `kdna.catalog_all`, `kdna.expand`, `kdna.audit`,
+`kdna.reload`, `kdna.binding-status` / `kdna.binding_status`, `kdna.inspect`,
+`kdna.cancel`). Protocol negotiation supports MCP `2026-07-28`, `2025-11-25`,
+`2025-06-18`, `2025-03-26`, and `2024-11-05` (including stateless `2026-07-28`
+`_meta` calls and `server/discover` without bypassing operator startup binding).
+`kdna.catalog` supports optional `view: "catalog" | "overview"` and lists all
+explicitly operator-bound assets when `asset_id` is omitted on multi-asset
+bindings; `kdna.read` accepts flat `judgment_ids` (auto-defaulting `asset_id`,
+`asset_version`, and `budget_bytes` on a 1-asset binding), optional
+`expand_handle`, or legacy `selection`, plus optional
 `budget_strategy: "strict" | "degrade"` on overview tools and `presentation: "body"` reads.
 Catalog/read/expand return the installed Read package's body view (authored
 content plus one fingerprint) when `presentation` is omitted and that package

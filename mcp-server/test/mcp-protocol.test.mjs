@@ -14,6 +14,7 @@ const fixtures = process.env.KDNA_PUBLIC_FIXTURES || path.join(root, "test/fixtu
 assert.ok(fixtures, "KDNA_PUBLIC_FIXTURES must name the fixed public corpus");
 const recordRoot = process.env.KDNA_MCP_TEST_RECORD_ROOT ? path.join(process.env.KDNA_MCP_TEST_RECORD_ROOT, "stdio", process.env.KDNA_TEST_PHASE || "source") : null;
 if (recordRoot) fs.mkdirSync(recordRoot, { recursive: true, mode: 0o700 });
+const SUPPORTED_PROTOCOL_VERSIONS = ["2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 const init = { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "local-stdio-verifier", version: "1.0.0" } };
 const budget = { budget_bytes: 1000000 };
 const toolNames = JSON.parse(fs.readFileSync(path.join(root,"../docs/agent-support-matrix.json"),"utf8")).tool_surface;
@@ -73,7 +74,7 @@ function launch(t, options = {}) {
     call: (name, args = {}) => send({ jsonrpc: "2.0", method: "tools/call", params: { name, arguments: args } }),
     notify(method, params = {}) { const line = JSON.stringify({ jsonrpc: "2.0", method, params }) + "\n"; inputParts.push(Buffer.from(line)); child.stdin.write(line); },
     raw(bytes) { inputParts.push(Buffer.isBuffer(bytes) ? Buffer.from(bytes) : Buffer.from(bytes)); child.stdin.write(bytes); },
-    async initialize(extra = {}) { const response = await this.rpc("initialize", { ...init, ...extra }); assert.equal(response.result?.protocolVersion, "2024-11-05", JSON.stringify(response)); this.notify("notifications/initialized"); },
+    async initialize(extra = {}) { const requested = extra.protocolVersion ?? init.protocolVersion; const expected = SUPPORTED_PROTOCOL_VERSIONS.includes(requested) ? requested : "2026-07-28"; const response = await this.rpc("initialize", { ...init, ...extra }); assert.equal(response.result?.protocolVersion, expected, JSON.stringify(response)); this.notify("notifications/initialized"); },
     async close(expected = 0) {
       if (!final) child.stdin.end();
       const timer = setTimeout(() => child.kill("SIGKILL"), 5000);
@@ -134,17 +135,24 @@ test("unbound initialization, exact declared tool list and no parameter-created 
   await s.close();
 });
 
-test("initialize negotiates only the supported protocol without enabling unoffered capabilities", async t => {
-  for (const protocolVersion of ["2024-11-05", "2025-06-18"]) await t.test(protocolVersion, async t => {
+test("initialize negotiates supported protocol versions cleanly without enabling unoffered capabilities", async t => {
+  for (const [requested, expected] of [
+    ["2026-07-28", "2026-07-28"],
+    ["2025-11-25", "2025-11-25"],
+    ["2025-06-18", "2025-06-18"],
+    ["2025-03-26", "2025-03-26"],
+    ["2024-11-05", "2024-11-05"],
+    ["2099-01-01", "2026-07-28"],
+  ]) await t.test(requested, async t => {
     const s = launch(t);
     s.notify("notifications/initialized");
     assert.equal((await s.rpc("tools/list")).error.code, -32002);
     const response = await s.rpc("initialize", {
-      protocolVersion,
+      protocolVersion: requested,
       capabilities: { experimental: {}, elicitation: {} },
       clientInfo: { name: "example-mcp-client", title: "Example Client", version: "1.0.0" },
     });
-    assert.equal(response.result?.protocolVersion, "2024-11-05", JSON.stringify(response));
+    assert.equal(response.result?.protocolVersion, expected, JSON.stringify(response));
     assert.deepEqual(response.result.capabilities, {
       tools: {},
       resources: { subscribe: true, listChanged: true },
@@ -185,7 +193,7 @@ test("malformed initialization cannot establish transport readiness or consume i
 
 test("request metadata is transport-only across initialize, ping, tool discovery and calls", async t => {
   const s = launch(t);
-  assert.equal((await s.rpc("initialize", { ...init, protocolVersion: "2025-06-18", _meta: { progressToken: 0 } })).result?.protocolVersion, "2024-11-05");
+  assert.equal((await s.rpc("initialize", { ...init, protocolVersion: "2025-06-18", _meta: { progressToken: 0 } })).result?.protocolVersion, "2025-06-18");
   assert.equal((await s.rpc("tools/list", { _meta: { progressToken: 0 } })).error.code, -32002);
   s.notify("notifications/initialized");
   for (const _meta of [{}, { progressToken: 0 }, { progressToken: 1.5 }, { progressToken: "request-token" }, { "example.com/trace": "opaque", asset: "/unselected.kdna", allow_read: true }]) {
@@ -512,17 +520,32 @@ test("operator binding resolves valid symlinks safely while rejecting dangling l
 });
 
 
-test("kdna.read accepts exactly one present selection key, matching its declared schema", async t => {
+test("kdna.read validates declared flat schema and preserves strict legacy selection either/or semantics", async t => {
   const { default: Ajv } = await import("ajv");
   const s = launch(t, { fixture: "graph-cross.kdna" }); await s.initialize();
   const declared = (await s.rpc("tools/list")).result.tools.find(tool => tool.name === "kdna.read").inputSchema;
-  assert.ok(declared.properties.selection.oneOf, "the declared selection schema must be oneOf, matching the runtime either/or rule");
-  assert.equal(declared.properties.selection.anyOf, undefined, "anyOf would let both keys pass the schema");
   const validate = new Ajv({ allErrors: true, strict: false }).compile(declared);
   const catalog = ready(await s.call("kdna.catalog", { ...budget, presentation: "full" }));
   const asset = { asset_id: catalog.asset.asset_id, asset_version: catalog.asset.asset_version };
   const ids = catalog.content.catalog.map(item => item.judgment_id);
   assert.ok(ids.length >= 2, "the fixture must carry at least two judgments for this matrix");
+  // New slim advertised schema accepts flat judgment_ids (and rejects invalid arrays/unknown keys)
+  for (const [label, flatArgs, expected] of [
+    ["flat single id array", { judgment_ids: [ids[0]] }, true],
+    ["flat two id array with presentation", { judgment_ids: ids.slice(0, 2), presentation: "full" }, true],
+    ["flat empty array", { judgment_ids: [] }, false],
+    ["flat duplicate ids", { judgment_ids: [ids[0], ids[0]] }, false],
+    ["flat 65 ids", { judgment_ids: Array.from({ length: 65 }, (_, index) => "j:" + index) }, false],
+    ["flat unknown key", { judgment_ids: [ids[0]], approved: true }, false],
+  ]) {
+    assert.equal(validate(flatArgs), expected, "declared schema: " + label);
+    const response = await s.call("kdna.read", flatArgs);
+    const refused = Boolean(response.error);
+    if (refused) assert.equal(response.error.code, -32602, "refusal code: " + label);
+    else assert.notEqual(response.result.isError, true, "runtime accepted then failed downstream: " + label);
+    assert.equal(!refused, expected, "runtime acceptance: " + label);
+  }
+  // Legacy nested selection object continues to enforce exact either/or key presence at runtime
   const cases = [
     ["legacy single id", { ...asset, judgment_id: ids[0] }, true],
     ["plural one id", { ...asset, judgment_ids: [ids[0]] }, true],
@@ -539,7 +562,6 @@ test("kdna.read accepts exactly one present selection key, matching its declared
     ["missing asset_version", { asset_id: asset.asset_id, judgment_id: ids[0] }, false],
   ];
   for (const [label, selection, expected] of cases) {
-    assert.equal(validate({ ...budget, selection }), expected, "declared schema: " + label);
     const response = await s.call("kdna.read", { ...budget, selection });
     const refused = Boolean(response.error);
     if (refused) assert.equal(response.error.code, -32602, "refusal code: " + label);
@@ -602,23 +624,54 @@ for (const fixture of ["graph-cross.kdna", "graph-same.kdna", "graph-method.kdna
   });
 }
 
-test("presentation and short-reference schemas match runtime refusal; the projected default stays compatible", async t => {
-  const { default: Ajv } = await import("ajv");
+test("presentation and short-reference validation stays strict across core and legacy tools; the projected default stays compatible", async t => {
   const s = launch(t, { fixture: "graph-cross.kdna" }); await s.initialize();
-  const list = (await s.rpc("tools/list")).result.tools;
-  for (const name of ["kdna.overview", "kdna.overview_all", "kdna.catalog", "kdna.expand", "kdna.audit"]) {
-    const validate = new Ajv({ strict: false }).compile(list.find(t => t.name === name).inputSchema);
-    const cases = name === "kdna.overview"
-      ? [{}, { asset_id: "asset:bytes" }, { artifact_digest: "sha256:abc" }, { budget_bytes: 32768, budget_strategy: "degrade" }, { budget_strategy: "strict" }, { budget_strategy: "invalid" }, { presentation: "body" }, { path: "/other.kdna" }]
-      : name === "kdna.overview_all"
-        ? [{}, { budget_bytes: 32768, budget_strategy: "degrade" }, { budget_strategy: "strict" }, { asset_id: "asset:bytes" }, { budget_strategy: "invalid" }, { presentation: "body" }]
-        : name === "kdna.catalog"
-          ? [{}, { presentation: "body" }, { presentation: "full" }, { presentation: "task", view_budget_bytes: 0 }, { presentation: "task" }, { view_budget_bytes: 1 }, { presentation: "full", view_budget_bytes: 1 }, { presentation: "body", view_budget_bytes: 1 }, { budget_bytes: 200000 }, { budget_bytes: 20000, budget_strategy: "degrade" }, { budget_bytes: 20000, presentation: "body", budget_strategy: "degrade" }, { budget_bytes: 20000, presentation: "full", budget_strategy: "degrade" }, { budget_bytes: 20000, presentation: "task", view_budget_bytes: 20000, budget_strategy: "degrade" }, { budget_bytes: 20000, presentation: "full", budget_strategy: "strict" }, budget, { ...budget, presentation: "body" }, { ...budget, presentation: "full" }, { ...budget, presentation: "task", view_budget_bytes: 0 }, { ...budget, presentation: "task" }, { ...budget, view_budget_bytes: 1 }, { ...budget, presentation: "full", view_budget_bytes: 1 }, { ...budget, presentation: "body", view_budget_bytes: 1 }, { ...budget, presentation: null }, { ...budget, presentation: "unknown" }, { ...budget, presentation: "task", view_budget_bytes: 1000001 }]
-          : name === "kdna.expand"
-            ? [{ ...budget, handle: {} }, { ...budget, handle_ref: "handle:missing" }, { ...budget, handle_id: "retained-handle:missing" }, { ...budget, expand_target: "example:origins" }, { ...budget, expand_target: "invalid-no-colon" }, { ...budget, expand_target: "BadKind:origins" }, { ...budget, handle: {}, handle_ref: "handle:missing" }, { ...budget, handle_id: "retained-handle:a", expand_target: "example:origins" }, { ...budget, handle: null, handle_ref: "handle:missing" }, { ...budget }, { ...budget, handle_ref: 1 }, { ...budget, handle: {}, presentation: "body" }, { ...budget, handle_id: "retained-handle:missing", budget_strategy: "degrade" }, { ...budget, handle_id: "retained-handle:missing", presentation: "full", budget_strategy: "degrade" }, { ...budget, handle: {}, presentation: "unknown" }]
-            : [{ ...budget, audit_ref: "audit:missing" }, { ...budget, audit_ref: "audit:missing", path: "/other.kdna" }, { ...budget, audit_ref: "" }, { ...budget, audit_ref: "audit:missing", presentation: "task" }];
-    for (const args of cases) {
-      const expected = validate(args), response = await s.call(name, args);
+  const matrix = [
+    ["kdna.overview", [
+      [{}, true], [{ asset_id: "asset:bytes" }, true], [{ artifact_digest: "sha256:abc" }, true],
+      [{ budget_bytes: 32768, budget_strategy: "degrade" }, true], [{ budget_strategy: "strict" }, true],
+      [{ budget_strategy: "invalid" }, false], [{ presentation: "body" }, false], [{ path: "/other.kdna" }, false],
+    ]],
+    ["kdna.overview_all", [
+      [{}, true], [{ budget_bytes: 32768, budget_strategy: "degrade" }, true], [{ budget_strategy: "strict" }, true],
+      [{ asset_id: "asset:bytes" }, false], [{ budget_strategy: "invalid" }, false], [{ presentation: "body" }, false],
+    ]],
+    ["kdna.catalog", [
+      [{}, true], [{ view: "catalog" }, true], [{ view: "overview" }, true], [{ view: "invalid" }, false],
+      [{ view: "overview", presentation: "body" }, false], [{ view: "overview", budget_strategy: "degrade" }, true],
+      [{ presentation: "body" }, true], [{ presentation: "full" }, true], [{ presentation: "task", view_budget_bytes: 0 }, true],
+      [{ presentation: "task" }, false], [{ view_budget_bytes: 1 }, false], [{ presentation: "full", view_budget_bytes: 1 }, false],
+      [{ presentation: "body", view_budget_bytes: 1 }, false], [{ budget_bytes: 200000 }, true],
+      [{ budget_bytes: 20000, budget_strategy: "degrade" }, true], [{ budget_bytes: 20000, presentation: "body", budget_strategy: "degrade" }, true],
+      [{ budget_bytes: 20000, presentation: "full", budget_strategy: "degrade" }, false],
+      [{ budget_bytes: 20000, presentation: "task", view_budget_bytes: 20000, budget_strategy: "degrade" }, false],
+      [{ budget_bytes: 20000, presentation: "full", budget_strategy: "strict" }, true], [budget, true],
+      [{ ...budget, presentation: "body" }, true], [{ ...budget, presentation: "full" }, true],
+      [{ ...budget, presentation: "task", view_budget_bytes: 0 }, true], [{ ...budget, presentation: "task" }, false],
+      [{ ...budget, view_budget_bytes: 1 }, false], [{ ...budget, presentation: "full", view_budget_bytes: 1 }, false],
+      [{ ...budget, presentation: "body", view_budget_bytes: 1 }, false], [{ ...budget, presentation: null }, false],
+      [{ ...budget, presentation: "unknown" }, false], [{ ...budget, presentation: "task", view_budget_bytes: 1000001 }, false],
+    ]],
+    ["kdna.expand", [
+      [{ ...budget, handle: {} }, true], [{ ...budget, handle_ref: "handle:missing" }, true],
+      [{ ...budget, handle_id: "retained-handle:missing" }, true], [{ ...budget, expand_target: "example:origins" }, true],
+      [{ ...budget, expand_target: "invalid-no-colon" }, false], [{ ...budget, expand_target: "BadKind:origins" }, false],
+      [{ ...budget, handle: {}, handle_ref: "handle:missing" }, false],
+      [{ ...budget, handle_id: "retained-handle:a", expand_target: "example:origins" }, false],
+      [{ ...budget, handle: null, handle_ref: "handle:missing" }, false], [{ ...budget }, false],
+      [{ ...budget, handle_ref: 1 }, false], [{ ...budget, handle: {}, presentation: "body" }, true],
+      [{ ...budget, handle_id: "retained-handle:missing", budget_strategy: "degrade" }, true],
+      [{ ...budget, handle_id: "retained-handle:missing", presentation: "full", budget_strategy: "degrade" }, false],
+      [{ ...budget, handle: {}, presentation: "unknown" }, false],
+    ]],
+    ["kdna.audit", [
+      [{ ...budget, audit_ref: "audit:missing" }, true], [{ ...budget, audit_ref: "audit:missing", path: "/other.kdna" }, false],
+      [{ ...budget, audit_ref: "" }, false], [{ ...budget, audit_ref: "audit:missing", presentation: "task" }, false],
+    ]],
+  ];
+  for (const [name, cases] of matrix) {
+    for (const [args, expected] of cases) {
+      const response = await s.call(name, args);
       assert.equal(!response.error, expected, JSON.stringify({ name, args }));
       if (response.error) assert.equal(response.error.code, -32602);
     }
@@ -878,10 +931,13 @@ test("repeatable --asset explicit allowlist supports kdna.catalog_all, asset_id-
   assert.deepEqual(status.bound_assets.map(a => a.file_name), ["cross.kdna", "teaching.kdna"]);
   assert.equal(status.action_authorized, false);
 
-  // 2. kdna.catalog without asset_id fails closed on multi-asset bindings
-  const missingSelector = await s.call("kdna.catalog", {});
-  assert.equal(missingSelector.result.isError, true);
-  assert.equal(decoded(missingSelector).code, "MCP_ASSET_SELECTION_REQUIRED");
+  // 2. kdna.catalog without asset_id on multi-asset bindings lists all explicitly operator-bound assets' catalogs
+  const multiCatalogDefault = await s.call("kdna.catalog", {});
+  assert.notEqual(multiCatalogDefault.result.isError, true, JSON.stringify(multiCatalogDefault));
+  const multiCatalogBody = decoded(multiCatalogDefault);
+  assert.equal(multiCatalogBody.status, "catalog_all");
+  assert.equal(multiCatalogBody.bound_asset_count, 2);
+  assert.deepEqual(multiCatalogBody.assets.map(a => a.asset_id), ["asset:bytes", "asset:teaching"]);
 
   // 3. kdna.catalog_all rejects path/discovery arguments via schema/runtime check
   for (const badArgs of [{ path: assetA }, { cwd: tempRoot }, { allow_read: true }]) {

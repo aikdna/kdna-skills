@@ -33,7 +33,7 @@ test("fresh packed consumer installs offline and runs the real stdio boundary su
  }
  const server=path.join(consumer,"node_modules/@aikdna/kdna-mcp-server/bin/kdna-mcp.mjs");
  for (const name of ["reading-views.mjs", "task-content.mjs"]) assert.ok(fs.statSync(path.join(path.dirname(server),name)).isFile(),name+" must be installed from the package");
- const suites=["test/mcp-protocol.test.mjs","test/reading-views.test.mjs","test/task-content.test.mjs"];
+ const suites=["test/mcp-protocol.test.mjs","test/stage02-slim-tools-and-protocol.test.mjs","test/reading-views.test.mjs","test/task-content.test.mjs"];
  const run=spawnSync(process.execPath,["--test","--test-reporter=tap",...suites],{cwd:root,env:{...env,KDNA_MCP_TEST_SERVER:server,KDNA_MCP_TEST_CLI:path.join(consumer,"node_modules/@aikdna/kdna-cli/src/cli.js")},encoding:"utf8",timeout:600000,maxBuffer:8*1024*1024});
  assert.equal(run.status,0,run.stdout+run.stderr);
  assert.match(run.stdout,/^# fail 0$/m); assert.match(run.stdout,/^# skipped 0$/m);

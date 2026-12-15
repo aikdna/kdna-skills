@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.2 (2026-12-15)
+
+- Release `@aikdna/kdna-mcp-server@0.9.2` with its sole direct dependency pinned to `@aikdna/kdna-cli@0.47.10` (alongside `@aikdna/kdna-core@0.37.17` and `@aikdna/kdna-read@0.13.11`, `kdna.read/0.7.0-candidate`), keeping `MIN_RUNTIME_VERSIONS.cli = "0.47.7"` plus Core/Read minimums `0.37.16` / `0.13.10` so same-minor patch updates remain forward-compatible while excluding `0.48.x`. Refresh the offline vendored CLI archive inside `mcp-server/vendor/` with `aikdna-kdna-cli-0.47.10.tgz`.
+- Slim default MCP `tools/list` from `13` tools (`18,172` bytes) to `4` core tools (`kdna.catalog`, `kdna.read`, `kdna.diff`, `kdna.propose`; `2,225` bytes, `-87.8%` reduction) while preserving 100% backward-compatible `tools/call` dispatch for all legacy tool names (`kdna.overview`, `kdna.overview_all`, `kdna.catalog_all`, `kdna.expand`, `kdna.reload`, `kdna.audit`, `kdna.binding-status` / `kdna.binding_status`, `kdna.inspect`, `kdna.cancel`).
+- Upgrade `kdna.catalog` to accept optional `view: "catalog" | "overview"` and list all explicitly operator-bound assets when `asset_id` is omitted on multi-asset bindings (zero directory scanning), and upgrade `kdna.read` to accept flat `judgment_ids` (auto-defaulting `asset_id`, `asset_version`, and `budget_bytes` on single-asset bindings) and optional `expand_handle` while keeping legacy `selection` callers intact.
+- Upgrade MCP protocol version negotiation to `2026-07-28` (`SUPPORTED_PROTOCOL_VERSIONS = ["2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]`, echoing supported versions and negotiating `2026-07-28` for unknown/newer requests), preserve `_meta` cleanly, and support `2026-07-28` stateless `_meta` calls (`_meta: { protocolVersion: "2026-07-28" }`) and stateless `server/discover` without weakening legacy `initialize` readiness or operator-binding boundaries.
+- Keep default Claude Code hooks (`integrations/claude-code/hooks.json`) warn-only (`exit 0`, zero `--strict`), and align skills, installers, Host integration guides, and `docs/agent-support-matrix.json` to `@aikdna/kdna-cli@0.47.10` and `@aikdna/kdna-mcp-server@0.9.2`.
+
 ## 0.9.1 (2026-12-15)
 
 - Release `@aikdna/kdna-mcp-server@0.9.1` with its sole direct dependency pinned to published `@aikdna/kdna-cli@0.47.9` (alongside published `@aikdna/kdna-core@0.37.17` and `@aikdna/kdna-read@0.13.11`, `kdna.read/0.7.0-candidate`), keeping `MIN_RUNTIME_VERSIONS.cli = "0.47.7"` plus Core/Read minimums `0.37.16` / `0.13.10` so same-minor patch updates remain forward-compatible while excluding `0.48.x`. Refresh the offline vendored CLI archive inside `mcp-server/vendor/` from the exact published npm tarball `aikdna-kdna-cli-0.47.9.tgz`.

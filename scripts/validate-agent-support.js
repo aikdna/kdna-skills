@@ -4,26 +4,27 @@ const fs = require("node:fs");
 const path = require("node:path");
 const assert = require("node:assert/strict");
 const ROOT = path.resolve(__dirname, "..");
-const tools = ["kdna.binding-status", "kdna.inspect", "kdna.overview", "kdna.overview_all", "kdna.catalog", "kdna.catalog_all", "kdna.read", "kdna.expand", "kdna.audit", "kdna.diff", "kdna.propose", "kdna.reload", "kdna.cancel"];
+const tools = ["kdna.catalog", "kdna.read", "kdna.diff", "kdna.propose"];
+const legacyTools = ["kdna.binding-status", "kdna.binding_status", "kdna.inspect", "kdna.overview", "kdna.overview_all", "kdna.catalog_all", "kdna.expand", "kdna.audit", "kdna.reload", "kdna.cancel"];
 const runtime = {
-  mcp: "0.9.1",
-  cli: "0.47.9",
+  mcp: "0.9.2",
+  cli: "0.47.10",
   core: "0.37.17",
   read: "0.13.11",
   read_contract: "kdna.read/0.7.0-candidate",
   private: false,
   publication: "candidate_local",
-  publication_scope: "Local release candidate @aikdna/kdna-mcp-server@0.9.1 pins exact companion CLI 0.47.9, Core 0.37.17, and Read 0.13.11 (kdna.read/0.7.0-candidate). Same-minor forward compatibility keeps the runtime guard accepting CLI 0.47.7+ (MIN_RUNTIME_VERSIONS.cli stays 0.47.7); CLI 0.48.0 remains excluded. Published npm baseline remains MCP 0.9.0 / CLI 0.47.8; 0.9.1 adds the default Reality > File precedence notice, warn-only default Claude Code hooks (opt-in --strict), and kdna.lock/1.1.0 error-code parity with CLI resolve.",
+  publication_scope: "Local release candidate @aikdna/kdna-mcp-server@0.9.2 pins exact companion CLI 0.47.10, Core 0.37.17, and Read 0.13.11 (kdna.read/0.7.0-candidate). Same-minor forward compatibility keeps the runtime guard accepting CLI 0.47.7+ (MIN_RUNTIME_VERSIONS.cli stays 0.47.7); CLI 0.48.0 remains excluded. 0.9.2 slims default tools/list from 13 tools (18,172 B) to 4 core tools (kdna.catalog, kdna.read, kdna.diff, kdna.propose; 2,225 B < 2,500 B) while preserving full backward-compatible legacy tools/call dispatch, adds kdna.read single-asset auto-defaults and expand_handle, and upgrades MCP protocol version negotiation to 2026-07-28 (with 2025-* / 2024-11-05 compat, stateless _meta mode, and server/discover).",
 };
 const expectedLocalVerification = {
   date: "2026-12-15",
   node_version: "26.5.0",
-  mcp_version: "0.9.1",
-  cli_version: "0.47.9",
+  mcp_version: "0.9.2",
+  cli_version: "0.47.10",
   assets_exercised: ["graph-cross.kdna"],
-  stdio_tools_verified: tools,
+  stdio_tools_verified: [...tools, ...legacyTools],
   skill_installer_verified: true,
-  scope: "Local stdio MCP 0.9.1 server (including default Reality > File precedence notice), direct CLI 0.47.9 read/inspect/validate, warn-only default hooks / opt-in --strict regression suite, and cross-platform skill placement verified; named interactive Host model-turn behavior remains governed by separate Host observations.",
+  scope: "Local stdio MCP 0.9.2 server (4-tool tools/list < 2,500 B, legacy tools/call dispatch, kdna.read auto-defaults, MCP 2026-07-28 negotiation + stateless mode + server/discover, and default Reality > File precedence notice), direct CLI 0.47.10 read/inspect/validate, warn-only default hooks / opt-in --strict regression suite, and cross-platform skill placement verified; named interactive Host model-turn behavior remains governed by separate Host observations.",
 };
 const binding = {control_channel:"operator_or_trusted_launcher_OS_argv",model_tools_can_bind:false,initialize_can_bind:false,finite_assets:"bounded_explicit_argv_allowlist",max_finite_assets:16,directory_scanning:false,persistent_permission:false,transport:"local_stdio_only"};
 const dimensions = {"named_host_delivery":"observed_codex_cli_full_and_task_cases_only","semantic_adoption":"observed_codex_cli_full_and_task_cases_only","task_presentation_named_host_delivery":"observed_codex_cli_task_case_only","task_presentation_semantic_adoption":"observed_codex_cli_task_case_only","audit_named_model_use":"not_run","real_human_acceptance":"not_run"};
@@ -216,19 +217,24 @@ const {verifySource} = require("../mcp-server/scripts/verify-runtime-candidates.
 function validateAgentSupport(root = ROOT, supplied) {
   const matrix = supplied ?? JSON.parse(fs.readFileSync(path.join(root,"docs/agent-support-matrix.json"),"utf8"));
   const pkg = JSON.parse(fs.readFileSync(path.join(root,"mcp-server/package.json"),"utf8"));
-  assert.equal(matrix.schema_version,13);
+  assert.equal(matrix.schema_version,14);
   assert.equal(matrix.overall_status,"local_stdio_adapter");
   assert.deepEqual(matrix.candidate_runtime,runtime);
-  assert.equal(pkg.version, "0.9.1");
+  assert.equal(pkg.version, "0.9.2");
   assert.equal(pkg.private, undefined);
   assert.deepEqual(matrix.local_stdio_cli_verification,expectedLocalVerification);
   assert.deepEqual(matrix.tool_surface,tools); assert.deepEqual(matrix.binding,binding);
   assert.deepEqual(matrix.protocol_capabilities,{
-    release_stage:"candidate_0.9.1",
+    release_stage:"candidate_0.9.2",
     published_baseline_mcp:"0.9.0",
     published_0_9_0_additions:["kdna.diff","kdna.propose","kdna.reload","resources"],
     release_0_9_1_additions:["reality_precedence_header"],
-    mcp_protocol_version:"2024-11-05",
+    release_0_9_2_additions:["slim_4_tool_list","legacy_tools_call_dispatch","kdna_read_auto_defaults","mcp_protocol_2026_07_28_stateless_and_discover"],
+    mcp_protocol_version:"2026-07-28",
+    supported_protocol_versions:["2026-07-28","2025-11-25","2025-06-18","2025-03-26","2024-11-05"],
+    stateless_2026_07_28:true,
+    server_discover:true,
+    legacy_dispatch_tools:legacyTools,
     advertised:{tools:{},resources:{subscribe:true,listChanged:true}},
     resource_uris:["kdna://asset/<asset_id>/overview","kdna://asset/<asset_id>/catalog","kdna://slot/<slot_index>/overview","kdna://slot/<slot_index>/catalog"],
     hot_refresh:"safe_stat_rotation_on_activate_with_generation_handle_invalidation",
@@ -315,7 +321,7 @@ function validateAgentSupport(root = ROOT, supplied) {
     return {id:agent.id,guide:agent.guide,vector};
   });
   const loader=fs.readFileSync(path.join(root,"kdna-loader/SKILL.md"),"utf8");
-  assert.match(loader, /^---\n[\s\S]*?\bname:\s*kdna-loader\b[\s\S]*?\bversion:\s*0\.47\.9\b[\s\S]*?\bcli_target:\s*"?@aikdna\/kdna-cli@0\.47\.9"?[\s\S]*?\n---/);
+  assert.match(loader, /^---\n[\s\S]*?\bname:\s*kdna-loader\b[\s\S]*?\bversion:\s*0\.47\.10\b[\s\S]*?\bcli_target:\s*"?@aikdna\/kdna-cli@0\.47\.10"?[\s\S]*?\n---/);
   for (const token of ["argv","mandatory","not_evaluated","kdna.cancel","--session --allow-read","--asset-password-file"]) assert.ok(loader.includes(token),token);
   const contract=fs.readFileSync(path.join(root,"docs/KDNA_LOADER_CONTRACT.md"),"utf8");
   assert.match(contract,/not a second public/);
