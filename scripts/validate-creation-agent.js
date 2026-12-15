@@ -50,8 +50,8 @@ const texts = {
 
 // Verify frontmatter, required references, and key native 0.6.0 routing contracts.
 assert.match(texts.skill, /^---\n[\s\S]*?\bname:\s*kdna-creator\b[\s\S]*?\n---/);
-assert.match(texts.skill, /^---\n[\s\S]*?\bversion:\s*0\.47\.7\b[\s\S]*?\n---/);
-assert.match(texts.skill, /^---\n[\s\S]*?\bcli_target:\s*"?@aikdna\/kdna-cli@0\.47\.7"?[\s\S]*?\n---/);
+assert.match(texts.skill, /^---\n[\s\S]*?\bversion:\s*0\.47\.9\b[\s\S]*?\n---/);
+assert.match(texts.skill, /^---\n[\s\S]*?\bcli_target:\s*"?@aikdna\/kdna-cli@0\.47\.9"?[\s\S]*?\n---/);
 for (const rel of ACTIVE_REFERENCES) {
   assert.ok(
     texts.skill.includes(`(${rel})`),
@@ -64,7 +64,7 @@ for (const rel of ACTIVE_REFERENCES) {
 }
 
 for (const token of [
-  "@aikdna/kdna-cli@0.47.7",
+  "@aikdna/kdna-cli@0.47.9",
   "works",
   "interview",
   "research",
@@ -74,7 +74,7 @@ for (const token of [
   "kdna diff",
   "--password-env",
   "--password-prompt",
-  "KDNA Reader v0.3.9",
+  "KDNA Reader v0.3.10",
 ]) {
   assert.ok(
     texts.skill.includes(token),

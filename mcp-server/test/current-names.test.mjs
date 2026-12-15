@@ -31,7 +31,7 @@ test('current-name scanner permits natural semantic versions and mandated MCP pr
   assert.deepEqual(
     findCurrentNameResiduals([{
       path: 'current.txt',
-      text: 'package 0.19.0, tag v0.4.2, protocolVersion 2024-11-05, AIKDNA ID, KDNA Reader v0.3.9, aikdna/kdna-reader-releases, kdna-reader-core, aikdna/kdna-work',
+      text: 'package 0.19.0, tag v0.4.2, protocolVersion 2024-11-05, AIKDNA ID, KDNA Reader v0.3.10, aikdna/kdna-reader-releases, kdna-reader-core, aikdna/kdna-work',
     }]),
     [],
   );

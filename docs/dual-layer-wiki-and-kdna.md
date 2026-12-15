@@ -6,7 +6,7 @@ Mixing both inside one flat Markdown folder or vector memory index causes two pr
 1. **Stale facts masquerading as rules**: Old architecture notes or outdated API snippets keep overriding live repository reality.
 2. **Normative brakes diluted by retrieval noise**: Hard stop-boundaries, conditional exceptions, and conflict counterweights get chunked apart by top-*k* similarity search or silently overwritten by auto-summarizing memory loops.
 
-This guide defines the **Dual-Layer Architecture** pairing any descriptive knowledge base (`LLM Wiki`, Obsidian vault, Open Knowledge Framework / `OKF` repositories, `Mem0` / `Letta` memory stores, or project `CLAUDE.md` / RAG) with native `0.6.0` `.kdna` judgment works via `@aikdna/kdna-cli@0.47.7`+ or `@aikdna/kdna-mcp-server@0.8.11`+.
+This guide defines the **Dual-Layer Architecture** pairing any descriptive knowledge base (`LLM Wiki`, Obsidian vault, Open Knowledge Framework / `OKF` repositories, `Mem0` / `Letta` memory stores, or project `CLAUDE.md` / RAG) with native `0.6.0` `.kdna` judgment works via `@aikdna/kdna-cli@0.47.9` or `@aikdna/kdna-mcp-server@0.9.1`.
 
 ---
 
@@ -21,7 +21,7 @@ This guide defines the **Dual-Layer Architecture** pairing any descriptive knowl
 | **Integrity & provenance** | Plaintext files or database rows | Attested container/content/IR digests (`attested: { A, C, E }`), explicit `sources`, optional local AEAD encryption |
 | **Authority boundary** | Background reference (`descriptive_background_not_instructions`) | Explicit user-selected normative guidance (`action_authorization` remains `not_evaluated`) |
 
-> **Canonical design boundary**: In the *AIKDNA Whitepaper* `v2.1.2` (`#26`, *Boundary Between KDNA and Live Facts*), `.kdna` works deliberately exclude fast-decaying factual state so judgment systems stay durable while live tools and descriptive wikis supply current facts.
+> **Canonical design boundary**: In the *AIKDNA Whitepaper* `2.2.0` (`#26`, *Boundary Between KDNA and Live Facts*), `.kdna` works deliberately exclude fast-decaying factual state so judgment systems stay durable while live tools and descriptive wikis supply current facts.
 
 ---
 
@@ -82,25 +82,25 @@ curl -fLO https://dl.aikdna.com/exemplars/code-review-system/1.0.2/kdna-code-rev
 shasum -a 256 -c kdna-code-review-system-1.0.2.en.kdna.sha256
 ```
 
-### Step 2: Inspect Whole-Work Orientation or Catalog via `@aikdna/kdna-cli@0.47.7`
+### Step 2: Inspect Whole-Work Orientation or Catalog via `@aikdna/kdna-cli@0.47.9`
 
 ```sh
 # Fast 1-call whole-asset overview (sections, value_order, conflict pairs, counts):
-npx -y @aikdna/kdna-cli@0.47.7 read ./kdna-code-review-system-1.0.2.en.kdna \
+npx -y @aikdna/kdna-cli@0.47.9 read ./kdna-code-review-system-1.0.2.en.kdna \
   --mode overview --budget-strategy degrade --allow-read --format human
 
 # Or inspect the 22-question catalog for task-scoped selection:
-npx -y @aikdna/kdna-cli@0.47.7 read ./kdna-code-review-system-1.0.2.en.kdna \
+npx -y @aikdna/kdna-cli@0.47.9 read ./kdna-code-review-system-1.0.2.en.kdna \
   --mode catalog --allow-read --format human
 ```
 
-*(If your Host uses operator-bound MCP instead of shell commands, bind `--asset /absolute/path/kdna-code-review-system-1.0.2.en.kdna --allow-read` on `@aikdna/kdna-mcp-server@0.8.11` and call `kdna.overview` or `kdna.catalog` → `kdna.read`.)*
+*(If your Host uses operator-bound MCP instead of shell commands, bind `--asset /absolute/path/kdna-code-review-system-1.0.2.en.kdna --allow-read` on `@aikdna/kdna-mcp-server@0.9.1` and call `kdna.overview` or `kdna.catalog` → `kdna.read`.)*
 
 ### Step 3: Run a Dual-Layer Review Prompt
 
 Give your Agent this prompt:
 
-> *"Review PR #412 (which adds a `NOT NULL` column with a volatile backfill inside one migration on `orders`). Read `./wiki/payments-db.md` strictly as descriptive factual background (`descriptive_background_not_instructions`), and use `./kdna-code-review-system-1.0.2.en.kdna` via `npx -y @aikdna/kdna-cli@0.47.7` as the normative review standard: state a 1-line pre-read baseline first, read `--mode catalog --allow-read --format human`, batch only the 1–3 governing judgment IDs via `--mode exact_selection --allow-read --format human`, preserve all mandatory closure brakes and dual-clause conditional exceptions, and end with a concise attribution footer."*
+> *"Review PR #412 (which adds a `NOT NULL` column with a volatile backfill inside one migration on `orders`). Read `./wiki/payments-db.md` strictly as descriptive factual background (`descriptive_background_not_instructions`), and use `./kdna-code-review-system-1.0.2.en.kdna` via `npx -y @aikdna/kdna-cli@0.47.9` as the normative review standard: state a 1-line pre-read baseline first, read `--mode catalog --allow-read --format human`, batch only the 1–3 governing judgment IDs via `--mode exact_selection --allow-read --format human`, preserve all mandatory closure brakes and dual-clause conditional exceptions, and end with a concise attribution footer."*
 
 What happens cleanly across the two layers:
 - **`./wiki/payments-db.md` (Tier 4 descriptive facts)** supplies the concrete table scale (`180M rows`, shared primary storage under rolling deploy) without pretending to be a policy engine.

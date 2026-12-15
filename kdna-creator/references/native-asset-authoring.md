@@ -1,6 +1,6 @@
 # Native Raw `{manifest, payload, members}` Authoring & Diagnostics
 
-> **Start with `kdna.draft/1` first**: Most Tier 1–3 assets — including `creator`, `worldview`, `value_order`, `sources`, `sections`, `relationships`, `exceptions`, `misuse`, `form: "rule"`, and `answer_kind: "other"` — compile cleanly via `kdna create --draft draft.json` (`@aikdna/kdna-cli@0.47.7`). See [draft-schema-and-methods.md](draft-schema-and-methods.md).
+> **Start with `kdna.draft/1` first**: Most Tier 1–3 assets — including `creator`, `worldview`, `value_order`, `sources`, `sections`, `relationships`, `exceptions`, `misuse`, `form: "rule"`, and `answer_kind: "other"` — compile cleanly via `kdna create --draft draft.json` (`@aikdna/kdna-cli@0.47.9`). See [draft-schema-and-methods.md](draft-schema-and-methods.md).
 
 Load this guide **only** for rare cases that require raw `{manifest, payload, members}` authored JSON:
 1. Bundling binary or text file attachments in `members[]` (0–128 entries, each `{ name, type: "file", mode, bytes_base64 }`, max 8 MiB per member / 12 MiB total).
@@ -19,7 +19,7 @@ You can start from a draft and inspect the exact Core shape with `kdna compile d
 - **Exception & condition wiring**:
   - `exceptions.value[]` holds complete `Exception` objects (`id`, `statement`, `boundary_ref`, `applies_to`, `when`, `effect`), never bare ID strings.
   - Every `boundary_ref` must match a `Boundary.id` whose `exception_refs[]` lists that `Exception.id`.
-  - For judgment-level exceptions, set the referenced `ConditionDefinition.owner_ref` to `{"kind": "judgment", "id": "<judgment.id>"}` so `KDNA Reader v0.3.9` resolves the trigger condition cleanly (preserving historical `KDNA Reader v0.3.4` compatibility).
+  - For judgment-level exceptions, set the referenced `ConditionDefinition.owner_ref` to `{"kind": "judgment", "id": "<judgment.id>"}` so `KDNA Reader v0.3.10` resolves the trigger condition cleanly (preserving historical `KDNA Reader v0.3.4` compatibility).
 - **Dynamic `asset_capability`**: Must match all judgment `form` values (`conclusion` only → `asserted_answers`; `rule` only → `result_forming_rules`; both → `mixed`).
 - **Four-place version bump on raw revisions**: Update `manifest.version`, `manifest.judgment_version`, `payload.asset.asset_version`, and `payload.asset.judgment_version` together, using UTC timestamps (`YYYY-MM-DDTHH:MM:SSZ`), and save to a new filename.
 
@@ -51,7 +51,7 @@ Never replace raw diagnostics with a one-line paraphrase. Inspect the entire dia
 | Failure Layer | Exact Fields to Preserve & Inspect |
 | --- | --- |
 | CLI argument / input shape (`SOURCE_INPUT_INVALID` / `KDNA_AUTHORED_INPUT_INVALID`) | Top-level `status`, `code`, and `diagnostic.{field, reason, expected, missing, unexpected}`. |
-| `validate-input` (`0.47.7`) | `status`, all `diagnostics[]` (`field`, `code`, `message`, `hint`, `duplicate_roles`, `fix_hint`), and non-blocking `advisories[]` (`code`, `path`, `message`). |
+| `validate-input` (`0.47.9`) | `status`, all `diagnostics[]` (`field`, `code`, `message`, `hint`, `duplicate_roles`, `fix_hint`), and non-blocking `advisories[]` (`code`, `path`, `message`). |
 | Core admission (`core_rejected` / `READ_CORE_INVALID`) | Top-level `status`, `stage`, `core.reason`, **every** item in `core.diagnostics[]` (`code`, `stage`, `severity`, `subject`, `field`), plus `guidance[]`. Note: a method-role error points at `…/method/components` (the array) — resolve it against the 16-method role table in [draft-schema-and-methods.md](draft-schema-and-methods.md). |
 | Container / format mismatch (`READ_UNSUPPORTED_VERSION`, `READ_INPUT_INVALID`) | Original `code`, `stage`, `field`, and `diagnostic` (preserve `null` vs. absent fields). |
 

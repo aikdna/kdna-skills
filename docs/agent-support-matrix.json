@@ -4,14 +4,14 @@
   "mcp_server": "mcp-server/",
   "overall_status": "local_stdio_adapter",
   "candidate_runtime": {
-    "mcp": "0.9.0",
-    "cli": "0.47.8",
+    "mcp": "0.9.1",
+    "cli": "0.47.9",
     "core": "0.37.17",
     "read": "0.13.11",
     "read_contract": "kdna.read/0.7.0-candidate",
     "private": false,
-    "publication": "published",
-    "publication_scope": "Published @aikdna/kdna-mcp-server@0.9.0 pins exact published npm companions CLI 0.47.8, Core 0.37.17, and Read 0.13.11 (kdna.read/0.7.0-candidate). Same-minor forward compatibility keeps the runtime guard accepting CLI 0.47.8+ (MIN_RUNTIME_VERSIONS.cli stays 0.47.7); CLI 0.48.0 remains excluded. Published MCP 0.9.0 includes kdna.diff, kdna.propose, kdna.reload, and read-only MCP resources; this local source checkout additionally includes the default Reality > File precedence notice ahead of the next patch release."
+    "publication": "candidate_local",
+    "publication_scope": "Local release candidate @aikdna/kdna-mcp-server@0.9.1 pins exact companion CLI 0.47.9, Core 0.37.17, and Read 0.13.11 (kdna.read/0.7.0-candidate). Same-minor forward compatibility keeps the runtime guard accepting CLI 0.47.7+ (MIN_RUNTIME_VERSIONS.cli stays 0.47.7); CLI 0.48.0 remains excluded. Published npm baseline remains MCP 0.9.0 / CLI 0.47.8; 0.9.1 adds the default Reality > File precedence notice, warn-only default Claude Code hooks (opt-in --strict), and kdna.lock/1.1.0 error-code parity with CLI resolve."
   },
   "tool_surface": [
     "kdna.binding-status",
@@ -412,8 +412,8 @@
   "local_stdio_cli_verification": {
     "date": "2026-12-15",
     "node_version": "26.5.0",
-    "mcp_version": "0.9.0",
-    "cli_version": "0.47.8",
+    "mcp_version": "0.9.1",
+    "cli_version": "0.47.9",
     "assets_exercised": [
       "graph-cross.kdna"
     ],
@@ -433,10 +433,10 @@
       "kdna.cancel"
     ],
     "skill_installer_verified": true,
-    "scope": "Local stdio MCP 0.9.0 server (including default Reality > File precedence notice), direct CLI 0.47.8 read/inspect/validate, and cross-platform skill placement verified; named interactive Host model-turn behavior remains governed by separate Host observations."
+    "scope": "Local stdio MCP 0.9.1 server (including default Reality > File precedence notice), direct CLI 0.47.9 read/inspect/validate, warn-only default hooks / opt-in --strict regression suite, and cross-platform skill placement verified; named interactive Host model-turn behavior remains governed by separate Host observations."
   },
   "protocol_capabilities": {
-    "release_stage": "published_0.9.0",
+    "release_stage": "candidate_0.9.1",
     "published_baseline_mcp": "0.9.0",
     "published_0_9_0_additions": [
       "kdna.diff",
@@ -444,7 +444,7 @@
       "kdna.reload",
       "resources"
     ],
-    "local_unreleased_additions": [
+    "release_0_9_1_additions": [
       "reality_precedence_header"
     ],
     "mcp_protocol_version": "2024-11-05",
@@ -491,6 +491,6 @@
     "action_authorized": false,
     "local_unit_tests_verified": true,
     "external_desktop_host_hooks_verified": false,
-    "note": "Local pure-Node hook runner supports kdna.lock/1.0.0 and kdna.lock/1.1.0 (layers[], hard_floor) plus kdna.evidence-receipt/0.1 (verify-evidence and pre-tool-use --strict fail closed with exit 2 and KDNA_EVIDENCE_STALE_HEAD on HEAD/worktree/digest/age drift, and with KDNA_LOCK_INVALID_SCHEMA / KDNA_LOCK_MISSING_DIGEST / missing_asset / digest_mismatch on invalid locks), paired with 5 Class 1 deterministic native hook recipes. External desktop Host hook execution remains unverified."
+    "note": "Local pure-Node hook runner supports kdna.lock/1.0.0 and kdna.lock/1.1.0 (layers[], hard_floor) plus kdna.evidence-receipt/0.1, paired with 5 Class 1 deterministic native hook recipes. Default Claude Code hooks.json runs warn-only (exit 0, zero blocking on non-KDNA repos); explicit opt-in --strict fails closed with exit 2 and KDNA_EVIDENCE_STALE_HEAD on HEAD/worktree/digest/age drift, or KDNA_LOCK_INVALID_SCHEMA / KDNA_LOCK_MISSING_DIGEST / KDNA_LOCK_DIGEST_MISMATCH / KDNA_LOCK_SYMLINK_REFUSED / missing_asset on invalid locks. External desktop Host hook execution remains unverified."
   }
 }

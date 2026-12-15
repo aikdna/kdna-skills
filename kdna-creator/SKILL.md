@@ -1,17 +1,17 @@
 ---
 name: kdna-creator
-version: 0.47.7
-cli_target: "@aikdna/kdna-cli@0.47.7"
-description: Co-create, review, revise, and locally protect native 0.6.0 KDNA assets via works, interview, or research using @aikdna/kdna-cli@0.47.7.
+version: 0.47.9
+cli_target: "@aikdna/kdna-cli@0.47.9"
+description: Co-create, review, revise, and locally protect native 0.6.0 KDNA assets via works, interview, or research using @aikdna/kdna-cli@0.47.9.
 ---
 
 # KDNA Creator
 
-Use `@aikdna/kdna-cli@0.47.7` (npm primary; `--registry=https://registry.npmmirror.com` only on CN timeout) for native `0.6.0` authoring. Load references **on demand only**:
+Use `@aikdna/kdna-cli@0.47.9` (npm primary; `--registry=https://registry.npmmirror.com` only on CN timeout) for native `0.6.0` authoring. Load references **on demand only**:
 
 - [co-creation-craft.md](references/co-creation-craft.md): 3 paths, trace-first crystallization, 6-probe interview, Stage A/B review, quote/SPDX gates, closure hygiene.
-- [draft-schema-and-methods.md](references/draft-schema-and-methods.md): extended `kdna.draft/1`, 16-method roles, KDNA Reader v0.3.9.
-- [authoring-and-protection.md](references/authoring-and-protection.md): CLI `0.47.7` (`doctor`/`explain`), atomic `draft.json` revision & rollback, `diff`, protection.
+- [draft-schema-and-methods.md](references/draft-schema-and-methods.md): extended `kdna.draft/1`, 16-method roles, KDNA Reader v0.3.10.
+- [authoring-and-protection.md](references/authoring-and-protection.md): CLI `0.47.9` (`doctor`/`explain`), atomic `draft.json` revision & rollback, `diff`, protection.
 - [native-asset-authoring.md](references/native-asset-authoring.md): raw `{manifest, payload, members}`, `native-asset-review.mjs`, diagnostics.
 
 ## Stage 0: Scope & Tier Calibration
@@ -53,7 +53,7 @@ Reuse prior choices; ask at most one plain question for missing route/output pat
 - **Honest 2-Tier Verification** (after cold-reopen `inspect` + `validate --system`):
   - *Tier 1 -- Closure & Brake Smoke Check (all Hosts; never call "blind")*: Run `kdna read <file.kdna> --mode exact_selection --judgment-id <id> --format human --allow-read` on 1 real task + 1 edge case; inspect brakes and closure size.
   - *Tier 2 -- Fresh-Context Blind Test (isolated subagents only)*: Fresh subagent sees only `catalog` stdout + case -> picks IDs -> fresh turn sees only `exact_selection` stdout + case.
-- **Protection & KDNA Reader v0.3.9**: Run `kdna protect` via `--password-prompt`, `--password-env <VAR>`, `--password-file <0600-path>`, or `--password-fd <n>` (never `argv`/chat); outer `manifest` stays plaintext while `payload.kdnab` is AEAD-encrypted. In KDNA Reader v0.3.9, `form: "rule"` and `answer_kind: "other"` show statement plus notice; inspect full declarations via CLI.
+- **Protection & KDNA Reader v0.3.10**: Run `kdna protect` via `--password-prompt`, `--password-env <VAR>`, `--password-file <0600-path>`, or `--password-fd <n>` (never `argv`/chat); outer `manifest` stays plaintext while `payload.kdnab` is AEAD-encrypted. In KDNA Reader v0.3.10, `form: "rule"` and `answer_kind: "other"` show statement plus notice; inspect full declarations via CLI.
 
 ## Trust Boundaries
 
