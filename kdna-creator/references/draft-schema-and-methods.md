@@ -254,55 +254,42 @@ Each role inside `method.roles` may appear **at most once** per judgment. If the
 }
 ```
 
-### Example C — Top-Level `critical: false` Trace-First Experimental Carriers (`asset.extensions`)
+### Example C — Native `0.6.0` Trace-First Contrastive Example & Open-Question Craft
 
-Attach experimental taste contrast pairs (`ext:kdna-exp-exemplar-pairs`) and unsettled questions (`ext:kdna-exp-open-questions`) strictly under top-level `asset.extensions` with `"critical": false` (never under `judgments[]`, `boundaries`, `example`, or `relationships[]`), and run `kdna lint --trace-check` before human Stage A/B triage:
+Represent trace-mined before/after taste contrasts using native `0.6.0` `judgments[].example` (paired with sharp `boundaries` and `misuse[]`) and unsettled, conflicted, or declined policy questions using native `answer_kind: "other"` + `answer_other` (strictly excluded from `relationships[]` and mandatory brake closures), then run `kdna lint --trace-check` before human Stage A/B triage:
 
 ```json
 {
-  "extensions": [
+  "judgments": [
     {
-      "id": "ext:kdna-exp-exemplar-pairs",
-      "definition": "kdna.exp.exemplar-pairs/0.1",
-      "critical": false,
-      "value": {
-        "schema_version": "0.1",
-        "items": [
-          {
-            "id": "ex:lead-claim-opening",
-            "judgment_id": "edit:lead-claim",
-            "kind": "observed",
-            "context": "Opening paragraph of an analytical essay on release reliability.",
-            "rejected_before": "In today's fast-paced software industry, reliability has become increasingly important across teams.",
-            "accepted_after": "Two-hour canary soaks fail during live outages because they delay reversible config rollbacks without protecting ledger invariants.",
-            "contrast_note": "Replaces generic throat-clearing with a falsifiable contested claim in sentence one."
-          }
-        ]
+      "id": "edit:lead-claim",
+      "focus": "Whether analytical essays state the central contested claim in the opening paragraph or build chronologically",
+      "statement": "Put the central contested claim in the opening paragraph before unpacking evidence; accept losing narrative suspense.",
+      "applies_when": "Pre-publication structural edits of analytical essays over 800 words.",
+      "boundaries": "Stops applying when the piece is an investigative profile whose framing depends on reconstructing events in sequence.",
+      "misuse": [
+        "Opening analytical essays with generic throat-clearing ('In today's fast-paced software industry...') instead of a falsifiable claim."
+      ],
+      "example": {
+        "summary": "Opening paragraph contrast: cut throat-clearing for a contested claim",
+        "context": "Opening paragraph of an analytical essay on release reliability.",
+        "input": "Rejected before: In today's fast-paced software industry, reliability has become increasingly important across teams.",
+        "application": "Replaced generic throat-clearing with a falsifiable contested claim in sentence one.",
+        "result": "Accepted after: Two-hour canary soaks fail during live outages because they delay reversible config rollbacks without protecting ledger invariants."
       }
     },
     {
-      "id": "ext:kdna-exp-open-questions",
-      "definition": "kdna.exp.open-questions/0.1",
-      "critical": false,
-      "value": {
-        "schema_version": "0.1",
-        "items": [
-          {
-            "id": "oq:footnote-density-limit",
-            "question": "Should analytical essays cap inline citations per paragraph or move links to endnotes?",
-            "state": "open",
-            "scope_note": "Deferred pending reader usability testing across mobile and desktop layouts.",
-            "related_judgment_ids": [
-              "edit:bound-metrics"
-            ],
-            "basis": {
-              "kind": "open",
-              "context_note": "Editors have not finalized a house citation layout preference yet."
-            },
-            "recorded_at": "2026-12-14T00:00:00Z"
-          }
-        ]
-      }
+      "id": "open:footnote-density-limit",
+      "focus": "Whether analytical essays should cap inline citations per paragraph or move links to endnotes",
+      "answer_kind": "other",
+      "answer_other": {
+        "name": "open_question",
+        "definition": "Unsettled editorial policy item recorded explicitly so agents report open status instead of fabricating a house rule.",
+        "exclusion_reason": "Editors have not finalized a house citation layout preference yet; deferred pending mobile and desktop usability tests."
+      },
+      "statement": "Open (undecided): no house cap on inline citations vs endnotes is ratified yet; confirm layout with the desk editor until usability testing finishes.",
+      "applies_when": "Citation layout questions on long-form analytical essays while usability testing remains open.",
+      "boundaries": "Informational open-question marker only; exclude from relationships[] and never treat as a settled rule or mandatory conflict brake."
     }
   ]
 }

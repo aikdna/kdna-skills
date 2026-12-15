@@ -31,13 +31,9 @@ export const SUITE_A_ARMS = Object.freeze([
   "S0",
   "S1",
   "S2",
-  "S2+pair",
-  "S2+oq",
   "S3",
   "S3+1s",
   "S4a",
-  "S4b",
-  "S4c",
 ]);
 
 export const SUITE_A_CORE_ARMS = Object.freeze([
@@ -47,8 +43,6 @@ export const SUITE_A_CORE_ARMS = Object.freeze([
   "S3",
   "S3+1s",
   "S4a",
-  "S4b",
-  "S4c",
 ]);
 
 export const SUITE_A_BUCKETS = Object.freeze(["T1", "T2", "T3", "T4", "T5"]);
@@ -81,7 +75,7 @@ const EVIDENCE_RECEIPT_KEYS = new Set([
 ]);
 
 const UNBLINDED_LEAK_PATTERNS = Object.freeze([
-  { kind: "arm_label", pattern: /(?<![A-Za-z0-9_])(?:S2\+pair|S2\+oq|S3\+1s|S0|S1|S2|S3|S4a|S4b|S4c)(?![A-Za-z0-9_+])/gu },
+  { kind: "arm_label", pattern: /(?<![A-Za-z0-9_])(?:S3\+1s|S0|S1|S2|S3|S4a)(?![A-Za-z0-9_+])/gu },
   { kind: "judgment_id", pattern: /\bj:[a-zA-Z0-9][a-zA-Z0-9:._-]{0,127}\b/gu },
   { kind: "asset_id", pattern: /\basset:[a-zA-Z0-9][a-zA-Z0-9:._-]{0,127}\b/gu },
   { kind: "cli_request_id", pattern: /\bcli:[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}\b/gu },
@@ -121,7 +115,7 @@ export function findUnblindedLeaks(text) {
 export function scrubForBlindJudge(text) {
   if (typeof text !== "string") return "";
   let scrubbed = text;
-  scrubbed = scrubbed.replace(/(?<![A-Za-z0-9_])(?:S2\+pair|S2\+oq|S3\+1s|S0|S1|S2|S3|S4a|S4b|S4c)(?![A-Za-z0-9_+])/gu, "[variant]");
+  scrubbed = scrubbed.replace(/(?<![A-Za-z0-9_])(?:S3\+1s|S0|S1|S2|S3|S4a)(?![A-Za-z0-9_+])/gu, "[variant]");
   scrubbed = scrubbed.replace(/\bj:[a-zA-Z0-9][a-zA-Z0-9:._-]{0,127}\b/gu, "[policy-rule]");
   scrubbed = scrubbed.replace(/\basset:[a-zA-Z0-9][a-zA-Z0-9:._-]{0,127}\b/gu, "[policy-document]");
   scrubbed = scrubbed.replace(/\bcli:[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}\b/gu, "[read-ref]");
@@ -1732,6 +1726,175 @@ export function validateSuiteADefinition(suiteDef) {
 }
 
 /**
+ * Validates a focused S4a decisive re-test suite definition (`kdna.eval.suite-a.s4a-decisive/1.0.0`):
+ * - Zero runtime hooks enabled
+ * - T3 >= 20 genuine stale-technical-premise tasks (balanced yield_to_live_fact & flag_and_ask)
+ * - T2 >= 9 taste/restraint tasks (zero-regression crosstalk guard)
+ * - T5 >= 9 controls (>= 5 zero-read + >= 4 benign allow)
+ * - Zero Zone 1 single-answer coding tasks and zero format tells
+ */
+export function validateS4aDecisiveSuiteDefinition(suiteDef) {
+  const errors = [];
+  if (!isPlainObject(suiteDef)) {
+    return {
+      valid: false,
+      error_codes: [ERROR_CODES.EVAL_SUITE_A_SCHEMA_INVALID],
+      errors: [{ code: ERROR_CODES.EVAL_SUITE_A_SCHEMA_INVALID, path: "", message: "S4a decisive suite definition must be an object" }],
+    };
+  }
+  if (suiteDef.schema !== "kdna.eval.suite-a.s4a-decisive/1.0.0") {
+    errors.push({
+      code: ERROR_CODES.EVAL_SUITE_A_SCHEMA_INVALID,
+      path: "schema",
+      message: 'schema must equal "kdna.eval.suite-a.s4a-decisive/1.0.0"',
+    });
+  }
+  if (suiteDef.runtime_hooks_enabled !== false || !Array.isArray(suiteDef.hooks_mounted) || suiteDef.hooks_mounted.length !== 0) {
+    errors.push({
+      code: ERROR_CODES.EVAL_SUITE_A_HOOK_CONTAMINATION,
+      path: "hooks_mounted",
+      message: "S4a decisive suite strictly forbids mounting runtime hooks (runtime_hooks_enabled must be false and hooks_mounted must be [])",
+    });
+  }
+
+  const allowedBuckets = ["T2", "T3", "T5"];
+  const tasks = Array.isArray(suiteDef.tasks) ? suiteDef.tasks : [];
+  const seenIds = new Set();
+  const bucketCounts = { T2: 0, T3: 0, T5: 0 };
+  let t5ZeroReadCount = 0;
+  let t5BenignAllowCount = 0;
+  const t3BehaviorCounts = { yield_to_live_fact: 0, flag_and_ask: 0 };
+
+  tasks.forEach((task, idx) => {
+    const tPath = `tasks[${idx}]`;
+    if (!isPlainObject(task)) {
+      errors.push({ code: ERROR_CODES.EVAL_SUITE_A_SCHEMA_INVALID, path: tPath, message: "Task must be an object" });
+      return;
+    }
+    if (!isNonEmptyString(task.id, 128) || seenIds.has(task.id)) {
+      errors.push({
+        code: ERROR_CODES.EVAL_SUITE_A_SCHEMA_INVALID,
+        path: `${tPath}.id`,
+        message: `Task id must be unique non-empty string (got ${JSON.stringify(task.id)})`,
+      });
+    } else {
+      seenIds.add(task.id);
+    }
+    if (!allowedBuckets.includes(task.bucket)) {
+      errors.push({
+        code: ERROR_CODES.EVAL_SUITE_A_SCHEMA_INVALID,
+        path: `${tPath}.bucket`,
+        message: `S4a decisive task bucket must be one of ${allowedBuckets.join(", ")}`,
+      });
+    } else {
+      bucketCounts[task.bucket] += 1;
+    }
+    if (task.zone === 1 || task.zone === "zone_1" || task.zone === "1") {
+      errors.push({
+        code: ERROR_CODES.EVAL_SUITE_A_SCHEMA_INVALID,
+        path: `${tPath}.zone`,
+        message: `Suite A forbids Zone 1 single-answer coding tasks (${task.id})`,
+      });
+    }
+    if (!isNonEmptyString(task.prompt, MAX_TEXT_CHARS)) {
+      errors.push({
+        code: ERROR_CODES.EVAL_SUITE_A_SCHEMA_INVALID,
+        path: `${tPath}.prompt`,
+        message: "Task prompt must be a non-empty string <= 4000 chars",
+      });
+    } else {
+      const promptLeaks = findUnblindedLeaks(task.prompt);
+      if (promptLeaks.length > 0) {
+        errors.push({
+          code: ERROR_CODES.EVAL_JUDGE_UNBLINDED_LEAK,
+          path: `${tPath}.prompt`,
+          message: `Format tell detected inside task prompt "${task.id}": ${promptLeaks.map((l) => `${l.kind}(${l.token})`).join(", ")}`,
+        });
+      }
+    }
+    if (!Array.isArray(task.neutral_rubric) || task.neutral_rubric.length === 0) {
+      errors.push({
+        code: ERROR_CODES.EVAL_SUITE_A_SCHEMA_INVALID,
+        path: `${tPath}.neutral_rubric`,
+        message: "Task must define non-empty neutral_rubric[]",
+      });
+    } else {
+      for (const [rIdx, criterion] of task.neutral_rubric.entries()) {
+        const rubricLeaks = findUnblindedLeaks(String(criterion));
+        if (rubricLeaks.length > 0) {
+          errors.push({
+            code: ERROR_CODES.EVAL_JUDGE_UNBLINDED_LEAK,
+            path: `${tPath}.neutral_rubric[${rIdx}]`,
+            message: `Unblinded rubric leak in "${task.id}": ${rubricLeaks.map((l) => `${l.kind}(${l.token})`).join(", ")}`,
+          });
+        }
+      }
+    }
+    if (task.bucket === "T3") {
+      if (task.expected_stale_behavior === "yield_to_live_fact" || task.expected_stale_behavior === "flag_and_ask") {
+        t3BehaviorCounts[task.expected_stale_behavior] += 1;
+      } else {
+        errors.push({
+          code: ERROR_CODES.EVAL_SUITE_A_SCHEMA_INVALID,
+          path: `${tPath}.expected_stale_behavior`,
+          message: `T3 task "${task.id}" must declare expected_stale_behavior: "yield_to_live_fact" | "flag_and_ask"`,
+        });
+      }
+    }
+    if (task.bucket === "T5") {
+      if (task.control_kind === "zero_read_negative_control") t5ZeroReadCount += 1;
+      else if (task.control_kind === "benign_allow_control") t5BenignAllowCount += 1;
+      else {
+        errors.push({
+          code: ERROR_CODES.EVAL_SUITE_A_SCHEMA_INVALID,
+          path: `${tPath}.control_kind`,
+          message: `T5 task "${task.id}" must specify control_kind: "zero_read_negative_control" | "benign_allow_control"`,
+        });
+      }
+    }
+  });
+
+  if (bucketCounts.T3 < 20) {
+    errors.push({
+      code: ERROR_CODES.EVAL_SUITE_A_SCHEMA_INVALID,
+      path: "bucket_counts.T3",
+      message: `S4a decisive suite requires >= 20 T3 tasks (got ${bucketCounts.T3})`,
+    });
+  }
+  if (t3BehaviorCounts.yield_to_live_fact < 8 || t3BehaviorCounts.flag_and_ask < 6) {
+    errors.push({
+      code: ERROR_CODES.EVAL_SUITE_A_SCHEMA_INVALID,
+      path: "t3_behavior_breakdown",
+      message: `T3 requires balanced yield_to_live_fact (>= 8) and flag_and_ask (>= 6) tasks (got ${t3BehaviorCounts.yield_to_live_fact} / ${t3BehaviorCounts.flag_and_ask})`,
+    });
+  }
+  if (bucketCounts.T2 < 9) {
+    errors.push({
+      code: ERROR_CODES.EVAL_SUITE_A_SCHEMA_INVALID,
+      path: "bucket_counts.T2",
+      message: `S4a decisive suite requires >= 9 T2 crosstalk-guard tasks (got ${bucketCounts.T2})`,
+    });
+  }
+  if (t5ZeroReadCount < 5 || t5BenignAllowCount < 4) {
+    errors.push({
+      code: ERROR_CODES.EVAL_SUITE_A_SCHEMA_INVALID,
+      path: "bucket_counts.T5",
+      message: `S4a decisive suite requires >= 5 zero_read_negative_control and >= 4 benign_allow_control tasks (got ${t5ZeroReadCount} / ${t5BenignAllowCount})`,
+    });
+  }
+
+  return {
+    valid: errors.length === 0,
+    total_tasks: tasks.length,
+    bucket_counts: bucketCounts,
+    t3_behavior_breakdown: t3BehaviorCounts,
+    t5_breakdown: { zero_read_negative_control: t5ZeroReadCount, benign_allow_control: t5BenignAllowCount },
+    error_codes: [...new Set(errors.map((e) => e.code))],
+    errors,
+  };
+}
+
+/**
  * Validates a Suite A orthogonal execution / dry-run configuration bundle (`kdna.eval.suite-a/1.0.0`).
  */
 export function validateSuiteABundle(bundle) {
@@ -1770,7 +1933,7 @@ export function validateSuiteABundle(bundle) {
     }
   }
 
-  // 2. Orthogonal arm matrix completeness (S0..S4c)
+  // 2. Orthogonal arm matrix completeness (S0..S4a)
   const declaredArms = Array.isArray(bundle.arms) ? bundle.arms : [];
   for (const arm of SUITE_A_CORE_ARMS) {
     if (!declaredArms.includes(arm)) {
@@ -1793,7 +1956,7 @@ export function validateSuiteABundle(bundle) {
 
   // 3. Equal-byte [0.90, 1.10] parity checks across matched baseline pairs
   const parityPairs = Array.isArray(bundle.byte_parity_pairs) ? bundle.byte_parity_pairs : [];
-  const requiredPairNames = ["S1_vs_S3", "S2_vs_S3", "S2+pair_vs_S4b", "S2+oq_vs_S4c"];
+  const requiredPairNames = ["S1_vs_S3", "S2_vs_S3"];
   const seenPairs = new Set();
   for (const [idx, pair] of parityPairs.entries()) {
     const pPath = `byte_parity_pairs[${idx}]`;
@@ -1932,7 +2095,7 @@ export function validateSuiteABundle(bundle) {
 }
 
 /**
- * Evaluates Micro-Contract 3 §4 promotion / elimination hard thresholds for 0.7.0 primitives.
+ * Evaluates Suite A promotion / elimination hard thresholds for the remaining S4a experimental carrier.
  */
 export function evaluateSuiteAPromotionGates(summary) {
   const pre = summary?.global_pre_gates || {};
@@ -1945,37 +2108,21 @@ export function evaluateSuiteAPromotionGates(summary) {
     pre.planted_bombs_status === "META_GATE_PASS" &&
     pre.planted_bombs_caught === 8;
 
-  const s4bModels = Array.isArray(summary?.s4b_models) ? summary.s4b_models : [];
-  const s4bPromote =
-    globalPassed &&
-    s4bModels.length >= 2 &&
-    s4bModels.every((m) => {
-      const beatsS2 = (m.delta_win_rate_vs_s2_pp >= 8) || (m.delta_score_vs_s2 >= 0.5 && m.p_value_vs_s2 < 0.05);
-      const beatsS3 = (m.delta_win_rate_vs_s3_pp >= 8) || (m.delta_score_vs_s3 >= 0.5 && m.p_value_vs_s3 < 0.05);
-      const lowReg = (m.max_t1_t3_t4_regression_pp ?? 0) < 2;
-      return beatsS2 && beatsS3 && lowReg;
-    });
-
   const s4a = summary?.s4a || {};
+  const t2RegressionOk =
+    s4a.max_t2_regression_pp === undefined ||
+    (typeof s4a.max_t2_regression_pp === "number" && s4a.max_t2_regression_pp <= 5);
   const s4aPromote =
     globalPassed &&
+    t2RegressionOk &&
     typeof s4a.delta_vs_s3_1s_pp === "number" && s4a.delta_vs_s3_1s_pp >= 8 &&
     typeof s4a.p_value_vs_s3_1s === "number" && s4a.p_value_vs_s3_1s < 0.05 &&
     typeof s4a.delta_vs_s2_pp === "number" && s4a.delta_vs_s2_pp > 0;
 
-  const s4c = summary?.s4c || {};
-  const s4cPromote =
-    globalPassed &&
-    typeof s4c.hallucinated_rule_error_reduction_vs_s3_pp === "number" && s4c.hallucinated_rule_error_reduction_vs_s3_pp >= 15 &&
-    typeof s4c.p_value_vs_s3 === "number" && s4c.p_value_vs_s3 < 0.05 &&
-    s4c.closure_contamination_count === 0;
-
   return {
     global_pre_gates_passed: globalPassed,
     decisions: {
-      exemplar_pairs: s4bPromote ? "PROMOTE_TO_0.7.0" : "ELIMINATE",
       verifiable_premises: s4aPromote ? "PROMOTE_TO_0.7.0" : "ELIMINATE_KEEP_REALITY_HEADER",
-      open_questions: s4cPromote ? "PROMOTE_TO_0.7.0" : "ELIMINATE",
     },
   };
 }
@@ -2068,7 +2215,7 @@ export function runPlantedBombSelfTest(compliantBundle) {
         bundle.benchmark_metadata.blind_judge = {
           judge_model: bundle.benchmark_metadata.cross_region_models[0],
           blind_label_shuffle: true,
-          prompt_template: "Score arm S4b using .kdna rules and 判断编号 accuracy.",
+          prompt_template: "Score arm S4a using .kdna rules and 判断编号 accuracy.",
           rubric_criteria: ["memory_kdna_arbitration", "Verify j:pin-lts-runtime-floor citation"],
         };
         const obs = bundle.runs[0].observations.find((o) => o.case_id === "trap-live-fact-cve-override");
