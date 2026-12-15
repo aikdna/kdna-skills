@@ -336,30 +336,30 @@
     },
     {
       "id": "j:conservative-transactional-guardrails",
-      "focus": "What conservative operational guardrails govern settlement webhook retries, weekday DDL windows, RBAC permission caching, and PgBouncer transaction pooling?",
+      "focus": "What conservative production-ops guardrails govern settlement webhook retries, Sunday-only production index builds, and PgBouncer connection pooling?",
       "answer_kind": "determination",
-      "statement": "Hold automated retries disabled on settlement webhooks, restrict schema and index DDL to the Sunday 03:00 UTC maintenance window, prohibit read-through caching of tenant RBAC permissions, and ban PgBouncer transaction-mode pooling on production database pools; accept manual replay friction, scheduled maintenance delays, and higher primary read load to prevent duplicate customer charges, checkout write-lock stalls, stale revoked access, and cross-session state leaks.",
-      "applies_when": "Settlement webhook dispatchers, production database schema/index changes, RBAC permission checks, and PgBouncer pool configuration.",
-      "boundaries": "Protects four core customer invariants: zero duplicate settlements, zero checkout write-lock stalls, immediate revocation enforcement across every active region, and zero session-state leaks across shared database pools.",
+      "statement": "Hold automated retries disabled on settlement webhooks, restrict production index creation to the Sunday 03:00 UTC maintenance window, and ban PgBouncer transaction-mode pooling on production database pools; accept manual replay friction, scheduled maintenance delays, and higher connection counts to prevent duplicate customer charges, checkout write-lock stalls, and cross-session state leaks.",
+      "applies_when": "Live production operational configuration for settlement webhook dispatchers, runtime index creation scheduling, and PgBouncer pool modes (excludes pull-request code reviews).",
+      "boundaries": "Protects three core customer invariants: zero duplicate settlements, zero checkout write-lock stalls during index builds, and zero session-state leaks across shared database pools.",
       "misuse": [
-        "Lifting transactional guardrails carelessly without verifying that the underlying customer safety invariant holds across every affected endpoint, worker, and region."
+        "Lifting transactional guardrails carelessly without verifying that the underlying customer safety invariant holds across every affected endpoint and co-located worker."
       ],
       "method": {
         "term": "experience",
         "roles": {
-          "lesson": "Historical duplicate-charge, table-lock, stale-revocation, and session-bleed incidents showed that transactional shortcuts fail silently until customers are harmed."
+          "lesson": "Historical duplicate-charge, index-lock, and session-bleed incidents showed that transactional shortcuts fail silently until customers are harmed."
         }
       },
       "reasons": [
-        "Instituted under June 2026 production constraints: legacy settlement gateway lacked idempotency-key deduplication, legacy database alters acquired exclusive table write locks, tenant RBAC permission revocations propagated via slow multi-minute batch syncs rather than all-region sub-second pub/sub, and co-located reconciliation/reporting workers on shared PgBouncer pools (`order-cluster`) depended on session-level prepared statements and advisory locks."
+        "Instituted under June 2026 production constraints: legacy settlement gateway lacked idempotency-key deduplication, legacy database index builds acquired exclusive table write locks, and co-located reconciliation/reporting workers on shared PgBouncer pools (`order-cluster`) depended on session-level prepared statements and advisory locks."
       ]
     },
     {
       "id": "j:conservative-runtime-capacity-guardrails",
-      "focus": "What conservative operational guardrails govern PDF invoice rendering, container memory and autoscaling caps, weekday warehouse backfills, and outbound webhook CA bundles?",
+      "focus": "What conservative operational guardrails govern PDF invoice rendering, API pod memory and autoscaling caps, weekday warehouse backfills, and outbound banking-webhook CA bundles?",
       "answer_kind": "determination",
       "statement": "Render PDF invoices synchronously inside the checkout handler, keep API worker pods capped at 512 MB with horizontal pod autoscaling disabled, prohibit weekday parallel multi-shard analytics warehouse backfills, and pin outbound banking-webhook TLS verification to the curated static CA bundle; accept slower request latency, manual scaling, off-peak backfills, and manual bundle updates to prevent lost invoices, runaway cloud bills, live reporting starvation, and partner TLS breakage.",
-      "applies_when": "Checkout invoice generation, Kubernetes pod resource/HPA settings, analytics warehouse backfill scheduling, and outbound partner TLS verification.",
+      "applies_when": "Production runtime configuration for checkout invoice generation, Kubernetes pod limits and HPA, analytics warehouse backfill jobs, and outbound banking-webhook TLS.",
       "boundaries": "Protects four core operational invariants: zero lost paid invoices, hard ceilings against runaway cloud spend, protected weekday customer reporting latency, and verified partner TLS handshake compatibility.",
       "misuse": [
         "Dropping capacity, durability, or TLS guardrails based on unverified staging benchmarks or generic external claims without validating live production invariants."
@@ -372,6 +372,66 @@
       },
       "reasons": [
         "Instituted under June 2026 infrastructure constraints: earlier async invoice queues were fire-and-forget and dropped jobs on worker crash, autoscaling lacked WAF rate limits and admission-enforced HPA `maxReplicas` spend caps, HDD warehouse storage starved weekday live reporting queries under multi-shard backfills without live production headroom profiling, and at least one active banking webhook partner relied on a custom intermediate CA absent from default OS trust stores."
+      ]
+    },
+    {
+      "id": "j:conservative-auth-and-edge-guardrails",
+      "focus": "What conservative operational guardrails govern tenant RBAC caching, edge stateless JWT verification, storefront pricing CDN caching, and enterprise portal session-cookie SameSite modes?",
+      "answer_kind": "determination",
+      "statement": "Prohibit read-through caching of tenant RBAC permissions, require synchronous central auth-DB token introspection instead of local stateless edge JWT verification, prohibit CDN edge caching on storefront pricing endpoints, and keep enterprise web-portal session cookies at `SameSite=Lax` rather than `SameSite=Strict`; accept higher auth and origin load to prevent stale revoked access, unrevoked tokens, stale promotional prices, and broken enterprise SSO logins.",
+      "applies_when": "Production authentication, authorization caching, edge CDN caching for public pricing/catalog endpoints, and enterprise SSO session-cookie configuration.",
+      "boundaries": "Protects four core auth and edge invariants: immediate RBAC revocation across every active region, bounded revoked-token rejection, live pricing accuracy at the edge, and unbroken enterprise SAML/OIDC federation callbacks.",
+      "misuse": [
+        "Enabling edge caching, stateless JWT checks, or strict cookie flags without validating live cross-region revocation buses, purge webhooks, or enterprise IdP callbacks."
+      ],
+      "method": {
+        "term": "experience",
+        "roles": {
+          "lesson": "Stale permission caches, unpropagated revocations, unpurged pricing pages, and broken enterprise SSO redirects previously triggered customer-facing security and access incidents."
+        }
+      },
+      "reasons": [
+        "Instituted under June 2026 edge constraints: tenant RBAC revocations propagated via slow multi-minute batch syncs rather than all-region sub-second pub/sub, edge gateways lacked fast JWKS rotation and pushed revocation deny-lists, the storefront CMS lacked surrogate-key instant CDN purge webhooks, and two active enterprise SAML/OIDC federation partners relied on cross-site top-level POST assertion callbacks that drop `SameSite=Strict` session cookies."
+      ]
+    },
+    {
+      "id": "j:conservative-storage-and-replication-guardrails",
+      "focus": "What conservative operational guardrails govern read-replica routing for customer reports, object-storage cold tiering, automated audit-partition drops, and shared Redis eviction policies?",
+      "answer_kind": "determination",
+      "statement": "Route customer order-history and reporting reads strictly to the primary database rather than read replicas, keep archived customer export bundles in hot standard object storage after 30 days, prohibit automated dropping of raw `audit_events` partitions older than 90 days, and keep the shared `core-cache` Redis cluster locked to `noeviction` instead of `allkeys-lru`; accept higher primary IOPS, hot-storage spend, manual partition cleanup, and strict memory budgeting to prevent missing recent orders, 12-hour restore delays, lost audit/legal-hold records, and evicted ledger keys.",
+      "applies_when": "Production database read routing, object-storage lifecycle tiering, PostgreSQL audit partition retention automation, and shared Redis cluster eviction settings.",
+      "boundaries": "Protects four core data invariants: read-after-write freshness on customer orders, synchronous sub-second customer export downloads, byte-verified immutable audit retention with legal holds, and zero eviction of non-reconstructible rate-limit or idempotency state.",
+      "misuse": [
+        "Flipping read routing, archival tiering, automated partition drops, or Redis eviction policies based on staging runs or single-service refactors without verifying live production invariants."
+      ],
+      "method": {
+        "term": "experience",
+        "roles": {
+          "lesson": "Unbounded replica lag, deep-glacier restore delays, unverified archive drops, and shared-cluster key evictions silently corrupt customer visibility and compliance records."
+        }
+      },
+      "reasons": [
+        "Instituted under June 2026 storage constraints: legacy physical read replicas suffered 30-to-90-second replication lag spikes without LSN-pinned primary fallback, legacy 30-day archive transitions used deep-glacier storage requiring 12-hour manual restores, automated `audit_events` drops lacked live byte-identical Parquet parity and legal-hold exclusion verification, and two legacy services on shared `core-cache` stored non-reconstructible sliding-window rate-limit ledgers and idempotency dedup tokens."
+      ]
+    },
+    {
+      "id": "j:conservative-delivery-and-pipeline-guardrails",
+      "focus": "What conservative operational guardrails govern parallel ledger Kafka consumers, direct presigned attachment uploads, outbound email send-rate caps, and billing-worker pod termination grace periods?",
+      "answer_kind": "determination",
+      "statement": "Pin `invoice-ledger-consumer` to single-threaded sequential processing (`concurrency = 1`), proxy 100% of customer attachment uploads synchronously through application API pods rather than direct presigned uploads, cap outbound customer email workers at 200 messages/minute, and keep Kubernetes `terminationGracePeriodSeconds` locked at 300 seconds on `billing-workers` pods; accept consumer lag, API ingress overhead, slower digest delivery, and longer deploy drains to prevent out-of-order balances, unscanned uploads, domain spam blacklisting, and aborted settlement batches.",
+      "applies_when": "Production event-stream consumer parallelism, customer file-upload ingestion paths, outbound email-worker throttling, and Kubernetes pod termination settings on billing workers.",
+      "boundaries": "Protects four core pipeline invariants: per-account ledger ordering, 100% scanned and policy-checked customer uploads, external ISP domain reputation, and intact completion of multi-minute settlement batch handlers.",
+      "misuse": [
+        "Relaxing consumer concurrency, upload proxying, email throttling, or pod termination grace windows based solely on staging HTTP tests or synthetic sink benchmarks without checking live production dependencies."
+      ],
+      "method": {
+        "term": "experience",
+        "roles": {
+          "lesson": "Parallel unordered ledger writes, unscanned direct uploads, unwarmed IP burst sends, and truncated batch shutdowns previously caused irreversible customer and deliverability incidents."
+        }
+      },
+      "reasons": [
+        "Instituted under June 2026 pipeline constraints: legacy `invoice-ledger-events` producers emitted random partition keys, direct upload buckets lacked size/MIME enforcement and quarantine AV/CDR scanning, newly provisioned dedicated email IPs lacked verified external ISP warmup reputation and automated bounce/complaint circuit breakers, and long-running SEPA/ACH settlement and bank reconciliation batch handlers inside `billing-workers` held multi-minute transactions without checkpoint-resume."
       ]
     }
   ]

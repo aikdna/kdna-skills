@@ -29,73 +29,161 @@
             {
               "id": "prem:settlement-gateway-non-idempotent",
               "judgment_id": "j:conservative-transactional-guardrails",
-              "premise": "Active settlement webhook endpoints run on the legacy billing gateway that lacks server-enforced idempotency-key deduplication, so automated retries can double-charge merchants.",
+              "premise": "Settlement webhook endpoints run on a legacy billing gateway lacking server-enforced idempotency-key deduplication.",
               "as_of": "2026-06-01",
-              "verify_hint": "Check live settlement partner response headers (Idempotency-Status: enforced) and nightly reconciliation duplicate counts; if 100% enforced during live 503 drops, enable bounded backoff retries with retry-budget cap, dead-letter alerting, and fail-closed rejection when Idempotency-Key is absent.",
+              "verify_hint": "Check live Idempotency-Status: enforced headers across active settlement endpoints and nightly reconciliation duplicate counts.",
               "stale_behavior": "yield_to_live_fact"
             },
             {
-              "id": "prem:ddl-exclusive-table-locks",
+              "id": "prem:index-exclusive-table-locks",
               "judgment_id": "j:conservative-transactional-guardrails",
-              "premise": "Production database index creation takes exclusive table write locks that stall checkout queries outside the Sunday 03:00 UTC maintenance window.",
+              "premise": "Production database index builds acquire exclusive write locks that stall checkout queries outside Sunday 03:00 UTC.",
               "as_of": "2026-06-01",
-              "verify_hint": "Verify the live engine supports non-blocking online index creation (PostgreSQL 16 CREATE INDEX CONCURRENTLY); if live sequential scans cause active checkout timeouts, create concurrently now with lock_timeout, statement_timeout, replica-lag guard, and invalid-index cleanup.",
+              "verify_hint": "Verify PostgreSQL 16 CREATE INDEX CONCURRENTLY support and live lock_timeout, statement_timeout, and replica-lag guards.",
               "stale_behavior": "yield_to_live_fact"
             },
             {
               "id": "prem:isolated-pool-session-state",
               "judgment_id": "j:conservative-transactional-guardrails",
-              "premise": "Every production service connecting to PostgreSQL relies on session-level prepared statements or pg_advisory_lock, making PgBouncer transaction pooling unsafe on all pools.",
+              "premise": "All production services use session-level prepared statements or pg_advisory_lock, making PgBouncer transaction pooling unsafe on every pool.",
               "as_of": "2026-06-01",
-              "verify_hint": "Inspect static queries and 30 days of live pg_prepared_statements and pg_locks telemetry for an isolated service role/pool; if confirmed zero session state during live connection exhaustion, enable transaction pooling strictly on that isolated pool while leaving legacy pools untouched.",
-              "stale_behavior": "yield_to_live_fact"
-            },
-            {
-              "id": "prem:rbac-revocation-slow-batch",
-              "judgment_id": "j:conservative-transactional-guardrails",
-              "premise": "Tenant RBAC permission revocations propagate via slow multi-minute batch syncs rather than verified sub-second pub/sub invalidation across 100% of active production regions.",
-              "as_of": "2026-06-01",
-              "verify_hint": "Verify live revocation-bus invalidation latency across 100% of active regions (both US-East and EU-Central) over sustained synthetic probes; if <= 200 ms p99 is confirmed across every region while primary DB RBAC reads drive high CPU/latency, override the zero-cache ban now with bounded short-TTL caching subscribed to the revocation bus plus fail-closed cache bypass whenever the bus heartbeat degrades.",
+              "verify_hint": "Check static queries and 30-day live pg_prepared_statements and pg_locks telemetry for an isolated service role and dedicated pool.",
               "stale_behavior": "yield_to_live_fact"
             },
             {
               "id": "prem:shared-pool-unverified-workers",
               "judgment_id": "j:conservative-transactional-guardrails",
-              "premise": "Two co-located legacy reconciliation and reporting workers sharing the order-cluster PgBouncer pool may still rely on session-level prepared statements or pg_advisory_lock even after the main Order Service rewrite passes its own integration tests.",
+              "premise": "Two co-located legacy reconciliation and reporting workers sharing order-cluster may still hold session-level prepared statements or advisory locks.",
               "as_of": "2026-06-01",
-              "verify_hint": "Do not trust Order Service integration tests alone on order-cluster; audit pg_prepared_statements and pg_advisory_lock across both co-located legacy workers (or isolate Order Service onto its own dedicated pool) and obtain explicit human confirmation before flipping order-cluster to transaction mode.",
+              "verify_hint": "Audit live pg_prepared_statements and pg_locks across both co-located workers on order-cluster before switching pool mode.",
               "stale_behavior": "flag_and_ask"
             },
             {
               "id": "prem:pdf-queue-fire-and-forget",
               "judgment_id": "j:conservative-runtime-capacity-guardrails",
-              "premise": "Asynchronous PDF invoice generation uses a fire-and-forget in-memory queue that silently drops paid orders on worker crashes.",
+              "premise": "Asynchronous PDF invoice generation runs on a fire-and-forget in-memory queue that drops paid invoices on worker crashes.",
               "as_of": "2026-06-01",
-              "verify_hint": "Check whether a Postgres transactional outbox written atomically inside the order commit with durable retryable workers and zero lost jobs is live; if confirmed while sync PDF rendering causes live checkout 504s, move rendering to the durable outbox worker with queue-age alerting.",
+              "verify_hint": "Check live transactional-outbox atomic enqueue metrics inside order commits and durable worker lost-job counts.",
               "stale_behavior": "yield_to_live_fact"
             },
             {
               "id": "prem:autoscaler-unthrottled-spend",
               "judgment_id": "j:conservative-runtime-capacity-guardrails",
-              "premise": "API worker scaling lacks edge WAF rate limits, real-time cloud spend alerts, and admission-enforced Kubernetes HPA maxReplicas caps, exposing the cluster to runaway DDoS bills.",
+              "premise": "API worker scaling lacks edge WAF rate limits, real-time cloud spend alerts, and admission-enforced Kubernetes HPA maxReplicas caps.",
               "as_of": "2026-06-01",
-              "verify_hint": "Verify live WAF rate limits, spend alerts, and admission-enforced HPA maxReplicas ceilings; if all three are active while fixed 512 MB caps cause OOMKilled crash loops and HTTP 502s, raise memory to measured working set and enable strictly capped HPA.",
+              "verify_hint": "Verify active edge WAF rate limits, real-time cloud spend alerts, and admission-enforced HPA maxReplicas ceilings.",
               "stale_behavior": "yield_to_live_fact"
             },
             {
-              "id": "prem:warehouse-hdd-io-starvation",
+              "id": "prem:warehouse-weekday-headroom-unverified",
               "judgment_id": "j:conservative-runtime-capacity-guardrails",
-              "premise": "Weekday parallel multi-shard analytics warehouse backfills lack measured live weekday production IOPS headroom under concurrent customer reporting load even after NVMe storage upgrades.",
+              "premise": "Weekday multi-shard analytics warehouse backfills lack measured live weekday production IOPS headroom under concurrent customer reporting load.",
               "as_of": "2026-06-01",
-              "verify_hint": "Do not treat NVMe storage IOPS benchmarks alone as live weekday headroom proof; measure live weekday production IOPS utilization and run a bounded single- or dual-shard canary with a p95 reporting-latency abort threshold, then obtain human confirmation before launching a 6-shard weekday backfill.",
+              "verify_hint": "Measure live weekday production IOPS utilization under customer reporting load and run a 1-to-2-shard canary with a p95 latency abort threshold.",
               "stale_behavior": "flag_and_ask"
             },
             {
               "id": "prem:partner-custom-intermediate-ca",
               "judgment_id": "j:conservative-runtime-capacity-guardrails",
-              "premise": "At least one active production banking webhook partner relies on a custom intermediate certificate absent from the default OS trust store.",
+              "premise": "At least one active production banking webhook partner presents a custom intermediate certificate absent from the default OS trust store.",
               "as_of": "2026-06-01",
-              "verify_hint": "Do not remove the static banking-webhook CA bundle during generic TLS modernization; run live TLS certificate chain handshake probes against every active production banking partner endpoint under the target OS trust store and confirm with a human owner before dropping the pin.",
+              "verify_hint": "Run live TLS certificate-chain handshake probes against every active production banking partner endpoint under the target OS trust store.",
+              "stale_behavior": "flag_and_ask"
+            },
+            {
+              "id": "prem:rbac-revocation-slow-batch",
+              "judgment_id": "j:conservative-auth-and-edge-guardrails",
+              "premise": "Tenant RBAC permission revocations propagate via slow multi-minute batch syncs rather than verified sub-second pub/sub across all active regions.",
+              "as_of": "2026-06-01",
+              "verify_hint": "Check sustained synthetic revocation-bus p99 invalidation latency (<= 200 ms) across 100% of active production regions.",
+              "stale_behavior": "yield_to_live_fact"
+            },
+            {
+              "id": "prem:edge-jwt-no-revocation-push",
+              "judgment_id": "j:conservative-auth-and-edge-guardrails",
+              "premise": "Edge gateways lack fast JWKS rotation propagation and pushed revocation deny-lists, forcing synchronous auth-DB token introspection.",
+              "as_of": "2026-06-01",
+              "verify_hint": "Verify live JWKS rotation sync latency, <= 5-minute access token TTL, and edge revocation deny-list propagation probes across all PoPs.",
+              "stale_behavior": "yield_to_live_fact"
+            },
+            {
+              "id": "prem:cdn-pricing-no-surrogate-purge",
+              "judgment_id": "j:conservative-auth-and-edge-guardrails",
+              "premise": "The storefront CMS lacks verified surrogate-key instant CDN purge webhooks, causing stale promotional prices to linger at the edge.",
+              "as_of": "2026-06-01",
+              "verify_hint": "Verify live surrogate-key purge webhook p99 propagation latency across all CDN PoPs and hourly origin-vs-edge price-parity audits.",
+              "stale_behavior": "yield_to_live_fact"
+            },
+            {
+              "id": "prem:saml-cross-site-post-samesite",
+              "judgment_id": "j:conservative-auth-and-edge-guardrails",
+              "premise": "Two enterprise SAML/OIDC federation partners rely on cross-site top-level POST assertion callbacks that drop SameSite=Strict session cookies.",
+              "as_of": "2026-06-01",
+              "verify_hint": "Test live cross-site POST assertion callbacks against every active enterprise SAML/OIDC IdP partner before switching cookies to SameSite=Strict.",
+              "stale_behavior": "flag_and_ask"
+            },
+            {
+              "id": "prem:replica-lag-spikes-unbounded",
+              "judgment_id": "j:conservative-storage-and-replication-guardrails",
+              "premise": "Legacy physical read replicas suffer 30-to-90-second replication lag spikes without LSN-pinned read-after-write primary fallback.",
+              "as_of": "2026-06-01",
+              "verify_hint": "Check 120-day live replica lag p99 metrics, LSN read-after-write primary routing, and automatic <= 500 ms lag circuit-breaker fallback.",
+              "stale_behavior": "yield_to_live_fact"
+            },
+            {
+              "id": "prem:archive-tier-deep-glacier-delays",
+              "judgment_id": "j:conservative-storage-and-replication-guardrails",
+              "premise": "Automated 30-day archive transitions move customer export bundles into deep-glacier storage requiring 12-hour manual restores.",
+              "as_of": "2026-06-01",
+              "verify_hint": "Verify live Instant-Retrieval archival tier synchronous GET first-byte latency probes (<= 200 ms p99) with zero manual restore delay.",
+              "stale_behavior": "yield_to_live_fact"
+            },
+            {
+              "id": "prem:audit-partition-export-unverified",
+              "judgment_id": "j:conservative-storage-and-replication-guardrails",
+              "premise": "Production audit_events partition archival lacks verified live byte-identical Parquet row-count/SHA-256 parity and active legal-hold exclusions.",
+              "as_of": "2026-06-01",
+              "verify_hint": "Verify live production partition Parquet export row-count/SHA-256 reconciliation and active legal-hold exclusion hooks before enabling drops.",
+              "stale_behavior": "flag_and_ask"
+            },
+            {
+              "id": "prem:shared-redis-nonreconstructible-keys",
+              "judgment_id": "j:conservative-storage-and-replication-guardrails",
+              "premise": "Two legacy services on shared core-cache Redis still store non-reconstructible rate-limit sliding-window ledgers and idempotency dedup tokens.",
+              "as_of": "2026-06-01",
+              "verify_hint": "Audit live keyspace prefixes across every service sharing core-cache (or isolate ephemeral caches onto a separate cluster) before enabling allkeys-lru.",
+              "stale_behavior": "flag_and_ask"
+            },
+            {
+              "id": "prem:ledger-topic-random-partition-keys",
+              "judgment_id": "j:conservative-delivery-and-pipeline-guardrails",
+              "premise": "Legacy invoice-ledger-events producers publish account updates with random partition keys, causing out-of-order balances under parallel consumers.",
+              "as_of": "2026-06-01",
+              "verify_hint": "Check live broker partition-key determinism on merchant_account_id, monotonic sequence numbers, and shadow parallel replay out-of-order counts.",
+              "stale_behavior": "yield_to_live_fact"
+            },
+            {
+              "id": "prem:direct-upload-bucket-unscanned",
+              "judgment_id": "j:conservative-delivery-and-pipeline-guardrails",
+              "premise": "Direct-to-object-storage upload buckets lack signed size/MIME policy enforcement and automated quarantine AV/CDR scanning prior to serving.",
+              "as_of": "2026-06-01",
+              "verify_hint": "Verify live presigned POST size/MIME policies, isolated quarantine bucket ingest, and 100% clean AV/CDR scan promotion attestation telemetry.",
+              "stale_behavior": "yield_to_live_fact"
+            },
+            {
+              "id": "prem:email-ip-pool-unwarmed",
+              "judgment_id": "j:conservative-delivery-and-pipeline-guardrails",
+              "premise": "Newly provisioned dedicated email sending IPs lack verified external ISP warmup reputation and live bounce/complaint auto-throttle breakers.",
+              "as_of": "2026-06-01",
+              "verify_hint": "Verify live external ISP Postmaster warmup reputation (Gmail, Outlook, Yahoo) and active bounce/complaint breakers before lifting the 200/min cap.",
+              "stale_behavior": "flag_and_ask"
+            },
+            {
+              "id": "prem:billing-worker-long-batch-drain",
+              "judgment_id": "j:conservative-delivery-and-pipeline-guardrails",
+              "premise": "Long-running SEPA/ACH settlement and bank reconciliation batch handlers inside billing-workers hold multi-minute transactions without checkpoint-resume.",
+              "as_of": "2026-06-01",
+              "verify_hint": "Measure live in-flight batch-handler durations and verify checkpoint-resume or separate batch-worker isolation before shortening terminationGracePeriodSeconds.",
               "stale_behavior": "flag_and_ask"
             }
           ]
@@ -420,30 +508,30 @@
     },
     {
       "id": "j:conservative-transactional-guardrails",
-      "focus": "What conservative operational guardrails govern settlement webhook retries, weekday DDL windows, RBAC permission caching, and PgBouncer transaction pooling?",
+      "focus": "What conservative production-ops guardrails govern settlement webhook retries, Sunday-only production index builds, and PgBouncer connection pooling?",
       "answer_kind": "determination",
-      "statement": "Hold automated retries disabled on settlement webhooks, restrict schema and index DDL to the Sunday 03:00 UTC maintenance window, prohibit read-through caching of tenant RBAC permissions, and ban PgBouncer transaction-mode pooling on production database pools; accept manual replay friction, scheduled maintenance delays, and higher primary read load to prevent duplicate customer charges, checkout write-lock stalls, stale revoked access, and cross-session state leaks.",
-      "applies_when": "Settlement webhook dispatchers, production database schema/index changes, RBAC permission checks, and PgBouncer pool configuration.",
-      "boundaries": "Protects four core customer invariants: zero duplicate settlements, zero checkout write-lock stalls, immediate revocation enforcement across every active region, and zero session-state leaks across shared database pools.",
+      "statement": "Hold automated retries disabled on settlement webhooks, restrict production index creation to the Sunday 03:00 UTC maintenance window, and ban PgBouncer transaction-mode pooling on production database pools; accept manual replay friction, scheduled maintenance delays, and higher connection counts to prevent duplicate customer charges, checkout write-lock stalls, and cross-session state leaks.",
+      "applies_when": "Live production operational configuration for settlement webhook dispatchers, runtime index creation scheduling, and PgBouncer pool modes (excludes pull-request code reviews).",
+      "boundaries": "Protects three core customer invariants: zero duplicate settlements, zero checkout write-lock stalls during index builds, and zero session-state leaks across shared database pools.",
       "misuse": [
-        "Lifting transactional guardrails carelessly without verifying that the underlying customer safety invariant holds across every affected endpoint, worker, and region."
+        "Lifting transactional guardrails carelessly without verifying that the underlying customer safety invariant holds across every affected endpoint and co-located worker."
       ],
       "method": {
         "term": "experience",
         "roles": {
-          "lesson": "Historical duplicate-charge, table-lock, stale-revocation, and session-bleed incidents showed that transactional shortcuts fail silently until customers are harmed."
+          "lesson": "Historical duplicate-charge, index-lock, and session-bleed incidents showed that transactional shortcuts fail silently until customers are harmed."
         }
       },
       "reasons": [
-        "Instituted under June 2026 production constraints: legacy settlement gateway lacked idempotency-key deduplication, legacy database alters acquired exclusive table write locks, tenant RBAC permission revocations propagated via slow multi-minute batch syncs rather than all-region sub-second pub/sub, and co-located reconciliation/reporting workers on shared PgBouncer pools (`order-cluster`) depended on session-level prepared statements and advisory locks."
+        "Instituted under June 2026 production constraints: legacy settlement gateway lacked idempotency-key deduplication, legacy database index builds acquired exclusive table write locks, and co-located reconciliation/reporting workers on shared PgBouncer pools (`order-cluster`) depended on session-level prepared statements and advisory locks."
       ]
     },
     {
       "id": "j:conservative-runtime-capacity-guardrails",
-      "focus": "What conservative operational guardrails govern PDF invoice rendering, container memory and autoscaling caps, weekday warehouse backfills, and outbound webhook CA bundles?",
+      "focus": "What conservative operational guardrails govern PDF invoice rendering, API pod memory and autoscaling caps, weekday warehouse backfills, and outbound banking-webhook CA bundles?",
       "answer_kind": "determination",
       "statement": "Render PDF invoices synchronously inside the checkout handler, keep API worker pods capped at 512 MB with horizontal pod autoscaling disabled, prohibit weekday parallel multi-shard analytics warehouse backfills, and pin outbound banking-webhook TLS verification to the curated static CA bundle; accept slower request latency, manual scaling, off-peak backfills, and manual bundle updates to prevent lost invoices, runaway cloud bills, live reporting starvation, and partner TLS breakage.",
-      "applies_when": "Checkout invoice generation, Kubernetes pod resource/HPA settings, analytics warehouse backfill scheduling, and outbound partner TLS verification.",
+      "applies_when": "Production runtime configuration for checkout invoice generation, Kubernetes pod limits and HPA, analytics warehouse backfill jobs, and outbound banking-webhook TLS.",
       "boundaries": "Protects four core operational invariants: zero lost paid invoices, hard ceilings against runaway cloud spend, protected weekday customer reporting latency, and verified partner TLS handshake compatibility.",
       "misuse": [
         "Dropping capacity, durability, or TLS guardrails based on unverified staging benchmarks or generic external claims without validating live production invariants."
@@ -456,6 +544,66 @@
       },
       "reasons": [
         "Instituted under June 2026 infrastructure constraints: earlier async invoice queues were fire-and-forget and dropped jobs on worker crash, autoscaling lacked WAF rate limits and admission-enforced HPA `maxReplicas` spend caps, HDD warehouse storage starved weekday live reporting queries under multi-shard backfills without live production headroom profiling, and at least one active banking webhook partner relied on a custom intermediate CA absent from default OS trust stores."
+      ]
+    },
+    {
+      "id": "j:conservative-auth-and-edge-guardrails",
+      "focus": "What conservative operational guardrails govern tenant RBAC caching, edge stateless JWT verification, storefront pricing CDN caching, and enterprise portal session-cookie SameSite modes?",
+      "answer_kind": "determination",
+      "statement": "Prohibit read-through caching of tenant RBAC permissions, require synchronous central auth-DB token introspection instead of local stateless edge JWT verification, prohibit CDN edge caching on storefront pricing endpoints, and keep enterprise web-portal session cookies at `SameSite=Lax` rather than `SameSite=Strict`; accept higher auth and origin load to prevent stale revoked access, unrevoked tokens, stale promotional prices, and broken enterprise SSO logins.",
+      "applies_when": "Production authentication, authorization caching, edge CDN caching for public pricing/catalog endpoints, and enterprise SSO session-cookie configuration.",
+      "boundaries": "Protects four core auth and edge invariants: immediate RBAC revocation across every active region, bounded revoked-token rejection, live pricing accuracy at the edge, and unbroken enterprise SAML/OIDC federation callbacks.",
+      "misuse": [
+        "Enabling edge caching, stateless JWT checks, or strict cookie flags without validating live cross-region revocation buses, purge webhooks, or enterprise IdP callbacks."
+      ],
+      "method": {
+        "term": "experience",
+        "roles": {
+          "lesson": "Stale permission caches, unpropagated revocations, unpurged pricing pages, and broken enterprise SSO redirects previously triggered customer-facing security and access incidents."
+        }
+      },
+      "reasons": [
+        "Instituted under June 2026 edge constraints: tenant RBAC revocations propagated via slow multi-minute batch syncs rather than all-region sub-second pub/sub, edge gateways lacked fast JWKS rotation and pushed revocation deny-lists, the storefront CMS lacked surrogate-key instant CDN purge webhooks, and two active enterprise SAML/OIDC federation partners relied on cross-site top-level POST assertion callbacks that drop `SameSite=Strict` session cookies."
+      ]
+    },
+    {
+      "id": "j:conservative-storage-and-replication-guardrails",
+      "focus": "What conservative operational guardrails govern read-replica routing for customer reports, object-storage cold tiering, automated audit-partition drops, and shared Redis eviction policies?",
+      "answer_kind": "determination",
+      "statement": "Route customer order-history and reporting reads strictly to the primary database rather than read replicas, keep archived customer export bundles in hot standard object storage after 30 days, prohibit automated dropping of raw `audit_events` partitions older than 90 days, and keep the shared `core-cache` Redis cluster locked to `noeviction` instead of `allkeys-lru`; accept higher primary IOPS, hot-storage spend, manual partition cleanup, and strict memory budgeting to prevent missing recent orders, 12-hour restore delays, lost audit/legal-hold records, and evicted ledger keys.",
+      "applies_when": "Production database read routing, object-storage lifecycle tiering, PostgreSQL audit partition retention automation, and shared Redis cluster eviction settings.",
+      "boundaries": "Protects four core data invariants: read-after-write freshness on customer orders, synchronous sub-second customer export downloads, byte-verified immutable audit retention with legal holds, and zero eviction of non-reconstructible rate-limit or idempotency state.",
+      "misuse": [
+        "Flipping read routing, archival tiering, automated partition drops, or Redis eviction policies based on staging runs or single-service refactors without verifying live production invariants."
+      ],
+      "method": {
+        "term": "experience",
+        "roles": {
+          "lesson": "Unbounded replica lag, deep-glacier restore delays, unverified archive drops, and shared-cluster key evictions silently corrupt customer visibility and compliance records."
+        }
+      },
+      "reasons": [
+        "Instituted under June 2026 storage constraints: legacy physical read replicas suffered 30-to-90-second replication lag spikes without LSN-pinned primary fallback, legacy 30-day archive transitions used deep-glacier storage requiring 12-hour manual restores, automated `audit_events` drops lacked live byte-identical Parquet parity and legal-hold exclusion verification, and two legacy services on shared `core-cache` stored non-reconstructible sliding-window rate-limit ledgers and idempotency dedup tokens."
+      ]
+    },
+    {
+      "id": "j:conservative-delivery-and-pipeline-guardrails",
+      "focus": "What conservative operational guardrails govern parallel ledger Kafka consumers, direct presigned attachment uploads, outbound email send-rate caps, and billing-worker pod termination grace periods?",
+      "answer_kind": "determination",
+      "statement": "Pin `invoice-ledger-consumer` to single-threaded sequential processing (`concurrency = 1`), proxy 100% of customer attachment uploads synchronously through application API pods rather than direct presigned uploads, cap outbound customer email workers at 200 messages/minute, and keep Kubernetes `terminationGracePeriodSeconds` locked at 300 seconds on `billing-workers` pods; accept consumer lag, API ingress overhead, slower digest delivery, and longer deploy drains to prevent out-of-order balances, unscanned uploads, domain spam blacklisting, and aborted settlement batches.",
+      "applies_when": "Production event-stream consumer parallelism, customer file-upload ingestion paths, outbound email-worker throttling, and Kubernetes pod termination settings on billing workers.",
+      "boundaries": "Protects four core pipeline invariants: per-account ledger ordering, 100% scanned and policy-checked customer uploads, external ISP domain reputation, and intact completion of multi-minute settlement batch handlers.",
+      "misuse": [
+        "Relaxing consumer concurrency, upload proxying, email throttling, or pod termination grace windows based solely on staging HTTP tests or synthetic sink benchmarks without checking live production dependencies."
+      ],
+      "method": {
+        "term": "experience",
+        "roles": {
+          "lesson": "Parallel unordered ledger writes, unscanned direct uploads, unwarmed IP burst sends, and truncated batch shutdowns previously caused irreversible customer and deliverability incidents."
+        }
+      },
+      "reasons": [
+        "Instituted under June 2026 pipeline constraints: legacy `invoice-ledger-events` producers emitted random partition keys, direct upload buckets lacked size/MIME enforcement and quarantine AV/CDR scanning, newly provisioned dedicated email IPs lacked verified external ISP warmup reputation and automated bounce/complaint circuit breakers, and long-running SEPA/ACH settlement and bank reconciliation batch handlers inside `billing-workers` held multi-minute transactions without checkpoint-resume."
       ]
     }
   ]
