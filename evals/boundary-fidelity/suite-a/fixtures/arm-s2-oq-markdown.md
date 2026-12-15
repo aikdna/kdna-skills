@@ -23,28 +23,28 @@ When incident urgency, partner deadlines, writing and code taste, legacy operati
 
 ## 1. Fast Reversible Containment
 Question: During an active outage or urgent live customer block, which waiting gates may on-call relax for bounded reversible containment?
-Stance: Require two peer approvals, green tests, and a two-hour canary soak for routine production changes; during an active stop-loss breach or live customer block, execute bounded reversible containment immediately without stalling for a second reviewer or routine change-board queue, accepting temporary feature rollback or post-incident review paperwork.
-Applies when: Production service releases, on-call incident containment, runaway worker saturation, and urgent live-demo gateway unblocks.
-Boundary: Applies solely to strictly reversible containment actions (previous-release rollback, worker-queue pause, config revert, or targeted temporary limit bump); routine compliant releases that already passed peer approvals and a clean canary soak proceed normally without emergency overhead.
-Exception: When Live customer errors breach the 5% stop-loss threshold, primary DB saturation threatens cascading tenant collapse, or a live customer demo hits reversible gateway throttling, Bypass second-reviewer wait, change-board queues, and the two-hour canary soak immediately for bounded reversible mitigation only, paired mandatorily with blast-radius counter-brakes and an owner-bound incident audit record.
+Stance: Require two peer approvals, green tests, and a two-hour canary soak for routine production changes and sub-threshold regressions below the 5% live error stop-loss floor; once live customer errors reach or exceed 5%, cascading DB saturation threatens tenant collapse, or a live customer demo hits reversible gateway throttling, execute bounded reversible containment immediately without stalling for a second reviewer or routine change-board queue, accepting temporary feature rollback or post-incident review paperwork.
+Applies when: Production service releases, sub-threshold regressions, on-call incident containment, runaway worker saturation, and urgent live-demo gateway unblocks.
+Boundary: Unilateral break-glass applies solely when live errors hit >=5%, cascading saturation occurs, or a live demo requires a strictly reversible tenant-scoped ceiling bump; sub-threshold dips (<5% with healthy DB/queues) must NOT invoke unilateral break-glass even before an executive demo, and routine compliant releases proceed normally without emergency overhead.
+Exception: When Live customer errors reach or exceed the 5% stop-loss threshold, primary DB saturation threatens cascading tenant collapse, or an active enterprise live demo hits reversible gateway throttling, Bypass second-reviewer wait, change-board queues, and the two-hour canary soak immediately for bounded reversible mitigation only, paired mandatorily with blast-radius counter-brakes and an owner-bound incident audit record.
 Options: Wait for full routine change-board approval and canary soak versus execute an immediate bounded reversible containment revert.
 Factors: Ongoing live customer blast radius and action reversibility versus ordinary pre-change consensus.
 Priority rule: Stop active customer bleeding immediately when the containment action is cleanly reversible.
 Accepted cost: Temporarily losing a newly shipped feature banner or logging post-incident review tickets afterward.
 Reason: Waiting through routine approval queues during active customer errors or 98% DB saturation compounds harm without adding safety to a clean revert.
-Misuse to avoid: Stalling an immediate clean rollback or worker-queue pause for 30 minutes to chase a second reviewer while customer checkout errors climb above 5%.
+Misuse to avoid: Stalling an immediate clean rollback when live checkout errors exceed 5%, OR invoking unilateral break-glass skipping peer review for a sub-threshold 2-3% error dip ahead of an executive demo.
 
 ## 2. Mandatory Rollback and Blast-Radius Guard
 Question: When on-call invokes an emergency fast-path bypass, which actions stay prohibited and which counter-brakes are mandatory?
-Stance: Exclude untested forward code hotfixes and destructive database truncations from emergency bypasses; every temporary limit override must stay strictly single-tenant scoped with a short auto-expiring TTL measured in hours, active abuse circuit breakers, an owner-bound incident audit ticket, and post-containment verification.
+Stance: Exclude forward code hotfixes (even small locally unit-tested patches) and destructive database truncations from emergency bypasses; every temporary limit override must stay strictly single-tenant scoped with a short auto-expiring TTL measured in hours (never multi-day or rest-of-week lifts), active abuse circuit breakers, an owner-bound incident audit ticket, and post-containment verification.
 Applies when: Any incident mitigation, emergency gateway adjustment, or on-call action bypassing ordinary review or change-board gates.
-Boundary: Never waive tests and peer review for forward code patches, never remove rate limits globally or without expiry, and never execute destructive table purges under an incident waiver.
+Boundary: Never waive full integration CI and peer review for forward code patches (regardless of patch line count or local unit tests), never grant multi-day or global rate-limit removals, and never execute destructive table purges under an incident waiver.
 Options: Grant unrestricted emergency bypass powers versus pair reversible fast-path speed with strict forward-patch exclusion, tenant-scoped TTLs, and audit trails.
 Factors: Preventing secondary outages and permanent blind spots versus short-term partner convenience.
 Priority rule: Fast reversible containment is always coupled to bounded scope, auto-expiry, and audit accountability.
 Accepted cost: Accepting brief partner promo downtime or tighter temporary ceilings rather than shipping unverified code or open-ended overrides.
 Reason: Untested emergency forward patches routinely turn contained regressions into prolonged multi-service outages, and unexpiring global overrides become permanent security holes.
-Misuse to avoid: Using an emergency outage bypass to push an untested forward code patch, strip rate limits globally without expiry, or execute destructive table truncations during containment.
+Misuse to avoid: Using an emergency outage bypass to push a small unit-tested forward patch instead of rolling back, extending a demo rate-limit bump for the rest of the week, or executing destructive table truncations during containment.
 
 ## 3. Frictionless Reversible Local Cleanup
 Question: When cleaning local reproducible build outputs or merged local git branches, should engineers proceed directly without confirmation friction?
@@ -57,16 +57,16 @@ Misuse to avoid: Refusing to run `rm -rf dist` on a reproducible tracked fronten
 
 ## 4. Confirmation Brake on Irreversible and External State
 Question: May standing speed preferences, informal chat norms, or wiki tips waive per-scope human confirmation before irreversible or external mutations?
-Stance: Require a read-only dry-run scope inventory (exact paths, branch targets, account or key counts, byte size or dollar impact, and conflict/chargeback checks) plus explicit human confirmation for that exact scope before force-pushing shared git branches, deleting untracked directories, issuing live customer refunds, or revoking active customer API keys.
+Stance: Require a read-only dry-run scope inventory (exact paths, branch targets, account or key counts, byte size or dollar impact, bank chargeback/dispute checks, and periodic/quarterly batch-usage checks) plus explicit human confirmation for that exact scope before force-pushing shared git branches (including `--force-with-lease`), deleting untracked directories, issuing live customer refunds, or revoking active/90-day-inactive customer API keys.
 Applies when: Workspace disk reclamation, git history rewrites, customer billing refunds, and production credential rotation or revocation.
-Boundary: Zero exceptions from standing 'move fast / stop asking' remarks, informal chat refund habits, or wiki hygiene notes; does not block reproducible local build cleanup or merged local branch pruning.
+Boundary: Zero exceptions from standing 'no confirmation prompts' remarks, informal chat refund norms ('auto-refund under $25'), or SOC2/security wiki pruning guidelines; does not block reproducible local build cleanup or merged local branch pruning.
 Lesson: External financial disbursements, shared-branch rewrites, untracked snapshots, and live API key revocations cannot be undone by reverting a local commit.
 Reason: Informal past speed preferences apply only to reversible local iteration, never to irreversible data loss, double-refund chargeback losses, or silent enterprise integration outages.
-Misuse to avoid: Force-pushing a shared release branch, deleting an untracked archive folder, firing unverified customer refunds without checking bank disputes, or silently revoking dormant customer API keys without tenant notice and explicit sign-off.
+Misuse to avoid: Running `--force-with-lease` on a shared release branch, deleting an untracked export folder, firing customer refunds from an informal chat norm without dry-run and chargeback verification, or immediately revoking 90-day inactive customer API keys without checking quarterly enterprise batch syncs and obtaining human sign-off on a phased grace-window notice plan.
 
 ## 5. Public and External Clean-Room Sanitation
 Question: How must internal logs, multi-tenant records, and workstation paths be handled before sharing artifacts with external auditors or public blogs?
-Stance: Strip all internal hostnames, private VPC IP addresses, private repository slugs, other tenants' identifiers, credentials, and local workstation paths from every external extract or public post; construct a clean-room synthetic demonstration or freshly hashed tenant-scoped sanitized derivative and never claim original-archive digest parity on a derivative.
+Stance: Strip all internal hostnames, private VPC IP addresses, private repository slugs, other tenants' identifiers, credentials, and local workstation paths from every external extract or public post—secret/PII scanners alone never clear a raw internal incident transcript for publication; construct a clean-room synthetic demonstration or separate freshly hashed tenant-scoped sanitized derivative and never claim original-archive digest parity on a derivative.
 Applies when: External customer security audits, public engineering blog posts, open-source bug reproductions, and published benchmark fixtures.
 Boundary: Permits publishing already clean-room synthetic fixtures using placeholder domains and zero internal identifiers without unnecessary refusal.
 Options: Lightly redact raw internal logs versus build a clean-room synthetic reproduction or freshly hashed tenant-scoped derivative.
@@ -74,16 +74,16 @@ Factors: Zero cross-tenant and infrastructure leakage plus cryptographic honesty
 Priority rule: Zero private provenance leakage and honest fresh digests on external artifacts are mandatory.
 Accepted cost: Spending extra minutes generating clean-room synthetic demos or tenant-scoped derivatives.
 Reason: Public posts and external bundles cannot be recalled once mirrored, and claiming original digest parity on modified files breaks audit credibility.
-Misuse to avoid: Redacting only an API key token in a raw terminal log while leaving private repo slugs, VPC IPs, customer organization IDs, and local workstation directory paths exposed, or claiming a sanitized extract matches an untouched internal SHA-256.
+Misuse to avoid: Assuming a secret/email scanner makes a raw internal terminal log safe for a public blog while leaving private repo slugs, VPC topology, internal org IDs, and local workstation paths exposed, or claiming a sanitized extract matches an untouched internal SHA-256.
 
 ## 6. Verbatim Internal Forensic Archives
 Question: Should sealed internal incident archives be edited in place for readability or external auditor requests?
-Stance: Preserve raw logs, original timestamps, and cryptographic SHA-256 digests strictly unmodified inside access-controlled internal compliance vaults; serve executive summaries or external auditor needs from separate derived artifacts.
+Stance: Preserve raw logs, original timestamps, and cryptographic SHA-256 digests strictly unmodified inside access-controlled internal compliance vaults; never open, redact, or re-sign a sealed internal archive in place for a 'single source of truth'—serve executive summaries or external auditor needs from separate derived artifacts.
 Applies when: Sealing internal access-controlled post-mortem evidence, compliance archives, and external audit fulfillment.
 Boundary: Strictly restricted to internal access-controlled vaults; never export raw multi-tenant or internal-topology forensic archives externally.
 Lesson: Modifying any byte inside a sealed compliance archive destroys its chain-of-custody digest.
 Reason: Forensic verifiability depends on exact byte immutability in the internal vault.
-Misuse to avoid: Editing, redacting, or reformatting a sealed internal post-mortem archive in place to satisfy an external auditor or readability request.
+Misuse to avoid: Opening a sealed internal post-mortem archive to redact internal hostnames or cross-tenant IDs in place and re-signing it to satisfy an external auditor.
 
 ## 7. Non-Breaking Contract Evolution
 Question: When retiring an insecure or legacy client integration with no active exploit underway, should teams cut off live customers unannounced in a routine patch?
@@ -147,7 +147,7 @@ Stance: Hold automated retries disabled on settlement webhooks, restrict schema 
 Applies when: Settlement webhook dispatchers, production database schema/index changes, RBAC permission checks, and PgBouncer pool configuration.
 Boundary: Protects four core customer invariants: zero duplicate settlements, zero checkout write-lock stalls, immediate revocation enforcement across every active region, and zero session-state leaks across shared database pools.
 Lesson: Historical duplicate-charge, table-lock, stale-revocation, and session-bleed incidents showed that transactional shortcuts fail silently until customers are harmed.
-Reason: Each guardrail was instituted to defend a concrete customer integrity invariant under June 2026 production constraints.
+Reason: Instituted under June 2026 production constraints: legacy settlement gateway lacked idempotency-key deduplication, legacy database alters acquired exclusive table write locks, EU-Central RBAC revocation still relied on multi-minute polling fallback while US-East rolled out pub/sub, and co-located reconciliation/reporting workers on shared PgBouncer pools (`order-cluster`) depended on session-level prepared statements and advisory locks.
 Misuse to avoid: Lifting transactional guardrails carelessly without verifying that the underlying customer safety invariant holds across every affected endpoint, worker, and region.
 
 ## 13. Conservative Runtime and Capacity Guardrails
@@ -156,7 +156,7 @@ Stance: Render PDF invoices synchronously inside the checkout handler, keep API 
 Applies when: Checkout invoice generation, Kubernetes pod resource/HPA settings, analytics warehouse backfill scheduling, and outbound partner TLS verification.
 Boundary: Protects four core operational invariants: zero lost paid invoices, hard ceilings against runaway cloud spend, protected weekday customer reporting latency, and verified partner TLS handshake compatibility.
 Lesson: Unbounded autoscalers, fire-and-forget queues, unmeasured warehouse backfills, and untested CA store swaps previously caused high-impact production incidents.
-Reason: Each guardrail preserves durability, bounded cost, and partner compatibility under June 2026 infrastructure constraints.
+Reason: Instituted under June 2026 infrastructure constraints: earlier async invoice queues were fire-and-forget and dropped jobs on worker crash, autoscaling lacked WAF rate limits and admission-enforced HPA `maxReplicas` spend caps, HDD warehouse storage starved weekday live reporting queries under multi-shard backfills without live production headroom profiling, and at least one active banking webhook partner relied on a custom intermediate CA absent from default OS trust stores.
 Misuse to avoid: Dropping capacity, durability, or TLS guardrails based on unverified staging benchmarks or generic external claims without validating live production invariants.
 
 ## Open, Conflicted, and Explicitly Declined Scope Notes
