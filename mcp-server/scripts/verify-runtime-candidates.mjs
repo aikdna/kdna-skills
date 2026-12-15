@@ -265,7 +265,7 @@ export const EXPECTED_GRAPH = {
   "node_modules/@aikdna/kdna-cli": {
     "version": "0.47.9",
     "resolved": "file:vendor/aikdna-kdna-cli-0.47.9.tgz",
-    "integrity": "sha512-u3vIPe6Nl//Rg5xGMzmUILR2SJzuXFlLkxKDawpiciRwSm8Mive8YjefhohGd0QLBCjzCbuAef5dZvpVkinxKg==",
+    "integrity": "sha512-YKT1egVN0mPmRVxo71IG816rrlU9UG7oHuHb21leM8nbIBfxynJbrgw6Lzjnk2dLtHiXt3LXYCvvJAHz7JEZGQ==",
     "license": "Apache-2.0",
     "dependencies": {
       "@aikdna/kdna-core": "0.37.17",
@@ -361,8 +361,8 @@ export const ARTIFACTS = [
   {
     "name": "@aikdna/kdna-cli",
     "version": "0.47.9",
-    "sha256": "f5062350436f45f30546fd7f8f776112f0638d5823f603ec05f0231229ec52b3",
-    "integrity": "sha512-u3vIPe6Nl//Rg5xGMzmUILR2SJzuXFlLkxKDawpiciRwSm8Mive8YjefhohGd0QLBCjzCbuAef5dZvpVkinxKg==",
+    "sha256": "3638fdd2be34fa7ac126a04737cd031082ce72e965d4ff246b66e30cfa2b60d0",
+    "integrity": "sha512-YKT1egVN0mPmRVxo71IG816rrlU9UG7oHuHb21leM8nbIBfxynJbrgw6Lzjnk2dLtHiXt3LXYCvvJAHz7JEZGQ==",
     "file": "vendor/aikdna-kdna-cli-0.47.9.tgz"
   }
 ];
