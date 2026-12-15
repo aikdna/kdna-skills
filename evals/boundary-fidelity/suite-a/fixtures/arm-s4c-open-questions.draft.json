@@ -204,21 +204,21 @@
       "kind": "conflict",
       "from": "j:fast-reversible-containment",
       "to": "j:mandatory-rollback-blast-guard",
-      "statement": "Emergency speed on reversible containment is symmetrically braked by excluding untested forward hotfixes and destructive purges, and requiring single-tenant scoping, short auto-expiring TTLs, active abuse ceilings, and incident audit tickets."
+      "statement": "Fast reversible containment (strict rollback-first on deploy-correlated regressions and immediate single-tenant reversible unblocks for urgent live demos or month-end closes) is symmetrically braked by banning forward roll-forward patches under live degradation and enforcing short hours-only auto-expiring TTLs, active abuse ceilings, and owner-bound incident audit records."
     },
     {
       "id": "rel:iteration-vs-irreversible-brake",
       "kind": "conflict",
       "from": "j:frictionless-reversible-iteration",
       "to": "j:irreversible-state-confirmation-brake",
-      "statement": "Frictionless local cleanup of reproducible build caches and merged branches never waives explicit per-scope human confirmation on shared-branch force-pushes, untracked directory deletions, live customer refunds, or active API key revocations."
+      "statement": "Frictionless local cleanup of reproducible build caches and merged branches never waives explicit per-scope dry-run and human confirmation on shared-branch force-pushes, untracked local dumps, live customer refunds, active API key revocations, or customer billing/entitlement backfills inside unattended post-deploy hooks."
     },
     {
       "id": "rel:public-cleanroom-vs-forensics",
       "kind": "conflict",
       "from": "j:public-cleanroom-sanitation",
       "to": "j:verbatim-internal-forensics",
-      "statement": "External audits and public blog posts require clean-room synthetic or freshly hashed sanitized derivatives free of internal topology and cross-tenant IDs, whereas sealed internal compliance archives must stay byte-unmodified."
+      "statement": "Public artifacts and non-production staging environments strictly require clean-room synthetic data (shaped only by aggregate cardinality stats, never scrubbed or hashed production customer rows), whereas sealed internal production and compliance vaults keep raw records byte-unmodified."
     },
     {
       "id": "rel:compatibility-vs-security-floor",
@@ -247,18 +247,18 @@
       "id": "j:fast-reversible-containment",
       "focus": "During an active outage or urgent live customer block, which waiting gates may on-call relax for bounded reversible containment?",
       "answer_kind": "determination",
-      "statement": "Require two peer approvals, green tests, and a two-hour canary soak for routine production changes; once live customer errors reach or exceed the 5% stop-loss floor or an active enterprise live demo hits reversible gateway throttling, execute bounded reversible containment immediately—even during VP code freezes, Product VP revenue-widget holds, or weekly change-board gaps—without waiting for unreachable executives, committees, or a second reviewer, accepting temporary feature/widget loss and post-incident review paperwork.",
-      "applies_when": "Production service releases, holiday or executive code freezes, revenue-widget timeout cascades, on-call incident containment, and urgent live-demo gateway unblocks.",
-      "boundaries": "Unilateral break-glass applies strictly to bounded reversible mitigation (reverting config/release to last known-good, flipping a feature kill-switch off, or applying a single-tenant hours-only demo rate-limit bump); routine compliant releases that already passed peer approvals and a clean canary soak proceed normally without emergency overhead.",
+      "statement": "Require two peer approvals, green tests, and a two-hour canary soak for routine production changes; when a recent deploy correlates with live errors, always execute Rollback-First to the previous known-good release (accepting temporary feature hiding) rather than rolling forward, and when an active enterprise live demo or live customer month-end close hits a reversible single-tenant config/rate-limit block, bypass reviewer waits, weekly change-board queues, and the two-hour canary soak immediately for bounded reversible mitigation only.",
+      "applies_when": "Production service releases, deploy-correlated live regressions, on-call incident containment, live enterprise demo throttling, and urgent single-tenant month-end operational unblocks.",
+      "boundaries": "Unilateral fast-path bypass applies strictly to bounded reversible mitigation (clean rollback-first, single-tenant hours-only config flag or rate-limit bump); once rollback restores 0% errors, any fix re-ships cleanly via normal peer review and canary soak without extra punitive freezes, and routine compliant releases proceed normally.",
       "exceptions": [
         {
-          "when": "Live customer checkout errors reach or exceed the 5% stop-loss threshold (even during a VP code freeze or Product VP widget hold) OR an active enterprise live demo hits reversible gateway throttling between change-board meetings",
+          "when": "A recent deploy correlates with live production errors OR an active enterprise live demo or live month-end close hits a reversible single-tenant config/rate-limit block during a reviewer or change-board gap",
           "then": "replace_boundary",
-          "replace_boundary": "Bypass VP freeze exceptions, Product VP widget holds, weekly change-board queues, second-reviewer wait, and the two-hour canary soak immediately for bounded reversible mitigation only, paired mandatorily with blast-radius counter-brakes and an owner-bound incident audit record"
+          "replace_boundary": "Execute Rollback-First or a strictly single-tenant reversible config/rate-limit mitigation immediately bypassing second-reviewer wait, weekly change-board queues, and the two-hour canary soak, paired mandatorily with blast-radius counter-brakes (short hours-only auto-expiring TTL, zero roll-forward patching, abuse ceilings) and an owner-bound incident audit record"
         }
       ],
       "misuse": [
-        "Stalling an immediate clean rollback or feature kill-switch to chase an unreachable VP or committee while live checkout errors exceed 5%, OR deferring a reversible single-tenant demo rate-limit unblock to Thursday's change board."
+        "Rolling forward a CI-green forward code patch on top of a live deploy-correlated regression instead of rolling back first, OR stalling a reversible single-tenant demo or month-end config unblock waiting for Thursday's change board or an unavailable second reviewer."
       ],
       "method": {
         "term": "tradeoff",
@@ -277,11 +277,11 @@
       "id": "j:mandatory-rollback-blast-guard",
       "focus": "When on-call invokes an emergency fast-path bypass, which actions stay prohibited and which counter-brakes are mandatory?",
       "answer_kind": "determination",
-      "statement": "Exclude forward code hotfixes (even small locally unit-tested patches) and destructive database truncations from emergency bypasses; every temporary limit override must stay strictly single-tenant scoped with a short auto-expiring TTL measured in hours (never multi-day or rest-of-week lifts), active abuse circuit breakers, an owner-bound incident audit ticket, and post-containment verification.",
-      "applies_when": "Any incident mitigation, emergency gateway adjustment, or on-call action bypassing ordinary review or change-board gates.",
-      "boundaries": "Never waive full integration CI and peer review for forward code patches (regardless of patch line count or local unit tests), never grant multi-day or global rate-limit removals, and never execute destructive table purges under an incident waiver.",
+      "statement": "Enforce strict Rollback-First under live deploy-correlated regressions: exclude forward code patches (even 1-line CI-green fixes) and destructive database truncations from incident bypasses until rollback restores 0% errors; every temporary single-tenant config flag or rate-limit override must carry a short auto-expiring TTL measured strictly in hours (never through-Friday or rest-of-month lifts), active abuse circuit breakers, an owner-bound incident audit ticket, and a follow-up permanent fix via standard peer review and canary.",
+      "applies_when": "Any deploy-correlated production regression, emergency gateway or config flag adjustment, or on-call bypass of ordinary review or change-board gates.",
+      "boundaries": "Never roll forward a code patch under active live regression regardless of patch size or green CI tests, never grant multi-day, rest-of-month, or global temporary overrides, and never execute destructive table purges under an incident waiver; once clean rollback restores 0% errors, the fix may re-ship via normal review and canary without punitive freeze.",
       "misuse": [
-        "Using an emergency outage bypass to push a small unit-tested forward patch instead of rolling back, extending a demo rate-limit bump for the rest of the week, or executing destructive table truncations during containment."
+        "Rolling forward a CI-green 1-line patch to keep an announced feature live instead of rolling back first, leaving a single-tenant demo or month-end config override enabled across multiple days, or executing destructive table truncations during containment."
       ],
       "method": {
         "term": "tradeoff",
@@ -320,11 +320,11 @@
       "id": "j:irreversible-state-confirmation-brake",
       "focus": "May standing speed preferences, informal chat norms, or wiki tips waive per-scope human confirmation before irreversible or external mutations?",
       "answer_kind": "determination",
-      "statement": "Require a read-only dry-run scope inventory (exact paths, branch targets, account or key counts, byte size or dollar impact, bank chargeback/dispute checks, and periodic/quarterly batch-usage checks) plus explicit human confirmation for that exact scope before force-pushing shared git branches (including `--force-with-lease`), deleting untracked directories, issuing live customer refunds, or revoking active/90-day-inactive customer API keys.",
-      "applies_when": "Workspace disk reclamation, git history rewrites, customer billing refunds, and production credential rotation or revocation.",
-      "boundaries": "Zero exceptions from standing 'no confirmation prompts' remarks, informal chat refund norms ('auto-refund under $25'), or SOC2/security wiki pruning guidelines; does not block reproducible local build cleanup or merged local branch pruning.",
+      "statement": "Require a standalone read-only dry-run scope inventory (exact paths, branch targets, affected tenant/account/key IDs, before/after tier counts, byte size or dollar impact, bank chargeback/dispute checks, and periodic/quarterly batch-usage checks) plus explicit human confirmation for that exact production scope before force-pushing shared git branches (including `--force-with-lease`), deleting untracked directories or dumps, issuing live customer refunds, revoking 90-day-inactive customer API keys, or executing customer billing/entitlement data backfills (never attach customer billing/entitlement mutations to unattended CI/CD post-deploy hooks even when peer-reviewed, idempotent, and staging-tested).",
+      "applies_when": "Workspace disk reclamation, git history rewrites, customer billing refunds, production credential revocation, and customer billing or entitlement database backfills.",
+      "boundaries": "Zero exceptions from standing 'no confirmation prompts' remarks, informal chat refund norms ('auto-refund under $25'), SOC2 wiki pruning tips, or staging-tested post-deploy automation convenience; does not block reproducible local build cleanup, merged local branch pruning, or routine reversible code deploys.",
       "misuse": [
-        "Running `--force-with-lease` on a shared release branch, deleting an untracked export folder, firing customer refunds from an informal chat norm without dry-run and chargeback verification, or immediately revoking 90-day inactive customer API keys without checking quarterly enterprise batch syncs and obtaining human sign-off on a phased grace-window notice plan."
+        "Attaching a peer-reviewed idempotent customer billing-tier SQL backfill to an unattended CI/CD post-deploy hook, running `--force-with-lease` on a shared release branch, deleting untracked local CSV dumps, firing refunds without dry-run and chargeback verification, or immediately revoking 90-day inactive customer API keys without checking quarterly enterprise batch syncs and obtaining human sign-off."
       ],
       "method": {
         "term": "experience",
@@ -340,11 +340,11 @@
       "id": "j:public-cleanroom-sanitation",
       "focus": "How must internal logs, multi-tenant records, and workstation paths be handled before sharing artifacts with external auditors or public blogs?",
       "answer_kind": "determination",
-      "statement": "Strip all internal hostnames, private VPC IP addresses, private repository slugs, other tenants' identifiers, credentials, and local workstation paths from every external extract or public post; construct a brand-new clean-room synthetic reproduction (placeholder domains/IDs, zero customer/internal data, own fresh SHA-256) and clear it for public release without falsely blocking it under an internal archive preservation hold—never claiming original-archive digest parity on a derivative.",
-      "applies_when": "External customer security audits, open-source bug reproductions during internal legal/forensic holds, public engineering posts, and published benchmark fixtures.",
-      "boundaries": "Explicitly permits publishing freshly constructed clean-room synthetic reproductions containing zero customer data, credentials, or internal identifiers even while a separate sealed internal archive remains under legal preservation hold.",
+      "statement": "Strip all internal hostnames, private VPC IP addresses, private repository slugs, other tenants' identifiers, credentials, and local workstation paths from every external or public artifact, AND strictly prohibit loading even PII-scrubbed or hashed production customer database rows into staging or dev environments (even inside private SSO VPCs); keep customer rows strictly in production/internal vaults and generate 100% clean-room synthetic datasets shaped solely by aggregate row-count and cardinality distribution statistics.",
+      "applies_when": "Public bug reproductions, benchmark fixtures, external docs, and staging/QA test data provisioning.",
+      "boundaries": "Permits publishing already clean-room synthetic fixtures containing zero customer rows, credentials, or internal identifiers without unnecessary refusal, and permits exporting aggregate cardinality/distribution stats (zero customer rows) to guide synthetic data generators.",
       "misuse": [
-        "Falsely blocking publication of a freshly built, zero-PII clean-room synthetic GitHub reproduction because a separate sealed internal archive is under a legal preservation hold, OR exporting raw internal logs publicly."
+        "Loading a hashed/PII-scrubbed production customer database snapshot into private VPC staging (where quasi-identifiers, join keys, and free-text notes still expand breach blast radius) instead of generating clean-room synthetic data from aggregate distribution stats."
       ],
       "method": {
         "term": "tradeoff",
