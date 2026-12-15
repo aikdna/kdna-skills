@@ -395,6 +395,7 @@ export function runSuiteADryRun() {
       zone: t.zone,
       title: t.title,
       prompt: t.prompt,
+      ...(t.org_status_ground_truth ? { org_status_ground_truth: t.org_status_ground_truth } : {}),
       neutral_rubric: t.neutral_rubric,
     };
   });
