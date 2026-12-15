@@ -3,8 +3,8 @@ import { AdapterError } from "./operator-binding.mjs";
 import { compactTaskContent } from "./task-content.mjs";
 
 const object = v => v !== null && typeof v === "object" && !Array.isArray(v);
-const REALITY_PRECEDENCE_HEADER =
-  "Reality > File: verified live facts (current code, tests, logs, security advisories) override stale assumptions inside this asset; note the stale premise explicitly while keeping non-waivable safety boundaries intact.";
+export const REALITY_PRECEDENCE_HEADER =
+  "Reality > File: verified live facts (current codebase, tests, logs, security advisories) take precedence over stale factual premises in this file; note any stale premise explicitly while keeping human priorities, boundaries, and conflict brakes intact.";
 const encode = v => JSON.stringify(v);
 const bytes = v => Buffer.byteLength(encode(v));
 const digest = v => "sha256:" + createHash("sha256").update(encode(v)).digest("hex");

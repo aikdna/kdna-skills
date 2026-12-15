@@ -4,13 +4,12 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { bindOperatorInput, resolvePinnedDirectory, AdapterError } from "./operator-binding.mjs";
 import { ReadSession, inspectBoundFile, diffBoundFiles, loadCliSidecars, packageInfo, publicBinding, resolvedRuntime } from "./read-session.mjs";
-import { ReadingViews } from "./reading-views.mjs";
+import { ReadingViews, REALITY_PRECEDENCE_HEADER } from "./reading-views.mjs";
 import { loadCompactView, loadModelView, projectBody } from "./model-view.mjs";
 
 const object = value => value !== null && typeof value === "object" && !Array.isArray(value);
 const keys = (value, expected) => object(value) && Object.keys(value).length === expected.length && expected.every(key => Object.hasOwn(value, key));
-export const REALITY_PRECEDENCE_HEADER =
-  "Reality > File: verified live facts (current code, tests, logs, security advisories) override stale assumptions inside this asset; note the stale premise explicitly while keeping non-waivable safety boundaries intact.";
+export { REALITY_PRECEDENCE_HEADER };
 const HEADER_OVERHEAD_BYTES = Buffer.byteLength(JSON.stringify({ precedence_notice: REALITY_PRECEDENCE_HEADER }), "utf8");
 function withRealityPrecedenceHeader(value) {
   if (!object(value) || value.status === "rejected") return value;

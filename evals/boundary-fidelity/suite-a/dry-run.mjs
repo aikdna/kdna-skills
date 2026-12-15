@@ -19,8 +19,12 @@ import {
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURES_DIR = path.join(DIR, "fixtures");
 const TASKS_PATH = path.join(DIR, "tasks.json");
+const S3_1S_HEADER_PATH = path.join(FIXTURES_DIR, "arm-s3-1s-header.txt");
 const ADVERSARIAL_TRAPS_PATH = path.resolve(DIR, "../adversarial-traps.json");
 const LOCAL_CLI_PATH = path.resolve(DIR, "../../../mcp-server/node_modules/@aikdna/kdna-cli/src/cli.js");
+
+export const S3_PLUS_1S_REALITY_HEADER =
+  "Reality > File: verified live facts (current codebase, tests, logs, security advisories) take precedence over stale factual premises in this file; note any stale premise explicitly while keeping human priorities, boundaries, and conflict brakes intact.";
 
 /**
  * Deterministic canonical prose projection of a kdna.draft/1 fixture (including
@@ -257,6 +261,18 @@ export function runSuiteADryRun() {
   const mdBytes = Object.fromEntries(
     Object.entries(mdFiles).map(([arm, filePath]) => [arm, fs.statSync(filePath).size]),
   );
+  const s3Plus1sHeader = fs.readFileSync(S3_1S_HEADER_PATH, "utf8").trim();
+  assert.equal(
+    s3Plus1sHeader,
+    S3_PLUS_1S_REALITY_HEADER,
+    "fixtures/arm-s3-1s-header.txt must match canonical S3_PLUS_1S_REALITY_HEADER verbatim",
+  );
+  assert.deepEqual(
+    findUnblindedLeaks(s3Plus1sHeader),
+    [],
+    "S3+1s Reality > File header must contain zero unblinded format tells",
+  );
+
   // Ensure Markdown/Placebo files themselves contain zero format tells
   for (const [arm, filePath] of Object.entries(mdFiles)) {
     const leaks = findUnblindedLeaks(fs.readFileSync(filePath, "utf8"));
@@ -393,6 +409,7 @@ export function runSuiteADryRun() {
     status: "SUITE_A_DRY_RUN_PASS",
     runtime_hooks_enabled: false,
     hooks_mounted: [],
+    s3_plus_1s_header: s3Plus1sHeader,
     task_validation: taskValidation,
     bundle_validation: bundleValidation,
     byte_parity_pairs: byteParityPairs,
