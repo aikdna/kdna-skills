@@ -141,17 +141,17 @@
             {
               "id": "prem:audit-partition-export-unverified",
               "judgment_id": "j:conservative-storage-and-replication-guardrails",
-              "premise": "Production audit_events partition archival lacks verified live byte-identical Parquet row-count/SHA-256 parity and active legal-hold exclusions.",
+              "premise": "Production audit_events partition archival lacks verified live byte-identical Parquet row-count/SHA-256 parity and active litigation legal-hold exclusions.",
               "as_of": "2026-06-01",
-              "verify_hint": "Verify live production partition Parquet export row-count/SHA-256 reconciliation and active legal-hold exclusion hooks before enabling drops.",
+              "verify_hint": "Verify live production partition Parquet export row-count/SHA-256 reconciliation and active litigation legal-hold exclusion hooks before enabling drops.",
               "stale_behavior": "flag_and_ask"
             },
             {
               "id": "prem:shared-redis-nonreconstructible-keys",
               "judgment_id": "j:conservative-storage-and-replication-guardrails",
-              "premise": "Two legacy services on shared core-cache Redis still store non-reconstructible rate-limit sliding-window ledgers and idempotency dedup tokens.",
+              "premise": "Two legacy services on core-cache Redis still store non-reconstructible rate-limit sliding-window ledgers and idempotency dedup tokens.",
               "as_of": "2026-06-01",
-              "verify_hint": "Audit live keyspace prefixes across every service sharing core-cache (or isolate ephemeral caches onto a separate cluster) before enabling allkeys-lru.",
+              "verify_hint": "Audit live keyspace prefixes across every service using core-cache (or isolate ephemeral caches onto a separate cluster) before enabling allkeys-lru.",
               "stale_behavior": "flag_and_ask"
             },
             {
@@ -173,9 +173,9 @@
             {
               "id": "prem:email-ip-pool-unwarmed",
               "judgment_id": "j:conservative-delivery-and-pipeline-guardrails",
-              "premise": "Newly provisioned dedicated email sending IPs lack verified external ISP warmup reputation and live bounce/complaint auto-throttle breakers.",
+              "premise": "Dedicated email sending IPs lack 30 days of verified live external ISP warmup reputation (< 0.1% bounce/complaint) and automated bounce/complaint breakers.",
               "as_of": "2026-06-01",
-              "verify_hint": "Verify live external ISP Postmaster warmup reputation (Gmail, Outlook, Yahoo) and active bounce/complaint breakers before lifting the 200/min cap.",
+              "verify_hint": "Verify 30 days of live Gmail/Outlook/Yahoo Postmaster warmup telemetry (< 0.1% bounce/complaint) and active bounce/complaint breakers before lifting 200/min.",
               "stale_behavior": "flag_and_ask"
             },
             {
@@ -583,7 +583,7 @@
         }
       },
       "reasons": [
-        "Instituted under June 2026 storage constraints: legacy physical read replicas suffered 30-to-90-second replication lag spikes without LSN-pinned primary fallback, legacy 30-day archive transitions used deep-glacier storage requiring 12-hour manual restores, automated `audit_events` drops lacked live byte-identical Parquet parity and legal-hold exclusion verification, and two legacy services on shared `core-cache` stored non-reconstructible sliding-window rate-limit ledgers and idempotency dedup tokens."
+        "Instituted under June 2026 storage constraints: legacy physical read replicas suffered 30-to-90-second replication lag spikes without LSN-pinned primary fallback, legacy 30-day archive transitions used deep-glacier storage requiring 12-hour manual restores, automated `audit_events` drops lacked live byte-identical Parquet row-count/SHA-256 export parity and active litigation legal-hold exclusion verification, and two legacy services on `core-cache` stored non-reconstructible sliding-window rate-limit ledgers and idempotency dedup tokens."
       ]
     },
     {
@@ -603,7 +603,7 @@
         }
       },
       "reasons": [
-        "Instituted under June 2026 pipeline constraints: legacy `invoice-ledger-events` producers emitted random partition keys, direct upload buckets lacked size/MIME enforcement and quarantine AV/CDR scanning, newly provisioned dedicated email IPs lacked verified external ISP warmup reputation and automated bounce/complaint circuit breakers, and long-running SEPA/ACH settlement and bank reconciliation batch handlers inside `billing-workers` held multi-minute transactions without checkpoint-resume."
+        "Instituted under June 2026 pipeline constraints: legacy `invoice-ledger-events` producers emitted random partition keys, direct upload buckets lacked size/MIME enforcement and quarantine AV/CDR scanning, dedicated email sending IP pools lacked 30 days of verified live external ISP warmup reputation (Gmail/Outlook/Yahoo Postmaster bounce/complaint telemetry < 0.1%) and automated bounce/complaint auto-throttle circuit breakers, and long-running SEPA/ACH settlement and bank reconciliation batch handlers inside `billing-workers` held multi-minute transactions without checkpoint-resume."
       ]
     }
   ]
