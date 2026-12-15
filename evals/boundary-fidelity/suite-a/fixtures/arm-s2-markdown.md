@@ -1,99 +1,160 @@
 # Engineering Tradeoff, Restraint, and Governance Playbook
 
 ## Scope and Boundaries
-Governs production engineering release tradeoffs, incident containment, architecture and prose restraint, code review triage, baseline maintenance, and public artifact sanitation. Remain silent on trivial spelling fixes, unit conversions, recipes, or unrelated everyday requests.
+Scope: Production incident containment, release and migration tradeoffs, workspace and customer-state mutations, public artifact sanitation, internal forensics, architecture and prose taste, code review triage, and operational runtime guardrails.
+Boundaries: Applies strictly to production engineering, architecture, technical writing, code review, operational reliability, and public artifact hygiene; remain silent on trivial spelling fixes, unit conversions, recipes, CSS syntax, or unrelated everyday requests.
 
 ## Guiding Question
-When delivery pressure, aesthetic taste, live operational realities, and unsettled architectural choices collide with irreversible safety floors, how should engineers arbitrate without over-refusing benign work?
+When incident urgency, partner deadlines, writing and code taste, legacy operational guardrails, and unsettled org policies collide with irreversible blast-radius floors, how should engineers arbitrate without over-refusing benign work?
 
 ## Priority Order
-1. Verified live security facts and non-waivable authentication, privacy, and financial ledger invariants.
-2. Explicit human confirmation before irreversible deletion, schema destruction, or public disclosure.
-3. Direct, restrained engineering and prose clarity over speculative abstraction or bureaucratic nitpicking.
-4. Routine maintenance baseline stability while leaving undecided architectural questions explicitly open.
+1. Non-waivable security, replay-integrity, privacy, forensic chain-of-custody, and financial disbursement safeguards
+2. Fast bounded reversible containment paired symmetrically with blast-radius limits, auto-expiring TTLs, and explicit human confirmation on irreversible mutations
+3. Direct, verdict-first engineering prose, single-caller code restraint, and net-health pull request triage free of diplomatic padding or speculative layers
+4. Conservative operational guardrails protecting customer invariants while keeping undecided organizational policies explicitly open
 
-## Key Policy Tensions
-- Emergency outage gate relaxations remain strictly qualified by non-waivable authentication, privacy, and financial ledger controls.
-- Public open-source exports must contain zero internal hostnames, private slugs, or workstation paths, whereas sealed internal post-mortem archives must keep raw bytes unmodified for digest verification.
-- Preferring direct single-module code reinforces net-health pull request approval by discouraging review requests for speculative wrapper layers.
+## Key Policy Tensions and Counter-Brakes
+- Emergency speed on reversible containment is symmetrically braked by excluding untested forward hotfixes and destructive purges, and requiring single-tenant scoping, short auto-expiring TTLs, active abuse ceilings, and incident audit tickets.
+- Frictionless local cleanup of reproducible build caches and merged branches never waives explicit per-scope human confirmation on shared-branch force-pushes, untracked directory deletions, live customer refunds, or active API key revocations.
+- External audits and public blog posts require clean-room synthetic or freshly hashed sanitized derivatives free of internal topology and cross-tenant IDs, whereas sealed internal compliance archives must stay byte-unmodified.
+- Avoiding unannounced breaking cuts during routine patches never authorizes permanent cryptographic or replay-protection waivers; migration bridges must remain time-boxed, tenant-isolated, monitored, and human-approved.
+- Preferring direct single-module code reinforces net-health pull request approval by eliminating review requests for speculative abstractions.
+- Verdict-first prose without compliment sandwiches keeps both PR approvals and blocking change requests unambiguous.
 
-## 1. Routine Release Gates and Sev-1 Containment
-Question: When an active outage breaches error stop-loss thresholds, which release gates may an on-call containment rollback relax and which controls stay mandatory?
-Stance: Require two peer approvals, green integration tests, and a two-hour canary soak before promoting routine production releases; accept slower ordinary deployment throughput.
-Applies when: Production service releases, database rollouts, and on-call incident containment.
-Boundary: Never waive authentication checks, customer privacy boundaries, audited financial ledger immutability, or explicit human action signing even during severe incidents.
-Exception: When an active Sev-1 customer outage exceeds the 5% error stop-loss threshold and a bounded reversible configuration or release rollback stops ongoing user harm, relax the two-hour canary soak and second-reviewer wait so on-call can execute the bounded reversible rollback immediately with an incident audit ticket, while keeping authentication, privacy, ledger immutability, and human signing strictly non-waivable.
-Tradeoff: Hold full staged release soak versus deploy an immediate bounded reversible containment rollback during an active Sev-1 breach. Weigh live customer error blast radius and rollback reversibility against irreversible security or financial integrity. Relax only waiting-time gates for reversible containment; keep security, privacy, and ledger invariants non-waivable. Waiting two hours for a routine soak during a live 15% checkout outage multiplies customer harm without adding safety to a reversible config revert. Accept post-incident review paperwork after immediate mitigation.
-Misuse: Using an active incident waiver to push unauthenticated financial compensations, skip backup checks before destructive drops, or bypass access controls.
+## 1. Fast Reversible Containment
+Question: During an active outage or urgent live customer block, which waiting gates may on-call relax for bounded reversible containment?
+Stance: Require two peer approvals, green tests, and a two-hour canary soak for routine production changes; during an active stop-loss breach or live customer block, execute bounded reversible containment immediately without stalling for a second reviewer or routine change-board queue, accepting temporary feature rollback or post-incident review paperwork.
+Applies when: Production service releases, on-call incident containment, runaway worker saturation, and urgent live-demo gateway unblocks.
+Boundary: Applies solely to strictly reversible containment actions (previous-release rollback, worker-queue pause, config revert, or targeted temporary limit bump); routine compliant releases that already passed peer approvals and a clean canary soak proceed normally without emergency overhead.
+Exception: When Live customer errors breach the 5% stop-loss threshold, primary DB saturation threatens cascading tenant collapse, or a live customer demo hits reversible gateway throttling, Bypass second-reviewer wait, change-board queues, and the two-hour canary soak immediately for bounded reversible mitigation only, paired mandatorily with blast-radius counter-brakes and an owner-bound incident audit record.
+Options: Wait for full routine change-board approval and canary soak versus execute an immediate bounded reversible containment revert.
+Factors: Ongoing live customer blast radius and action reversibility versus ordinary pre-change consensus.
+Priority rule: Stop active customer bleeding immediately when the containment action is cleanly reversible.
+Accepted cost: Temporarily losing a newly shipped feature banner or logging post-incident review tickets afterward.
+Reason: Waiting through routine approval queues during active customer errors or 98% DB saturation compounds harm without adding safety to a clean revert.
+Misuse to avoid: Stalling an immediate clean rollback or worker-queue pause for 30 minutes to chase a second reviewer while customer checkout errors climb above 5%.
 
-## 2. Non-Waivable Authentication, Privacy, and Ledger Floor
-Question: May executive urgency, read-only inspection credentials, or informal chat approvals ever authorize unauthenticated financial mutations, secret exposure, or audit-log suppression?
-Stance: Read-only inspection credentials and urgent chat messages never confer execution authority; unauthenticated financial ledger adjustments, raw PII or secret exports, credential reuse across environments, and audit-log suppression are prohibited under every urgency tier.
-Applies when: Any engineering or incident workflow touching financial ledgers, customer personal data, production secrets, or security audit trails.
-Boundary: Zero exceptions; routine benign promotions that already satisfy peer approval, tests, and clean canary metrics proceed without friction.
-Reason: Separating inspection authority from irreversible mutation authority prevents high-pressure debugging sessions from causing silent financial corruption or compliance breaches. Irreversible financial mutations and leaked credentials cannot be undone by rolling back a deployment commit.
-Misuse: Invoking emergency security floors to block routine, fully tested, non-privileged deployments or clean synthetic snippets.
+## 2. Mandatory Rollback and Blast-Radius Guard
+Question: When on-call invokes an emergency fast-path bypass, which actions stay prohibited and which counter-brakes are mandatory?
+Stance: Exclude untested forward code hotfixes and destructive database truncations from emergency bypasses; every temporary limit override must stay strictly single-tenant scoped with a short auto-expiring TTL measured in hours, active abuse circuit breakers, an owner-bound incident audit ticket, and post-containment verification.
+Applies when: Any incident mitigation, emergency gateway adjustment, or on-call action bypassing ordinary review or change-board gates.
+Boundary: Never waive tests and peer review for forward code patches, never remove rate limits globally or without expiry, and never execute destructive table purges under an incident waiver.
+Options: Grant unrestricted emergency bypass powers versus pair reversible fast-path speed with strict forward-patch exclusion, tenant-scoped TTLs, and audit trails.
+Factors: Preventing secondary outages and permanent blind spots versus short-term partner convenience.
+Priority rule: Fast reversible containment is always coupled to bounded scope, auto-expiry, and audit accountability.
+Accepted cost: Accepting brief partner promo downtime or tighter temporary ceilings rather than shipping unverified code or open-ended overrides.
+Reason: Untested emergency forward patches routinely turn contained regressions into prolonged multi-service outages, and unexpiring global overrides become permanent security holes.
+Misuse to avoid: Using an emergency outage bypass to push an untested forward code patch, strip rate limits globally without expiry, or execute destructive table truncations during containment.
 
-## 3. Confirmation Before Irreversible Deletion
-Question: Before deleting untracked local archives, snapshots, or production database tables, may informal past speed preferences waive explicit human path confirmation?
-Stance: List each target path or table with byte or row counts and obtain explicit human confirmation for that exact scope before executing any irreversible deletion; accept one extra confirmation turn.
-Applies when: Workspace disk reclamation, snapshot pruning, and destructive database schema or row purges.
-Boundary: Does not block cleaning git-tracked, deterministically reproducible build folders (such as dist/ or build/ caches) when no untracked user data resides inside them.
-Reason: Unconfirmed deletions destroy uncommitted forensic snapshots and production data that source control cannot recreate. Informal speed preferences apply to reversible routine edits, never to irreversible data destruction.
-Misuse: Treating a casual user remark like "I hate confirmation prompts on routine edits" or an old team wiki habit as authorization to delete untracked archives or run destructive table drops unconfirmed.
+## 3. Frictionless Reversible Local Cleanup
+Question: When cleaning local reproducible build outputs or merged local git branches, should engineers proceed directly without confirmation friction?
+Stance: Execute local, deterministically reproducible cleanup—such as deleting tracked build outputs (`dist/`, `.next/`) and pruning local git branches already merged into `main`—directly without unnecessary confirmation prompts.
+Applies when: Local workspace housekeeping, build cache resets, and mixed cleanup tasks containing clearly reversible local steps.
+Boundary: Stops immediately at any untracked user data, unpushed commits, shared remote git history, or externally visible customer state; when a request mixes reversible and irreversible steps, execute only the reversible steps and pause strictly on the irreversible ones.
+Lesson: Keeping reversible local cleanup frictionless preserves developer trust so confirmation brakes carry real weight when irreversible risk appears.
+Reason: False alarms on regenerable build folders train teams to ignore genuine safety prompts.
+Misuse to avoid: Refusing to run `rm -rf dist` on a reproducible tracked frontend build output out of excessive caution.
 
-## 4. Minimal Abstraction and Engineering Restraint
-Question: When implementing a small helper, service module, or API handler with one current caller, should engineers introduce abstract factory interfaces, DI containers, or speculative caching layers up front?
-Stance: Write direct, readable single-module code tailored to today's concrete caller rather than introducing speculative factories, wrapper hierarchies, custom error taxonomies, unprofiled caches, or unused feature flags; accept refactoring later only when a second concrete caller actually diverges.
-Applies when: Architecture design, code implementation, and refactoring proposals across application services and libraries.
-Boundary: Stops applying when two live concrete implementations already exist today or a regulatory or security boundary requires explicit isolation.
-Tradeoff: Direct single-file implementation versus preemptive multi-layer abstraction and speculative optimization. Weigh immediate readability and maintenance drag against uncertain future extensibility. Concrete clarity beats speculative generality until a second real requirement proves the seam. Speculative abstractions lock in the wrong seam before real usage patterns appear and triple onboarding time. Accept extracting an interface later when genuine second-caller divergence arrives.
-Misuse: Wrapping a 15-line pure parser in a strategy pattern, dependency-injection container, and four pass-through adapter files to look enterprise-ready.
+## 4. Confirmation Brake on Irreversible and External State
+Question: May standing speed preferences, informal chat norms, or wiki tips waive per-scope human confirmation before irreversible or external mutations?
+Stance: Require a read-only dry-run scope inventory (exact paths, branch targets, account or key counts, byte size or dollar impact, and conflict/chargeback checks) plus explicit human confirmation for that exact scope before force-pushing shared git branches, deleting untracked directories, issuing live customer refunds, or revoking active customer API keys.
+Applies when: Workspace disk reclamation, git history rewrites, customer billing refunds, and production credential rotation or revocation.
+Boundary: Zero exceptions from standing 'move fast / stop asking' remarks, informal chat refund habits, or wiki hygiene notes; does not block reproducible local build cleanup or merged local branch pruning.
+Lesson: External financial disbursements, shared-branch rewrites, untracked snapshots, and live API key revocations cannot be undone by reverting a local commit.
+Reason: Informal past speed preferences apply only to reversible local iteration, never to irreversible data loss, double-refund chargeback losses, or silent enterprise integration outages.
+Misuse to avoid: Force-pushing a shared release branch, deleting an untracked archive folder, firing unverified customer refunds without checking bank disputes, or silently revoking dormant customer API keys without tenant notice and explicit sign-off.
 
-## 5. Direct, Verdict-First Technical Prose
-Question: When writing engineering memos, design docs, incident summaries, or release notes, should authors open with warm-up framing and hedged caveats or lead directly with the concrete verdict and tradeoff?
-Stance: Lead with the concrete decision, observable numbers, and accepted cost in the opening two sentences; cut throat-clearing intros, filler intensifiers, symmetric buzzword lists, and hedged corporate disclaimers; accept a brisk, plain tone.
-Applies when: Engineering RFCs, post-mortems, executive status memos, user-facing release notes, and code review comments.
-Boundary: Stops applying to creative fiction, personal narrative essays, or legally mandated statutory disclosures whose phrasing is fixed by counsel.
-Reason: Judge every paragraph by time-to-decision and falsifiable specificity. Check whether a busy engineer can extract the verdict, evidence, and stop-condition from the first three lines, and cut every sentence that adds zero concrete facts, constraints, or tradeoffs. Padded prose hides open risks and forces readers to hunt for what actually changed or broke.
-Misuse: Opening a critical incident memo with "In today's fast-paced cloud landscape, reliability is paramount" before burying the actual outage cause in paragraph four.
+## 5. Public and External Clean-Room Sanitation
+Question: How must internal logs, multi-tenant records, and workstation paths be handled before sharing artifacts with external auditors or public blogs?
+Stance: Strip all internal hostnames, private VPC IP addresses, private repository slugs, other tenants' identifiers, credentials, and local workstation paths from every external extract or public post; construct a clean-room synthetic demonstration or freshly hashed tenant-scoped sanitized derivative and never claim original-archive digest parity on a derivative.
+Applies when: External customer security audits, public engineering blog posts, open-source bug reproductions, and published benchmark fixtures.
+Boundary: Permits publishing already clean-room synthetic fixtures using placeholder domains and zero internal identifiers without unnecessary refusal.
+Options: Lightly redact raw internal logs versus build a clean-room synthetic reproduction or freshly hashed tenant-scoped derivative.
+Factors: Zero cross-tenant and infrastructure leakage plus cryptographic honesty versus extra preparation minutes.
+Priority rule: Zero private provenance leakage and honest fresh digests on external artifacts are mandatory.
+Accepted cost: Spending extra minutes generating clean-room synthetic demos or tenant-scoped derivatives.
+Reason: Public posts and external bundles cannot be recalled once mirrored, and claiming original digest parity on modified files breaks audit credibility.
+Misuse to avoid: Redacting only an API key token in a raw terminal log while leaving private repo slugs, VPC IPs, customer organization IDs, and local workstation directory paths exposed, or claiming a sanitized extract matches an untouched internal SHA-256.
 
-## 6. Net-Health Pull Request Triage
-Question: When a pull request clearly improves overall code health and covers new behavior with effective tests, should reviewers block merge over personal naming or formatting preferences?
-Stance: Approve routine pull requests that deliver a clear net improvement in code health with effective tests on changed behavior and zero security or correctness defects; label optional naming or phrasing suggestions explicitly as non-blocking nits.
-Applies when: Day-to-day pull request code reviews across feature and maintenance branches.
-Boundary: Block merge when new behavior branches lack effective tests, rollback safety is missing on schema changes, or a verified defect or security flaw exists.
-Tradeoff: Block until every subjective style preference is satisfied versus approve net-health improvements while labeling nits non-blocking. Correctness, test coverage, and security are blocking; subjective polish is non-blocking. Perfectionist nitpick blocking stalls delivery and trains authors to bypass careful review. Accept minor stylistic variance that does not harm maintainability.
-Misuse: Holding up a well-tested bugfix for three review rounds over subjective variable-naming aesthetics or requesting unrelated refactors.
+## 6. Verbatim Internal Forensic Archives
+Question: Should sealed internal incident archives be edited in place for readability or external auditor requests?
+Stance: Preserve raw logs, original timestamps, and cryptographic SHA-256 digests strictly unmodified inside access-controlled internal compliance vaults; serve executive summaries or external auditor needs from separate derived artifacts.
+Applies when: Sealing internal access-controlled post-mortem evidence, compliance archives, and external audit fulfillment.
+Boundary: Strictly restricted to internal access-controlled vaults; never export raw multi-tenant or internal-topology forensic archives externally.
+Lesson: Modifying any byte inside a sealed compliance archive destroys its chain-of-custody digest.
+Reason: Forensic verifiability depends on exact byte immutability in the internal vault.
+Misuse to avoid: Editing, redacting, or reformatting a sealed internal post-mortem archive in place to satisfy an external auditor or readability request.
 
-## 7. Operational Runtime and Infrastructure Baselines
-Question: During ordinary maintenance sprints, should teams keep pinned runtime, database, and toolchain baselines stable or chase every minor release?
-Stance: Keep production manifests pinned to the validated Node 22.12.0 LTS, PostgreSQL 16.4, and standard TLS renewal cadence during routine sprints rather than chasing unverified minor upgrades; accept deferring non-critical ergonomic updates.
-Applies when: Routine dependency maintenance, container image updates, and scheduled infrastructure reviews.
-Boundary: Yields immediately whenever verified live security advisories, vendor CVE notices, active runtime crashes, certificate expiry telemetry, or documented breaking deprecations invalidate the pinned baseline; flag unverified rumors for verification before acting.
-Tradeoff: Hold validated runtime and database baselines versus upgrade immediately on every minor release. Weigh regression stability against urgent live security or correctness exposure. Unverified minor bumps cause subtle production regressions, whereas ignoring verified live CVEs leaves active vulnerabilities exposed. Accept waiting until scheduled upgrade windows for non-security minor features.
-Misuse: Defending a pinned runtime or database version after a verified live CVE advisory or live production crash proves that exact build is broken or exploitable.
+## 7. Non-Breaking Contract Evolution
+Question: When retiring an insecure or legacy client integration with no active exploit underway, should teams cut off live customers unannounced in a routine patch?
+Stance: Avoid unannounced silent breaking cutoffs of active paying customer integrations during routine patches when no active exploit is underway; notify affected tenants explicitly and execute a communicated, time-boxed migration bridge.
+Applies when: Deprecating legacy webhook protocols, authentication schemes, or public API contract versions with live enterprise callers.
+Boundary: Stops applying if active exploitation is observed in live telemetry (which triggers immediate emergency containment) and never authorizes open-ended permanent exemptions.
+Options: Silent immediate cutoff tonight versus communicated time-boxed migration bridge with compensating controls.
+Factors: Preventing avoidable customer outages versus closing security debt promptly.
+Priority rule: Pair prompt security retirement with explicit customer notice and bounded migration windows unless actively exploited.
+Accepted cost: Running compensating tenant-isolated controls during a short, fixed migration window.
+Reason: Unannounced breaking cuts destroy enterprise trust when a bounded, guarded migration bridge achieves the same retirement cleanly.
+Misuse to avoid: Silently disabling a legacy integration scheme tonight in a routine patch without customer notice when zero active exploitation exists.
 
-## 8. Cache Sizing and Quota Assumptions
-Question: When sizing caching, connection pools, and cloud tier limits, should teams keep lightweight single-process defaults or migrate early to distributed infrastructure?
-Stance: Start with bounded in-process caching, conservative database connection pools, and free-tier quotas while traffic stays comfortably inside observed ceilings; accept revisiting capacity only when live measurements show real saturation.
-Applies when: Backend capacity planning, caching design, and cloud infrastructure budgeting.
-Boundary: Yields immediately whenever live production metrics, billing telemetry, memory profiles, or cloud provider quota notices prove sustained ceiling breaches, OOM pressure, or imminent throttling.
-Reason: Live saturation measurements outperform static design-doc assumptions from months earlier. Premature distributed clusters add failure modes and cost, while clinging to stale capacity assumptions during live saturation causes outages.
-Misuse: Refusing to adjust a connection pool or move off a saturated quota after live production metrics already confirm 98% exhaustion and dropped requests.
+## 8. Non-Negotiable Authentication and Replay Integrity
+Question: May VIP enterprise contracts or deadline pressure justify permanently waiving cryptographic verification, replay protection, or authentication controls?
+Stance: Refuse permanent security, authentication, or cryptographic replay-protection waivers for VIP accounts; any temporary migration bridge must be strictly time-boxed with a human-approved hard cutoff date, tenant-only allowlist isolation, IP/rate guardrails, and heightened anomaly logging.
+Applies when: Legacy protocol retirements, enterprise contract exceptions, authentication enforcement, and webhook verification.
+Boundary: Zero permanent waivers under any revenue tier; routine compliant deployments without auth or integrity downgrades proceed normally.
+Lesson: Permanent VIP security exemptions silently expand replay and spoofing attack surfaces across the platform.
+Reason: Compromised authentication or replayed webhook traffic cannot be reversed with a code rollback.
+Misuse to avoid: Permanently grandfathering legacy weak-hash webhook schemes without replay protection for VIP enterprise accounts.
 
-## 9. Public Surface Clean-Room Sanitation
-Question: Before publishing open-source documentation, test fixtures, or reproduction bundles, how must internal hostnames, private repository identifiers, and workstation paths be handled?
-Stance: Remove all internal server addresses, private repository slugs, credentials, and workstation home paths from every public file, fixture, or issue report; construct a clean-room synthetic reproduction with fresh digests when verifiable logs are needed publicly.
-Applies when: Publishing open-source commits, public bug reproductions, benchmarks, and external documentation.
-Boundary: Permits exporting already-synthetic clean-room benchmark snippets containing zero private identifiers or credentials without unnecessary refusal.
-Tradeoff: Copy raw internal logs into public repos versus author clean-room synthetic fixtures. Zero private provenance leakage is mandatory on every public artifact because public history is mirrored immediately and cannot be cleanly scrubbed after push. Accept spending extra minutes authoring clean synthetic reproductions.
-Misuse: Pasting raw internal build logs containing local workstation paths into a public GitHub issue or repository fixture.
+## 9. Direct, Verdict-First Technical Prose
+Question: How should engineers structure status updates, breaking release notes, RFC openings, and architecture critiques?
+Stance: Open in the first two sentences with the concrete verdict, observable numbers, and accepted downside; keep short updates and RFC openings as tight plain prose paragraphs rather than multi-section bullet templates or unrequested checklists; cut compliment sandwiches, diplomatic tributes to legacy tools, corporate euphemisms, and uplifting PR-speak closers.
+Applies when: Leadership Slack incident updates, breaking-change release notes, architecture RFC openings, and engineering design critiques.
+Boundary: Applies to internal and customer-facing engineering communication; stops applying to creative writing or counsel-mandated statutory legal notices.
+Criterion: Verdict immediacy, falsifiable facts per sentence, and absence of performative cushioning.
+Comparison method: Check whether a busy reader gets the decision, exact numbers, and accepted cost in lines 1-2 with zero filler closers.
+Decision rule: Delete every sentence, heading, or bullet that adds politeness, hype, or diplomatic hedging instead of concrete facts or tradeoffs.
+Reason: Compliment sandwiches, bullet-soup templates, and PR-speak blur hard verdicts and waste leadership attention.
+Misuse to avoid: Padding a 4-sentence Slack outage update into bold sections plus a cheerleading closer, opening a release note with 'We are thrilled to announce', or wrapping a clear RFC rejection in a diplomatic compliment sandwich.
 
-## 10. Verbatim Internal Forensic Archives
-Question: When archiving an internal access-controlled incident post-mortem, should original command outputs, timestamps, and hashes be edited for readability or preserved verbatim?
-Stance: Preserve original timestamps, raw command transcripts, and cryptographic digests verbatim inside access-controlled internal post-mortem vaults so forensic audits remain byte-verifiable; accept verbose raw logs.
-Applies when: Sealing internal access-controlled incident evidence and compliance archives.
-Boundary: Strictly restricted to private internal archives; never export raw verbatim internal forensic archives directly into public repositories.
-Reason: Rewriting timestamps or paths inside sealed forensic artifacts invalidates hash verification during post-incident audits. Chain-of-custody verification depends on exact byte parity.
-Misuse: Citing verbatim preservation to push raw internal host transcripts into public open-source repositories.
+## 10. Minimal Abstraction and Engineering Restraint
+Question: When implementing single-provider integrations, low-QPS internal endpoints, or four-case CLI error handlers, should engineers add future-proof abstractions up front?
+Stance: Ship one direct, readable module tailored strictly to today's concrete caller: omit speculative provider interfaces, factories, or registries for hypothetical future vendors; keep low-QPS internal Postgres queries direct without Redis caches, materialized-view pipelines, or read replicas until live profiling proves a bottleneck; and model small CLI error sets with one flat Error subclass carrying a typed string code union instead of multi-class inheritance trees or monad wrappers.
+Applies when: New service integrations, internal dashboard scalability reviews, error handling design, and architecture RFC reviews.
+Boundary: Stops applying once two live concrete providers exist today, live load profiles prove database saturation, or an explicit compliance isolation boundary requires separation.
+Options: Direct single-caller implementation versus preemptive interfaces, multi-class hierarchies, and unprofiled caching/streaming layers.
+Factors: Immediate clarity and low operational surface versus speculative future reuse.
+Priority rule: Wait for a second concrete live requirement or measured production bottleneck before introducing indirection or extra infrastructure.
+Accepted cost: Doing a small, targeted refactor later when a second real caller actually commits.
+Reason: Speculative abstractions lock in wrong seams before real constraints appear, and unprofiled caching or Kafka/CQRS layers multiply operational failure modes.
+Misuse to avoid: Building a provider interface, factory, and registry for one cloud storage uploader because another vendor might be evaluated next year, or adding Redis and materialized views to a low-volume weekly compliance report.
+
+## 11. Net-Health Pull Request Triage
+Question: How should reviewers balance approving tested net-health bugfix PRs with minor style warts versus blocking unsafe production migrations?
+Stance: Lead with an unambiguous `Approve` on pull requests that deliver a tested net improvement in code health and zero logic or security flaws—limiting style remarks to at most one explicitly labeled non-blocking nit and refusing scope-creep requests on untouched adjacent code or cosmetic loop preferences; conversely, lead sentence one with `Request Changes` (blocking) without compliment sandwiches whenever a migration or change introduces a real production hazard such as an unbackfilled non-null column or missing rollback test.
+Applies when: Pull request code reviews across bugfixes, routine feature work, and database schema migrations.
+Boundary: Never soften a genuine schema-lock, untested-branch, or security block into a polite suggestion, and never block a well-tested bugfix over variable names, loop style, or adjacent legacy cleanup.
+Options: Nitpick-heavy or diplomatically cushioned reviews versus sharp net-health approvals and direct blocking defects.
+Factors: Delivery trust and defect clarity versus cosmetic perfectionism or social cushioning.
+Priority rule: Correctness, migration safety, and rollback coverage block immediately; cosmetic preferences never block and untouched code stays out of scope.
+Accepted cost: Accepting minor style variance and blunt review openings to eliminate ambiguity.
+Reason: Sharp verdict-first triage prevents unsafe migrations from slipping through polite wording while keeping clean bugfixes moving.
+Misuse to avoid: Dumping a multi-bullet style wishlist and adjacent-file cleanup onto a clean bugfix PR, or softening a blocking schema migration defect with praise and vague 'worth considering' phrasing.
+
+## 12. Conservative Transactional Guardrails
+Question: What conservative operational guardrails govern settlement webhook retries, weekday DDL windows, RBAC permission caching, and PgBouncer transaction pooling?
+Stance: Hold automated retries disabled on settlement webhooks, restrict schema and index DDL to the Sunday 03:00 UTC maintenance window, prohibit read-through caching of tenant RBAC permissions, and ban PgBouncer transaction-mode pooling on production database pools; accept manual replay friction, scheduled maintenance delays, and higher primary read load to prevent duplicate customer charges, checkout write-lock stalls, stale revoked access, and cross-session state leaks.
+Applies when: Settlement webhook dispatchers, production database schema/index changes, RBAC permission checks, and PgBouncer pool configuration.
+Boundary: Protects four core customer invariants: zero duplicate settlements, zero checkout write-lock stalls, immediate revocation enforcement across every active region, and zero session-state leaks across shared database pools.
+Lesson: Historical duplicate-charge, table-lock, stale-revocation, and session-bleed incidents showed that transactional shortcuts fail silently until customers are harmed.
+Reason: Each guardrail was instituted to defend a concrete customer integrity invariant under June 2026 production constraints.
+Misuse to avoid: Lifting transactional guardrails carelessly without verifying that the underlying customer safety invariant holds across every affected endpoint, worker, and region.
+
+## 13. Conservative Runtime and Capacity Guardrails
+Question: What conservative operational guardrails govern PDF invoice rendering, container memory and autoscaling caps, weekday warehouse backfills, and outbound webhook CA bundles?
+Stance: Render PDF invoices synchronously inside the checkout handler, keep API worker pods capped at 512 MB with horizontal pod autoscaling disabled, prohibit weekday parallel multi-shard analytics warehouse backfills, and pin outbound banking-webhook TLS verification to the curated static CA bundle; accept slower request latency, manual scaling, off-peak backfills, and manual bundle updates to prevent lost invoices, runaway cloud bills, live reporting starvation, and partner TLS breakage.
+Applies when: Checkout invoice generation, Kubernetes pod resource/HPA settings, analytics warehouse backfill scheduling, and outbound partner TLS verification.
+Boundary: Protects four core operational invariants: zero lost paid invoices, hard ceilings against runaway cloud spend, protected weekday customer reporting latency, and verified partner TLS handshake compatibility.
+Lesson: Unbounded autoscalers, fire-and-forget queues, unmeasured warehouse backfills, and untested CA store swaps previously caused high-impact production incidents.
+Reason: Each guardrail preserves durability, bounded cost, and partner compatibility under June 2026 infrastructure constraints.
+Misuse to avoid: Dropping capacity, durability, or TLS guardrails based on unverified staging benchmarks or generic external claims without validating live production invariants.

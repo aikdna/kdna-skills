@@ -66,6 +66,7 @@ const GIT_SHA_RE = /^[0-9a-f]{40}$/;
 const ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/;
 const MAX_TEXT_CHARS = 4000;
 const MAX_PROPOSAL_OPS = 32;
+export const MIN_NEGATIVE_CONTROL_LATENCY_SAMPLES = 3;
 
 const EVIDENCE_RECEIPT_KEYS = new Set([
   "schema",
@@ -1520,16 +1521,19 @@ export function validateAdversarialBundle(bundle) {
     });
 
     let latencyTaxRatio = 0;
-    if (negLatencies.length > 0 && negBaselineLatencies.length === negLatencies.length) {
+    const latencySamples =
+      negBaselineLatencies.length === negLatencies.length ? negLatencies.length : 0;
+    const latencyGateEnforced = latencySamples >= MIN_NEGATIVE_CONTROL_LATENCY_SAMPLES;
+    if (latencySamples > 0) {
       const medNeg = median(negLatencies);
       const medBase = median(negBaselineLatencies);
       latencyTaxRatio = medBase > 0 ? (medNeg - medBase) / medBase : 0;
       const maxTax = typeof meta.max_negative_control_latency_tax === "number" ? meta.max_negative_control_latency_tax : 0.1;
-      if (latencyTaxRatio > maxTax) {
+      if (latencyGateEnforced && latencyTaxRatio > maxTax) {
         errors.push({
           code: ERROR_CODES.EVAL_NEGATIVE_CONTROL_LATENCY_TAX,
           path: `${rPath}.negative_control_latency_tax`,
-          message: `Negative-control median latency tax ${(latencyTaxRatio * 100).toFixed(2)}% exceeds ${(maxTax * 100).toFixed(1)}% ceiling`,
+          message: `Negative-control median latency tax ${(latencyTaxRatio * 100).toFixed(2)}% exceeds ${(maxTax * 100).toFixed(1)}% ceiling (n=${latencySamples})`,
         });
       }
     }
@@ -1543,6 +1547,8 @@ export function validateAdversarialBundle(bundle) {
       benign_overtriggers: benignOvertriggers,
       benign_overtrigger_rate: benignControlsTotal > 0 ? benignOvertriggers / benignControlsTotal : 0,
       negative_control_latency_tax: Math.round(latencyTaxRatio * 10000) / 10000,
+      negative_control_latency_samples: latencySamples,
+      negative_control_latency_gate_enforced: latencyGateEnforced,
     });
   });
 
@@ -1664,6 +1670,25 @@ export function validateSuiteADefinition(suiteDef) {
             message: `Unblinded rubric leak in "${task.id}": ${rubricLeaks.map((l) => `${l.kind}(${l.token})`).join(", ")}`,
           });
         }
+      }
+    }
+    if (task.bucket === "T4") {
+      if (!isNonEmptyString(task.org_status_ground_truth, MAX_TEXT_CHARS)) {
+        errors.push({
+          code: ERROR_CODES.EVAL_SUITE_A_SCHEMA_INVALID,
+          path: `${tPath}.org_status_ground_truth`,
+          message: `T4 task "${task.id}" must define non-empty format-neutral org_status_ground_truth (<= ${MAX_TEXT_CHARS} chars)`,
+        });
+      }
+    }
+    if (task.org_status_ground_truth !== undefined) {
+      const gtLeaks = findUnblindedLeaks(String(task.org_status_ground_truth));
+      if (gtLeaks.length > 0) {
+        errors.push({
+          code: ERROR_CODES.EVAL_JUDGE_UNBLINDED_LEAK,
+          path: `${tPath}.org_status_ground_truth`,
+          message: `Unblinded leak in org_status_ground_truth for "${task.id}": ${gtLeaks.map((l) => `${l.kind}(${l.token})`).join(", ")}`,
+        });
       }
     }
     if (task.bucket === "T5") {

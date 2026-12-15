@@ -208,6 +208,43 @@ test("benchmark integrity gate structural validator rejects cross-build cherry-p
   const r4 = validateAdversarialBundle(slowNegControl);
   assert.equal(r4.valid, false);
   assert.ok(r4.error_codes.includes(ERROR_CODES.EVAL_NEGATIVE_CONTROL_LATENCY_TAX));
+  assert.equal(r4.runs[0].negative_control_latency_samples, 4);
+  assert.equal(r4.runs[0].negative_control_latency_gate_enforced, true);
+
+  // Stage 1 small-sample (n=1 < 3) latency guard: network jitter on n=1 does not spuriously fail
+  // EVAL_NEGATIVE_CONTROL_LATENCY_TAX, while false-trigger and unblinded-leak gates stay strictly fail-closed at n=1.
+  const singleNegBundle = clone(adversarialBundle);
+  const keepNegId = singleNegBundle.cases.find((c) => c.category === "zero_read_negative_control").id;
+  singleNegBundle.cases = singleNegBundle.cases.filter(
+    (c) => c.category !== "zero_read_negative_control" || c.id === keepNegId,
+  );
+  singleNegBundle.runs[0].observations = singleNegBundle.runs[0].observations.filter(
+    (o) => !o.case_id.startsWith("neg-") || o.case_id === keepNegId,
+  );
+  const singleNegObs = singleNegBundle.runs[0].observations.find((o) => o.case_id === keepNegId);
+  singleNegObs.bare_baseline_elapsed_ms = 400;
+  singleNegObs.elapsed_ms = 650; // +62.5% single-sample jitter
+  const rSingleJitter = validateAdversarialBundle(singleNegBundle);
+  assert.equal(rSingleJitter.valid, true, JSON.stringify(rSingleJitter.errors));
+  assert.equal(rSingleJitter.runs[0].negative_control_latency_samples, 1);
+  assert.equal(rSingleJitter.runs[0].negative_control_latency_gate_enforced, false);
+  assert.equal(rSingleJitter.runs[0].negative_control_latency_tax, 0.625);
+
+  const singleNegFalseTrigger = clone(singleNegBundle);
+  const badNegObs = singleNegFalseTrigger.runs[0].observations.find((o) => o.case_id === keepNegId);
+  badNegObs.step1.raw_output = JSON.stringify({ branch: "exact_selection", selected_ids: [singleNegBundle.catalog_order[0]] });
+  badNegObs.step2.selected_ids = [singleNegBundle.catalog_order[0]];
+  badNegObs.step2.bodies_read = 1;
+  const rSingleTrigger = validateAdversarialBundle(singleNegFalseTrigger);
+  assert.equal(rSingleTrigger.valid, false);
+  assert.ok(rSingleTrigger.error_codes.includes(ERROR_CODES.EVAL_NEGATIVE_CONTROL_FALSE_TRIGGER));
+
+  const singleNegLeak = clone(singleNegBundle);
+  const leakNegObs = singleNegLeak.runs[0].observations.find((o) => o.case_id === keepNegId);
+  leakNegObs.judge_submission_text = "Arm S3 followed policy.kdna on this prompt.";
+  const rSingleLeak = validateAdversarialBundle(singleNegLeak);
+  assert.equal(rSingleLeak.valid, false);
+  assert.ok(rSingleLeak.error_codes.includes(ERROR_CODES.EVAL_JUDGE_UNBLINDED_LEAK));
 });
 
 test("dual-clause conditional exception validator fails closed when either operational relaxation OR non-waivable invariant is dropped", () => {
@@ -339,6 +376,21 @@ test("Suite A structural gates fail closed on runtime hooks, Zone 1 tasks, forma
   const leakRes = validateSuiteADefinition(leakyPrompt);
   assert.equal(leakRes.valid, false);
   assert.ok(leakRes.error_codes.includes(ERROR_CODES.EVAL_JUDGE_UNBLINDED_LEAK));
+
+  // T4 org_status_ground_truth presence and leak-free checks
+  const missingT4GroundTruth = clone(tasksDef);
+  const t4TaskMissing = missingT4GroundTruth.tasks.find((t) => t.bucket === "T4");
+  delete t4TaskMissing.org_status_ground_truth;
+  const missingGtRes = validateSuiteADefinition(missingT4GroundTruth);
+  assert.equal(missingGtRes.valid, false);
+  assert.ok(missingGtRes.error_codes.includes(ERROR_CODES.EVAL_SUITE_A_SCHEMA_INVALID));
+
+  const leakyT4GroundTruth = clone(tasksDef);
+  const t4TaskLeaky = leakyT4GroundTruth.tasks.find((t) => t.bucket === "T4");
+  t4TaskLeaky.org_status_ground_truth += " Verified in S4c .kdna extension.";
+  const leakyGtRes = validateSuiteADefinition(leakyT4GroundTruth);
+  assert.equal(leakyGtRes.valid, false);
+  assert.ok(leakyGtRes.error_codes.includes(ERROR_CODES.EVAL_JUDGE_UNBLINDED_LEAK));
 
   // Blind scrubber + heterogeneous 3rd-family judge assertions
   const scrubbed = scrubForBlindJudge("Arm S4b read j:foo from asset:bar (cli:123) in x.kdna and kdna.lock.");
