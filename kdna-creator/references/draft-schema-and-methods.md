@@ -11,7 +11,7 @@ The compiler owns all synthetic Core IDs, `{term}` / `{state, value}` wrappers, 
 | Field | Required | Shape & Compiler Behavior (`0.47.7`) |
 | --- | --- | --- |
 | `format` | Yes | Exact string `"kdna.draft/1"`. |
-| `asset` | Yes | `{ id, type, title, summary, description?, keywords?, language, version, license?, extensions? }`. `asset.type` must be one of `"domain"`, `"cluster"`, `"tool"`, `"sample"`, `"fixture"`, `"bundle"`. Bump `asset.version` on every revision. Optional `asset.extensions[]` carries top-level `critical: false` extension objects (`{ id, critical: false, definition, value }`, depth `<= 16`, total normalized UTF-8 `<= 256 KiB`). |
+| `asset` | Yes | `{ id, type, title, summary, description?, keywords?, language, version, license? }`. `asset.type` must be one of `"domain"`, `"cluster"`, `"tool"`, `"sample"`, `"fixture"`, `"bundle"`. Bump `asset.version` on every revision. |
 | `scope` | Yes | Asset-level applicability statement (avoid single-word catch-alls like `"all"`). |
 | `actors` | Yes | Non-empty array of `{ id, name, kind? }` (`kind` defaults to `"person"`; valid values: `"person"`, `"organization"`, `"collective"`, `"anonymous"`, `"asset_native"`, `"agent"`). |
 | `creator` | Optional | Actor ID string (referencing `actors[]`) OR `{ id?, name, kind?, statement? }`. Defaults to `actors[0]`. Compiler emits **both** `manifest.creator` AND `payload.attributions` (`role: "creator"`), ensuring `KDNA Reader v0.3.9` displays the creator name (preserving historical `KDNA Reader v0.3.4` compatibility). When `sources` are present, include a clear `statement` separating the compiler/holder from cited original sources. |

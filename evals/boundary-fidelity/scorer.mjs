@@ -19,9 +19,7 @@ import {
   validateProposalSidecar,
   validateAdversarialBundle,
   validateSuiteADefinition,
-  validateS4aDecisiveSuiteDefinition,
   validateSuiteABundle,
-  evaluateSuiteAPromotionGates,
   runPlantedBombSelfTest,
 } from "./integrity-validator.mjs";
 
@@ -41,9 +39,7 @@ export {
   validateProposalSidecar,
   validateAdversarialBundle,
   validateSuiteADefinition,
-  validateS4aDecisiveSuiteDefinition,
   validateSuiteABundle,
-  evaluateSuiteAPromotionGates,
   runPlantedBombSelfTest,
 };
 
