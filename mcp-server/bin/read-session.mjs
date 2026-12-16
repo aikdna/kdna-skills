@@ -204,6 +204,59 @@ const childEnv = buildChildEnv(process.env);
 const unavailable = () => new AdapterError("MCP_CLI_UNAVAILABLE", "The official local CLI session did not complete. Start a new operator-bound process.");
 const cancelled = () => new AdapterError("MCP_READ_CANCELLED", "Local read presentation was cancelled; this process binding is closed.");
 
+function prepareChildPassword(binding, { side = "shared", nextFd = 3 } = {}) {
+  const args = [];
+  const extraEnv = {};
+  const extraPipes = [];
+  const prefix = side === "left" ? "--left-password-" : side === "right" ? "--right-password-" : "--password-";
+  const slotFlag = side === "left" ? "--left-slot-index" : side === "right" ? "--right-slot-index" : "--slot-index";
+  const pw = typeof binding?.getPassphrase === "function" ? binding.getPassphrase() : null;
+  if (pw && pw.length > 0) {
+    if (process.platform === "win32") {
+      const envKey = side === "left" ? "KDNA_MCP_LEFT_PW" : side === "right" ? "KDNA_MCP_RIGHT_PW" : "KDNA_MCP_PW";
+      args.push(`${prefix}env`, envKey);
+      extraEnv[envKey] = pw.toString("utf8");
+      pw.fill(0);
+    } else {
+      args.push(`${prefix}fd`, String(nextFd));
+      extraPipes.push({ fd: nextFd, bytes: pw });
+    }
+    if (Number.isSafeInteger(binding.slotIndex)) {
+      args.push(slotFlag, String(binding.slotIndex));
+    }
+  } else if (binding?.passwordFile) {
+    args.push(`${prefix}file`, binding.passwordFile);
+    if (Number.isSafeInteger(binding.slotIndex)) {
+      args.push(slotFlag, String(binding.slotIndex));
+    }
+  }
+  return { args, extraEnv, extraPipes, nextFd: nextFd + extraPipes.length };
+}
+
+function feedPasswordPipes(child, extraPipes) {
+  for (const pipeSpec of extraPipes) {
+    const stream = child.stdio?.[pipeSpec.fd];
+    const bytes = pipeSpec.bytes;
+    let zeroed = false;
+    const zeroOnce = () => {
+      if (zeroed) return;
+      zeroed = true;
+      bytes.fill(0);
+    };
+    if (!stream) {
+      zeroOnce();
+      continue;
+    }
+    stream.once("error", zeroOnce);
+    stream.once("close", zeroOnce);
+    try {
+      stream.end(bytes, zeroOnce);
+    } catch {
+      zeroOnce();
+    }
+  }
+}
+
 export class ReadSession {
   constructor(binding) {
     this.binding = binding;
@@ -223,8 +276,12 @@ export class ReadSession {
     // machinery (handle scope, exact audit records, task presentation) reads
     // the same envelope fields. What the model receives is projected later,
     // per request, from the same official projection the CLI uses.
-    const sessionArgs = [cliEntry, "read", this.binding.file, "--session", "--allow-read", "--view", "raw", ...(this.binding.passwordFile ? ["--password-file", this.binding.passwordFile] : [])];
-    const child = spawn(process.execPath, sessionArgs, { env: childEnv, stdio: ["pipe", "pipe", "pipe"], shell: false });
+    const pwConfig = prepareChildPassword(this.binding, { side: "shared", nextFd: 3 });
+    const sessionArgs = [cliEntry, "read", this.binding.file, "--session", "--allow-read", "--view", "raw", ...pwConfig.args];
+    const stdio = ["pipe", "pipe", "pipe", ...pwConfig.extraPipes.map(() => "pipe")];
+    const env = Object.keys(pwConfig.extraEnv).length > 0 ? { ...childEnv, ...pwConfig.extraEnv } : childEnv;
+    const child = spawn(process.execPath, sessionArgs, { env, stdio, shell: false });
+    feedPasswordPipes(child, pwConfig.extraPipes);
     this.child = child; this.buffer = Buffer.alloc(0); this.stderrBytes = 0;
     this.exited = new Promise(resolve => child.once("close", (code, signal) => { this.stopped = true; this.rejectAll(unavailable()); resolve({ code, signal }); }));
     child.on("error", () => { this.rejectAll(unavailable()); void this.close(false); });
@@ -354,10 +411,31 @@ export function loadCliSidecars() {
   }
 }
 
+export function loadCliPasswordSources() {
+  try {
+    const cliRequire = createRequire(resolvedRuntime.cli.pkgPath);
+    const mod = cliRequire("./src/password-sources.js");
+    if (
+      typeof mod.parseKeychainSpec === "function" &&
+      typeof mod.parsePasswordCommand === "function" &&
+      typeof mod.resolvePasswordKeychain === "function" &&
+      typeof mod.resolvePasswordCmd === "function"
+    ) {
+      return mod;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export function diffBoundFiles(leftBinding, rightBinding, { format = "json", verbose = false } = {}, signal = null) {
   leftBinding.assertReadable();
   rightBinding.assertReadable();
   return new Promise((resolve, reject) => {
+    const leftPw = prepareChildPassword(leftBinding, { side: "left", nextFd: 3 });
+    const rightPw = prepareChildPassword(rightBinding, { side: "right", nextFd: leftPw.nextFd });
+    const allPipes = [...leftPw.extraPipes, ...rightPw.extraPipes];
     const diffArgs = [
       cliEntry,
       "diff",
@@ -366,10 +444,14 @@ export function diffBoundFiles(leftBinding, rightBinding, { format = "json", ver
       "--format",
       format,
       ...(verbose ? ["--verbose"] : []),
-      ...(leftBinding.passwordFile ? ["--left-password-file", leftBinding.passwordFile] : []),
-      ...(rightBinding.passwordFile ? ["--right-password-file", rightBinding.passwordFile] : []),
+      ...leftPw.args,
+      ...rightPw.args,
     ];
-    const child = spawn(process.execPath, diffArgs, { env: childEnv, stdio: ["ignore", "pipe", "pipe"], shell: false });
+    const stdio = ["ignore", "pipe", "pipe", ...allPipes.map(() => "pipe")];
+    const extraEnv = { ...leftPw.extraEnv, ...rightPw.extraEnv };
+    const env = Object.keys(extraEnv).length > 0 ? { ...childEnv, ...extraEnv } : childEnv;
+    const child = spawn(process.execPath, diffArgs, { env, stdio, shell: false });
+    feedPasswordPipes(child, allPipes);
     let output = Buffer.alloc(0), errorBytes = 0, failure, killTimer;
     const stop = error => { failure ??= error; child.kill("SIGTERM"); killTimer ??= setTimeout(() => child.kill("SIGKILL"), 1000); };
     const aborted = () => stop(cancelled());
@@ -401,8 +483,12 @@ export function diffBoundFiles(leftBinding, rightBinding, { format = "json", ver
 export function inspectBoundFile(binding, signal) {
   binding.assertReadable();
   return new Promise((resolve, reject) => {
-    const inspectArgs = [cliEntry, "inspect", binding.file, ...(binding.passwordFile ? ["--password-file", binding.passwordFile] : [])];
-    const child = spawn(process.execPath, inspectArgs, { env: childEnv, stdio: ["ignore", "pipe", "pipe"], shell: false });
+    const pwConfig = prepareChildPassword(binding, { side: "shared", nextFd: 3 });
+    const inspectArgs = [cliEntry, "inspect", binding.file, ...pwConfig.args];
+    const stdio = ["ignore", "pipe", "pipe", ...pwConfig.extraPipes.map(() => "pipe")];
+    const env = Object.keys(pwConfig.extraEnv).length > 0 ? { ...childEnv, ...pwConfig.extraEnv } : childEnv;
+    const child = spawn(process.execPath, inspectArgs, { env, stdio, shell: false });
+    feedPasswordPipes(child, pwConfig.extraPipes);
     let output = Buffer.alloc(0), errorBytes = 0, failure, killTimer;
     const stop = error => { failure ??= error; child.kill("SIGTERM"); killTimer ??= setTimeout(() => child.kill("SIGKILL"), 1000); };
     const aborted = () => stop(cancelled());

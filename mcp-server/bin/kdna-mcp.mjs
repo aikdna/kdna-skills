@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { bindOperatorInput, resolvePinnedDirectory, AdapterError } from "./operator-binding.mjs";
-import { ReadSession, inspectBoundFile, diffBoundFiles, loadCliSidecars, packageInfo, publicBinding, resolvedRuntime } from "./read-session.mjs";
+import { ReadSession, inspectBoundFile, diffBoundFiles, loadCliSidecars, loadCliPasswordSources, packageInfo, publicBinding, resolvedRuntime } from "./read-session.mjs";
 import { ReadingViews, REALITY_PRECEDENCE_HEADER } from "./reading-views.mjs";
 import { loadCompactView, loadModelView, projectBody } from "./model-view.mjs";
 
@@ -114,13 +114,13 @@ function validReadSelection(selection) {
 function selectionIds(selection) {
   return Array.isArray(selection.judgment_ids) ? selection.judgment_ids : [selection.judgment_id];
 }
-// Default tools/list exposes only the 4 core tools (< 2,500 UTF-8 bytes total) to
-// minimize Host prompt overhead. All legacy tool names remain callable via tools/call
-// for strict backward compatibility.
+// Default tools/list exposes only the 4 core tools (< 3,200 UTF-8 bytes total) to
+// minimize Host prompt overhead while advertising every runtime-supported parameter.
+// All legacy tool names remain callable via tools/call for strict backward compatibility.
 const tools = [
   {
     name: "kdna.catalog",
-    description: "List catalog or overview of operator-bound .kdna asset(s); budget_bytes is optional (default 1000000). Omit asset_id to list all bound assets.",
+    description: "List catalog or overview of bound .kdna asset(s); budget_bytes is optional. Omit asset_id to list all.",
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -129,36 +129,55 @@ const tools = [
         artifact_digest: { type: "string" },
         view: { type: "string", enum: ["catalog", "overview"], default: "catalog" },
         budget_bytes: { type: "integer", minimum: 0, maximum: 1000000, default: DEFAULT_CATALOG_BUDGET_BYTES },
-        presentation: { type: "string", enum: ["body", "full"] },
+        budget_strategy: { type: "string", enum: ["strict", "degrade"] },
+        presentation: { type: "string", enum: ["compact", "body", "full", "raw", "task"] },
+        view_budget_bytes: { type: "integer", minimum: 0, maximum: 1000000 },
       },
     },
   },
   {
     name: "kdna.read",
-    description: "Read selected judgments with mandatory closure, or expand an issued handle. Auto-defaults asset_id, asset_version, and budget_bytes on a 1-asset binding.",
+    description: "Read selected judgments (compact by default; presentation: full/raw for uncompacted) or expand a handle. Auto-defaults asset_id/version/budget on 1-asset binding.",
     inputSchema: {
       type: "object",
       additionalProperties: false,
       properties: {
         judgment_ids: { type: "array", minItems: 1, maxItems: 64, uniqueItems: true, items: { type: "string" } },
-        expand_handle: { type: "string" },
+        judgment_id: { type: "string" },
+        selection: {
+          type: "object",
+          additionalProperties: false,
+          required: ["asset_id", "asset_version"],
+          properties: {
+            asset_id: { type: "string" },
+            asset_version: { type: "string" },
+            artifact_digest: { type: "string" },
+            judgment_id: { type: "string" },
+            judgment_ids: { type: "array", minItems: 1, maxItems: 64, uniqueItems: true, items: { type: "string" } },
+          },
+        },
+        expand_handle: { oneOf: [{ type: "string" }, { type: "object" }] },
         asset_id: { type: "string" },
         asset_version: { type: "string" },
         artifact_digest: { type: "string" },
         budget_bytes: { type: "integer", minimum: 0, maximum: 1000000, default: DEFAULT_CATALOG_BUDGET_BYTES },
-        presentation: { type: "string", enum: ["body", "full"] },
+        budget_strategy: { type: "string", enum: ["strict", "degrade"] },
+        presentation: { type: "string", enum: ["compact", "body", "full", "raw", "task"] },
+        view_budget_bytes: { type: "integer", minimum: 0, maximum: 1000000 },
       },
     },
   },
   {
     name: "kdna.diff",
-    description: "Read-only structural diff of two operator-bound .kdna assets (omitting selectors compares slots 0 and 1 on a 2-asset binding).",
+    description: "Read-only structural diff of two bound .kdna assets (omitting selectors compares slots 0 and 1 on a 2-asset binding).",
     inputSchema: {
       type: "object",
       additionalProperties: false,
       properties: {
         base_asset_id: { type: "string" },
         target_asset_id: { type: "string" },
+        base_artifact_digest: { type: "string" },
+        target_artifact_digest: { type: "string" },
         base_slot_index: { type: "integer", minimum: 0, maximum: 15 },
         target_slot_index: { type: "integer", minimum: 0, maximum: 15 },
         format: { type: "string", enum: ["json", "human"], default: "json" },
@@ -174,10 +193,12 @@ const tools = [
       additionalProperties: false,
       properties: {
         asset_id: { type: "string" },
+        artifact_digest: { type: "string" },
         auto_apply_allowed: { const: false },
         target_version: { type: "string" },
         summary: { type: "string" },
         rationale: { type: "string" },
+        trace_id: { type: "string" },
         proposals: { type: "array", minItems: 1, maxItems: 32, items: { type: "object" } },
         attribution: { type: "object" },
       },
@@ -197,9 +218,75 @@ const LEGACY_TOOL_NAMES = Object.freeze([
   "kdna.cancel",
 ]);
 const callableNames = new Set([...tools.map(tool => tool.name), ...LEGACY_TOOL_NAMES]);
+const VALUE_FLAGS = new Set([
+  "--asset",
+  "--proposal-out-dir",
+  "--password-file",
+  "--password-fd",
+  "--password-keychain",
+  "--password-cmd",
+  "--password-slot-index",
+  "--asset-password-file",
+  "--asset-password-fd",
+  "--asset-password-keychain",
+  "--asset-password-cmd",
+  "--asset-slot-index",
+]);
+function hasHelpFlag(argv) {
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === "--help" || arg === "-h") return true;
+    if (VALUE_FLAGS.has(arg)) i++;
+  }
+  return false;
+}
+function formatUsage() {
+  return [
+    `${packageInfo.name}@${packageInfo.version} — Local read-only stdio MCP server for operator-bound .kdna assets.`,
+    "",
+    "Usage:",
+    "  kdna-mcp --asset /abs/file.kdna [--asset /abs/second.kdna ...] --allow-read",
+    "  kdna-mcp --help | --version",
+    "",
+    "Options:",
+    "  --asset <abs-path.kdna>               Bind an explicit .kdna file (repeatable up to 16; zero directory scanning)",
+    "  --allow-read                          Grant local read permission for bound assets (omit to start unbound)",
+    "  --password-file <abs-path>            Single-asset passphrase file (mode 0600; kept in memory only)",
+    "  --password-fd <fd>                    Single-asset passphrase file descriptor (fd >= 3)",
+    "  --password-keychain <service[:acct]>  Single-asset OS keychain unlock (zero temp files)",
+    "  --password-cmd <cmd>                  Single-asset direct command unlock (shell: false, zero temp files)",
+    "  --password-slot-index <0-15>          Key slot index for global password source (default 0)",
+    "  --asset-password-file <abs-path>      Per-asset passphrase file (immediately after matching --asset)",
+    "  --asset-password-fd <fd>              Per-asset passphrase fd >= 3 (immediately after matching --asset)",
+    "  --asset-password-keychain <spec>      Per-asset OS keychain unlock (immediately after matching --asset)",
+    "  --asset-password-cmd <cmd>            Per-asset direct command unlock (immediately after matching --asset)",
+    "  --asset-slot-index <0-15>             Per-asset key slot index (requires --asset-password-* on same --asset)",
+    "  --proposal-out-dir <abs-dir>          Optional pinned directory for kdna.propose .proposal.json output",
+    "  -h, --help                            Print this usage message and exit 0",
+    "  -v, --version                         Print package version and exit 0",
+    "",
+  ].join("\n");
+}
+const rawArgv = process.argv.slice(2);
 let binding;
-try { binding = bindOperatorInput(process.argv.slice(2)); }
-catch (error) { process.stderr.write((error instanceof AdapterError ? error.code : "MCP_STARTUP_FAILED") + "\n"); process.exitCode = 2; }
+if (hasHelpFlag(rawArgv)) {
+  process.stdout.write(formatUsage());
+  process.exit(0);
+} else if (rawArgv.length === 1 && (rawArgv[0] === "--version" || rawArgv[0] === "-v")) {
+  process.stdout.write(packageInfo.version + "\n");
+  process.exit(0);
+} else {
+  try {
+    binding = bindOperatorInput(rawArgv, { passwordSources: loadCliPasswordSources() });
+  } catch (error) {
+    if (error instanceof AdapterError) {
+      process.stderr.write(`${error.code}: ${error.message}\n`);
+    } else {
+      process.stderr.write("MCP_STARTUP_FAILED: Failed to initialize operator binding.\n");
+    }
+    process.exitCode = 2;
+  }
+}
 
 if (binding) {
   const slots = binding.assets.map(assetBinding => {
@@ -227,6 +314,7 @@ if (binding) {
   const compactView = loadCompactView(resolvedRuntime.read.directory);
   const cliSidecars = loadCliSidecars();
   const defaultPresentation = modelView ? "body" : "full";
+  const defaultReadPresentation = modelView && compactView ? "compact" : defaultPresentation;
   const subscribedResources = new Map();
   const refreshAbortController = new AbortController();
   let refreshPromise = null;
@@ -325,10 +413,13 @@ if (binding) {
   // What the model receives is the official Read projection of the complete
   // result this process already validated; the full result stays available to
   // the same request and to the audit record.
-  function presentSlot(slot, value, args) {
-    const selected = args.presentation ?? defaultPresentation;
+  function presentSlot(slot, value, args, effectivePresentation = null) {
+    const selected = effectivePresentation ?? args.presentation ?? defaultPresentation;
     if (selected === "task") return slot.views.task(value, args.view_budget_bytes);
-    if (selected === "full") return value;
+    if (selected === "full" || selected === "raw") return value;
+    if (selected === "compact" && !compactView) {
+      throw new AdapterError("MCP_MODEL_VIEW_UNAVAILABLE", "The installed Read package does not provide the compact projection. Request full presentation explicitly.");
+    }
     if (!modelView) throw new AdapterError("MCP_MODEL_VIEW_UNAVAILABLE", "The installed Read package does not provide the body projection. Request full presentation explicitly.");
     const projected = projectBody(modelView, value);
     return projected?.view === "body" ? withRealityPrecedenceHeader(projected) : projected;
@@ -557,6 +648,8 @@ if (binding) {
           {
             file: check.stagedFile,
             passwordFile: slot.binding.passwordFile,
+            slotIndex: slot.binding.slotIndex ?? null,
+            getPassphrase: () => slot.binding.getPassphrase?.() ?? null,
             assertReadable: () => slot.binding.assertReadable(),
           },
           refreshSignal,
@@ -739,10 +832,10 @@ if (binding) {
   }
   function validPresentation(args, required, optional = []) {
     if (!object(args) || Object.keys(args).some(key => ![...required, ...optional, "presentation", "view_budget_bytes", "budget_strategy"].includes(key)) || !required.every(key => Object.hasOwn(args, key))) return false;
-    if (Object.hasOwn(args, "presentation") && !["body", "full", "task"].includes(args.presentation)) return false;
+    if (Object.hasOwn(args, "presentation") && !["compact", "body", "full", "raw", "task"].includes(args.presentation)) return false;
     if (Object.hasOwn(args, "budget_strategy")) {
       if (!validBudgetStrategy(args.budget_strategy)) return false;
-      if (args.budget_strategy === "degrade" && Object.hasOwn(args, "presentation") && args.presentation !== "body") return false;
+      if (args.budget_strategy === "degrade" && Object.hasOwn(args, "presentation") && !["compact", "body"].includes(args.presentation)) return false;
     }
     return args.presentation === "task" ? Object.hasOwn(args, "view_budget_bytes") && validBudget(args.view_budget_bytes) : !Object.hasOwn(args, "view_budget_bytes");
   }
@@ -1141,10 +1234,10 @@ if (binding) {
           return;
         }
         const budgetStrategy = args.budget_strategy ?? "strict";
-        const selectedPresentation = args.presentation ?? defaultPresentation;
+        const selectedPresentation = args.presentation ?? (name === "kdna.read" ? defaultReadPresentation : defaultPresentation);
         if (!["kdna.overview", "kdna.overview_all"].includes(name) && budgetStrategy === "degrade") {
-          if (selectedPresentation !== "body") {
-            throw new AdapterError("MCP_BUDGET_STRATEGY_UNSUPPORTED", "budget_strategy:\"degrade\" is only supported with presentation:\"body\".");
+          if (!["compact", "body"].includes(selectedPresentation)) {
+            throw new AdapterError("MCP_BUDGET_STRATEGY_UNSUPPORTED", "budget_strategy:\"degrade\" is only supported with presentation:\"compact\" or \"body\".");
           }
           if (!compactView) {
             throw new AdapterError("MCP_CAPABILITY_UNAVAILABLE", "The installed Read package does not provide compactReadResult for budget_strategy:\"degrade\".");
@@ -1267,7 +1360,7 @@ if (binding) {
         }
         if (name === "kdna.catalog_all") {
           const callerBudget = Object.hasOwn(args, "budget_bytes") ? args.budget_bytes : DEFAULT_CATALOG_BUDGET_BYTES;
-          const isCatalogBody = selectedPresentation === "body" && modelView !== null;
+          const isCatalogBody = (selectedPresentation === "body" || selectedPresentation === "compact") && modelView !== null;
           const officialBudget = isCatalogBody && callerBudget > 0 ? Math.max(callerBudget, CATALOG_BODY_ENVELOPE_BUDGET_BYTES) : callerBudget;
           const catalogOutcome = await withSlotsRead(slots, operation.controller.signal, async generations => {
             const settled = await Promise.allSettled(
@@ -1278,6 +1371,7 @@ if (binding) {
               if (outcome.status === "rejected") throw outcome.reason;
             }
             const entries = [];
+            const rawBodies = [];
             const rawEnvelopes = [];
             const pendingTaskCommits = [];
             for (let i = 0; i < slots.length; i++) {
@@ -1286,7 +1380,7 @@ if (binding) {
               observeSlotResult(slot, generations.get(slot), value, { observeViews: true });
               const ok = value.channel === "read_envelope" && value.envelope.status === "catalog_only";
               if (!ok) {
-                const presented = presentSlot(slot, value, args);
+                const presented = presentSlot(slot, value, args, selectedPresentation);
                 return {
                   response: {
                     ...text({ status: "rejected", failed_asset: { index: slot.binding.index, file_name: slot.binding.name, local_binding_digest: slot.binding.digest }, official_result: presented, action_authorized: false }),
@@ -1295,13 +1389,22 @@ if (binding) {
                 };
               }
               let presented;
+              let bodyCopy = null;
               if (selectedPresentation === "task") {
                 const prepared = slot.views.prepareTask(value, args.view_budget_bytes);
                 pendingTaskCommits.push(prepared.commit);
                 presented = prepared.model;
+              } else if (selectedPresentation === "compact") {
+                bodyCopy = presentSlot(slot, value, args, "compact");
+                presented = withRealityPrecedenceHeader(compactView.compactReadResult(bodyCopy, {
+                  includeHandles: true,
+                  envelope: value.envelope,
+                }));
               } else {
-                presented = presentSlot(slot, value, args);
+                presented = presentSlot(slot, value, args, selectedPresentation);
+                bodyCopy = presented;
               }
+              rawBodies.push(bodyCopy);
               rawEnvelopes.push(value.envelope);
               entries.push({
                 index: slot.binding.index,
@@ -1334,7 +1437,7 @@ if (binding) {
                   const perSlotCap = Math.max(1, Math.floor(available / slots.length));
                   try {
                     for (let i = 0; i < entries.length; i++) {
-                      entries[i].catalog = compactView.compactReadResult(entries[i].catalog, {
+                      entries[i].catalog = compactView.compactReadResult(rawBodies[i], {
                         maxBytes: perSlotCap,
                         budgetStrategy: "degrade",
                         includeHandles: false,
@@ -1499,8 +1602,10 @@ if (binding) {
           }
         }
         const callerBudget = (name === "kdna.catalog" || name === "kdna.read") && !Object.hasOwn(args, "budget_bytes") ? DEFAULT_CATALOG_BUDGET_BYTES : args.budget_bytes;
-        const isCatalogBody = name === "kdna.catalog" && selectedPresentation === "body" && modelView !== null;
-        const useProjectedCeiling = selectedPresentation === "body" && modelView !== null && (name === "kdna.catalog" || budgetStrategy === "degrade" || isTargetScopedExpand);
+        const isCompactMode = selectedPresentation === "compact" && compactView !== null && modelView !== null;
+        const isBodyOrCompact = (selectedPresentation === "body" || selectedPresentation === "compact") && modelView !== null;
+        const isCatalogBody = name === "kdna.catalog" && isBodyOrCompact;
+        const useProjectedCeiling = isBodyOrCompact && (name === "kdna.catalog" || isCompactMode || budgetStrategy === "degrade" || isTargetScopedExpand);
         const officialBudget = useProjectedCeiling && callerBudget > 0 ? Math.max(callerBudget, CATALOG_BODY_ENVELOPE_BUDGET_BYTES) : callerBudget;
         if (hasExpandTarget && callerBudget === 0) {
           if (budgetStrategy === "degrade") {
@@ -1540,8 +1645,8 @@ if (binding) {
           if (name !== "kdna.audit") { observeSlotResult(slot, opGeneration, value, { observeViews: true }); }
           // kdna.audit returns the exact past full result it stored; the model
           // presentation default applies to new reads, not to the audit record.
-          let presentation = name === "kdna.audit" ? value : presentSlot(slot, value, args);
-          if (success && isTargetScopedExpand && selectedPresentation === "body" && compactView) {
+          let presentation = name === "kdna.audit" ? value : presentSlot(slot, value, args, selectedPresentation);
+          if (success && isTargetScopedExpand && isBodyOrCompact && compactView) {
             const resolvedTarget = rawTargetSpec ? resolveDeliveredTarget(value, rawTargetSpec) : null;
             const compactBudget = Math.max(0, callerBudget - HEADER_OVERHEAD_BYTES);
             try {
@@ -1555,9 +1660,39 @@ if (binding) {
             } catch (err) {
               if (err?.code === "READ_BUDGET_INSUFFICIENT") {
                 if (budgetStrategy === "degrade") {
-                  return { response: { ...text(buildDegradeBudgetRejection(err, callerBudget, "expand")), isError: true } };
+                  const adjustedErr = {
+                    ...err,
+                    ...(Number.isSafeInteger(err.requiredBytes) ? { requiredBytes: err.requiredBytes + HEADER_OVERHEAD_BYTES } : {}),
+                    ...(Number.isSafeInteger(err.floorBytes) ? { floorBytes: err.floorBytes + HEADER_OVERHEAD_BYTES } : {}),
+                  };
+                  return { response: { ...text(buildDegradeBudgetRejection(adjustedErr, callerBudget, "expand")), isError: true } };
                 }
                 throw new AdapterError("MCP_BODY_VIEW_BUDGET_EXCEEDED", "The projected expanded target requires " + (err.requiredBytes ?? "?") + " UTF-8 bytes (limit " + callerBudget + "); no partial result was delivered.");
+              }
+              throw err;
+            }
+          } else if (success && isCompactMode) {
+            const compactBudget = Math.max(0, callerBudget - HEADER_OVERHEAD_BYTES);
+            const kindLabel = name === "kdna.catalog" ? "catalog" : name === "kdna.expand" ? "expand" : "read";
+            try {
+              presentation = withRealityPrecedenceHeader(compactView.compactReadResult(presentation, {
+                maxBytes: compactBudget,
+                budgetStrategy: budgetStrategy === "degrade" ? "degrade" : "reject",
+                includeHandles: name !== "kdna.expand",
+                ...(handle?.target?.kind && handle?.target?.id ? { target: handle.target } : {}),
+                envelope: value.envelope,
+              }));
+            } catch (err) {
+              if (err?.code === "READ_BUDGET_INSUFFICIENT") {
+                if (budgetStrategy === "degrade") {
+                  const adjustedErr = {
+                    ...err,
+                    ...(Number.isSafeInteger(err.requiredBytes) ? { requiredBytes: err.requiredBytes + HEADER_OVERHEAD_BYTES } : {}),
+                    ...(Number.isSafeInteger(err.floorBytes) ? { floorBytes: err.floorBytes + HEADER_OVERHEAD_BYTES } : {}),
+                  };
+                  return { response: { ...text(buildDegradeBudgetRejection(adjustedErr, callerBudget, kindLabel)), isError: true } };
+                }
+                throw new AdapterError("MCP_BODY_VIEW_BUDGET_EXCEEDED", "The projected compact " + kindLabel + " view requires " + (err.requiredBytes ?? "?") + " UTF-8 bytes (limit " + callerBudget + "); no partial result was delivered.");
               }
               throw err;
             }
@@ -1575,7 +1710,12 @@ if (binding) {
                 }));
               } catch (err) {
                 if (err?.code === "READ_BUDGET_INSUFFICIENT") {
-                  return { response: { ...text(buildDegradeBudgetRejection(err, callerBudget, name === "kdna.catalog" ? "catalog" : name === "kdna.expand" ? "expand" : "read")), isError: true } };
+                  const adjustedErr = {
+                    ...err,
+                    ...(Number.isSafeInteger(err.requiredBytes) ? { requiredBytes: err.requiredBytes + HEADER_OVERHEAD_BYTES } : {}),
+                    ...(Number.isSafeInteger(err.floorBytes) ? { floorBytes: err.floorBytes + HEADER_OVERHEAD_BYTES } : {}),
+                  };
+                  return { response: { ...text(buildDegradeBudgetRejection(adjustedErr, callerBudget, name === "kdna.catalog" ? "catalog" : name === "kdna.expand" ? "expand" : "read")), isError: true } };
                 }
                 throw err;
               }
@@ -1767,6 +1907,7 @@ if (binding) {
         proposal_output_configured: Boolean(binding.proposalOutDir),
         read_permission: binding.state === "bound" ? "operator_granted_for_this_process" : "not_granted",
         presentation_default: defaultPresentation,
+        read_presentation_default: defaultReadPresentation,
         body_view_contract: modelView?.MODEL_VIEW_CONTRACT ?? null,
         compact_view_contract: compactView?.COMPACT_READ_CONTRACT ?? null,
         overview_view_contract: compactView?.OVERVIEW_READ_CONTRACT ?? null,

@@ -370,7 +370,7 @@ if ($McpConfig) {
     $argsList = @($localServer, "--asset", $sampleAsset, "--allow-read")
   } else {
     $cmd = "npx.cmd"
-    $argsList = @("-y", "@aikdna/kdna-mcp-server@0.9.2", "--asset", $sampleAsset, "--allow-read")
+    $argsList = @("-y", "@aikdna/kdna-mcp-server@0.9.3", "--asset", $sampleAsset, "--allow-read")
   }
 
   Write-Host ""

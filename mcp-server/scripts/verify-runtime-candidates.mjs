@@ -371,7 +371,7 @@ const read = (root, name) => JSON.parse(fs.readFileSync(path.join(root, name), "
 export function validateSourceFacts({ packageJson, lock, root }) {
   assert.equal(packageJson.name, "@aikdna/kdna-mcp-server");
   assert.equal(packageJson.mcpName, "io.github.aikdna/kdna-mcp-server");
-  assert.equal(packageJson.version, "0.9.2");
+  assert.equal(packageJson.version, "0.9.3");
   assert.equal(packageJson.private, undefined, "public release manifest must not set private");
   assert.equal(
     (packageJson.files || []).some((entry) => String(entry).startsWith("vendor/") || entry === "vendor"),

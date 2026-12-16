@@ -154,7 +154,7 @@ test("install-cross-platform.mjs generates OS-specific MCP snippets and merges J
   assert.equal(winWorkBuddy.entry.command, "npx.cmd");
   assert.deepEqual(winWorkBuddy.entry.args, [
     "-y",
-    "@aikdna/kdna-mcp-server@0.9.2",
+    "@aikdna/kdna-mcp-server@0.9.3",
     "--asset",
     "C:\\Users\\author\\Documents\\work.kdna",
     "--allow-read",
@@ -176,7 +176,7 @@ test("install-cross-platform.mjs generates OS-specific MCP snippets and merges J
     mcp: {
       kdna: {
         type: "local",
-        command: ["npx", "-y", "@aikdna/kdna-mcp-server@0.9.2", "--asset", "/opt/assets/work.kdna", "--allow-read"],
+        command: ["npx", "-y", "@aikdna/kdna-mcp-server@0.9.3", "--asset", "/opt/assets/work.kdna", "--allow-read"],
         enabled: true,
       },
     },

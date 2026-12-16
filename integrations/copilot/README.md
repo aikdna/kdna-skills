@@ -1,6 +1,6 @@
 # KDNA with GitHub Copilot-compatible agents
 
-Runtime coordinates: `@aikdna/kdna-mcp-server@0.9.2` / `@aikdna/kdna-cli@0.47.10` / Core `0.37.17` / Read `0.13.11` (contract `kdna.read/0.7.0-candidate`).
+Runtime coordinates: `@aikdna/kdna-mcp-server@0.9.3` / `@aikdna/kdna-cli@0.47.10` / Core `0.37.17` / Read `0.13.11` (contract `kdna.read/0.7.0-candidate`).
 
 ## 1. Install Both KDNA Skills (`kdna-loader` + `kdna-creator`)
 
@@ -24,7 +24,7 @@ node scripts/install-cross-platform.mjs --copilot
 
 ## 2. Install or Verify the Official KDNA CLI
 
-Requires **Node.js >= 22**. Choose either the npm package (`@aikdna/kdna-cli@0.47.10`) or the checkout's offline vendored graph (`CLI 0.47.10 for MCP 0.9.2`):
+Requires **Node.js >= 22**. Choose either the npm package (`@aikdna/kdna-cli@0.47.10`) or the checkout's offline vendored graph (`CLI 0.47.10 for MCP 0.9.3`):
 
 ```sh
 # Option A — Run or install from npm (add --registry=https://registry.npmmirror.com only on CN timeout)
@@ -32,7 +32,7 @@ npx -y @aikdna/kdna-cli@0.47.10 --help
 # or install globally:
 npm install -g @aikdna/kdna-cli@0.47.10
 
-# Option B — Offline verified read-only graph inside this kdna-skills checkout (CLI 0.47.10 for MCP 0.9.2)
+# Option B — Offline verified read-only graph inside this kdna-skills checkout (CLI 0.47.10 for MCP 0.9.3)
 bash install-cli.sh
 ```
 
@@ -113,7 +113,7 @@ Windows (`.vscode\mcp.json`, using `npx.cmd` or `C:\\Program Files\\nodejs\\node
       "command": "npx.cmd",
       "args": [
         "-y",
-        "@aikdna/kdna-mcp-server@0.9.2",
+        "@aikdna/kdna-mcp-server@0.9.3",
         "--asset",
         "C:\\Users\\<you>\\Documents\\selected.kdna",
         "--allow-read"

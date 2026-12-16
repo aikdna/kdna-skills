@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.3 (2026-12-16)
+
+- Release `@aikdna/kdna-mcp-server@0.9.3` (keeping the in-repo live dependency & offline vendor lock on published `@aikdna/kdna-cli@0.47.10` / `@aikdna/kdna-core@0.37.17` / `@aikdna/kdna-read@0.13.11` until `@aikdna/kdna-cli@0.47.11` is published to npm, while keeping `MIN_RUNTIME_VERSIONS.cli = "0.47.7"` same-minor compatible with both `0.47.10` and `0.47.11`).
+- Add `--help` / `-h` (usage summary, exit `0`) and `--version` / `-v` (`0.9.3`, exit `0`) to `kdna-mcp`, and emit both deterministic error codes and readable `error.message` descriptions to stderr on startup argument/binding errors.
+- Switch `kdna.read` default presentation to `compactReadResult` (`kdna.read.compact/1.2.0`), cutting default single-judgment payload size by `75–85%` (e.g. `~89–155 KB` down to `< 20 KB` on 40+ judgment works) while preserving 100% of the `Reality > File` `precedence_notice`, boundaries, conditional exceptions, conflict brakes, `loaded_judgment_ids`, and expansion handles. Preserve explicit opt-outs via `presentation: "raw"`, `"full"`, `"body"`, and `"task"`.
+- Complete the 4 core tools' `tools/list` JSON Schemas (`budget_strategy`, `selection`, `presentation`, `view_budget_bytes`, digest/trace fields) while staying strictly `< 3,200` UTF-8 bytes (`3,057 B`), preserving all 10 legacy `tools/call` aliases, MCP `2026-07-28` / `2025-*` / `2024-11-05` protocol negotiation, stateless `_meta` mode, and `server/discover`.
+- Add zero-plaintext-on-disk password sources to `kdna-mcp`: global `--password-keychain <service[:account]>`, `--password-cmd <cmd>`, `--password-slot-index <0-15>`, and per-asset `--asset-password-keychain <spec>`, `--asset-password-cmd <cmd>`, `--asset-slot-index <0-15>`, reusing CLI `src/password-sources.js` (`shell: false`), enforcing fail-closed mutual exclusion and shell-metacharacter rejection, and delivering resolved secrets to CLI child processes purely in memory (anonymous pipe FD on POSIX / per-child private env on Windows) with zero plaintext temporary password copies on disk and immediate buffer zeroing.
+- Update `kdna-loader` guidance with the small-vs-large consumption split (`<= 20–25` judgments / multi-turn thinking-model sessions vs `> 25` judgments / multi-asset two-step selection) and `--password-keychain` / `--password-cmd` usage, while keeping default Claude Code hooks (`integrations/claude-code/hooks.json`) warn-only (`exit 0`, zero `--strict`).
+
 ## 0.9.2 (2026-12-15)
 
 - Release `@aikdna/kdna-mcp-server@0.9.2` with its sole direct dependency pinned to `@aikdna/kdna-cli@0.47.10` (alongside `@aikdna/kdna-core@0.37.17` and `@aikdna/kdna-read@0.13.11`, `kdna.read/0.7.0-candidate`), keeping `MIN_RUNTIME_VERSIONS.cli = "0.47.7"` plus Core/Read minimums `0.37.16` / `0.13.10` so same-minor patch updates remain forward-compatible while excluding `0.48.x`. Refresh the offline vendored CLI archive inside `mcp-server/vendor/` with `aikdna-kdna-cli-0.47.10.tgz`.

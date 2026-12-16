@@ -2,12 +2,12 @@
 
 # KDNA Skills & Local MCP Server
 
-**Agent Skills (`kdna-creator`, `kdna-loader`) and local stdio MCP server (`@aikdna/kdna-mcp-server@0.9.2`) for co-creating, selectively reading, and evolving `.kdna` judgment works.**
+**Agent Skills (`kdna-creator`, `kdna-loader`) and local stdio MCP server (`@aikdna/kdna-mcp-server@0.9.3`) for co-creating, selectively reading, and evolving `.kdna` judgment works.**
 
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](./LICENSE)
 [![Container 0.6.0](https://img.shields.io/badge/Container-0.6.0-0ea5e9.svg)](https://github.com/aikdna/kdna)
 [![CLI @aikdna/kdna-cli@0.47.10](https://img.shields.io/badge/CLI-0.47.10-cb3837.svg)](https://www.npmjs.com/package/@aikdna/kdna-cli)
-[![MCP @aikdna/kdna-mcp-server@0.9.2](https://img.shields.io/badge/MCP-0.9.2-6366f1.svg)](https://www.npmjs.com/package/@aikdna/kdna-mcp-server)
+[![MCP @aikdna/kdna-mcp-server@0.9.3](https://img.shields.io/badge/MCP-0.9.3-6366f1.svg)](https://www.npmjs.com/package/@aikdna/kdna-mcp-server)
 [![Glama MCP Server](https://glama.ai/mcp/servers/aikdna/kdna-skills/badges/score.svg)](https://glama.ai/mcp/servers/aikdna/kdna-skills)
 
 **English** | [简体中文](./README.zh.md) · [Website](https://aikdna.com) · [Exemplars & Benchmarks](https://aikdna.com/en/explore/systems) · [Downloads](https://aikdna.com/en/downloads) · [Integration Guide](https://aikdna.com/en/docs/integrations)
@@ -18,7 +18,7 @@
 
 When you work with Claude Code, Codex, Cursor, OpenCode, Copilot, Antigravity, or WorkBuddy, these skills help your agent turn your real choices, lived experience, writings, or reference corpora into structured `.kdna` judgment works, protect sensitive files locally with a passphrase, and load only the judgments relevant to a task with their premises, conditional exceptions, and stop-boundaries intact.
 
-Every workflow here is **permanently account-free** and runs locally on **Node.js `>=22`** (`@aikdna/kdna-cli@0.47.10` · `@aikdna/kdna-mcp-server@0.9.2` · Python `pip install aikdna==0.9.1`).
+Every workflow here is **permanently account-free** and runs locally on **Node.js `>=22`** (`@aikdna/kdna-cli@0.47.10` · `@aikdna/kdna-mcp-server@0.9.3` · Python `pip install aikdna==0.9.1`).
 
 ## 10-Second Quickstart
 
@@ -30,7 +30,7 @@ npx -y @aikdna/kdna-cli@0.47.10 pull aikdna/code-review-system --lang en --out c
 npx -y @aikdna/kdna-cli@0.47.10 read code-review-system.en.kdna --mode catalog --allow-read --format human
 
 # 2. Or bind any local .kdna file directly to an MCP-capable client (local stdio)
-npx -y @aikdna/kdna-mcp-server@0.9.2 --asset /absolute/path/to/code-review-system.en.kdna --allow-read
+npx -y @aikdna/kdna-mcp-server@0.9.3 --asset /absolute/path/to/code-review-system.en.kdna --allow-read
 ```
 
 **Zero-clone entry guides for any tool-capable agent:**
@@ -99,16 +99,16 @@ Try these directly in Claude Code, Cursor, Codex, OpenCode, Copilot, Antigravity
 
 ---
 
-## Local stdio MCP Server (`@aikdna/kdna-mcp-server@0.9.2`)
+## Local stdio MCP Server (`@aikdna/kdna-mcp-server@0.9.3`)
 
-For MCP-capable clients that prefer structured tool calls over shell commands, [`@aikdna/kdna-mcp-server@0.9.2`](./mcp-server/README.md) (Official MCP Registry ID `io.github.aikdna/kdna-mcp-server`, built on Core `0.37.17` / Read `0.13.11` / CLI `0.47.10`, negotiating MCP `2026-07-28` / `2025-*` / `2024-11-05`) reads strictly from an explicit operator-bound file allowlist—never scanning directories or rebinding mid-process:
+For MCP-capable clients that prefer structured tool calls over shell commands, [`@aikdna/kdna-mcp-server@0.9.3`](./mcp-server/README.md) (Official MCP Registry ID `io.github.aikdna/kdna-mcp-server`, built on Core `0.37.17` / Read `0.13.11` / CLI `0.47.10`, negotiating MCP `2026-07-28` / `2025-*` / `2024-11-05`) reads strictly from an explicit operator-bound file allowlist—never scanning directories or rebinding mid-process:
 
 ```json
 {
   "mcpServers": {
     "kdna": {
       "command": "npx",
-      "args": ["-y", "@aikdna/kdna-mcp-server@0.9.2", "--asset", "/absolute/path/to/work.kdna", "--allow-read"]
+      "args": ["-y", "@aikdna/kdna-mcp-server@0.9.3", "--asset", "/absolute/path/to/work.kdna", "--allow-read"]
     }
   }
 }

@@ -6,7 +6,7 @@ Mixing both inside one flat Markdown folder or vector memory index causes two pr
 1. **Stale facts masquerading as rules**: Old architecture notes or outdated API snippets keep overriding live repository reality.
 2. **Normative brakes diluted by retrieval noise**: Hard stop-boundaries, conditional exceptions, and conflict counterweights get chunked apart by top-*k* similarity search or silently overwritten by auto-summarizing memory loops.
 
-This guide defines the **Dual-Layer Architecture** pairing any descriptive knowledge base (`LLM Wiki`, Obsidian vault, Open Knowledge Framework / `OKF` repositories, `Mem0` / `Letta` memory stores, or project `CLAUDE.md` / RAG) with native `0.6.0` `.kdna` judgment works via `@aikdna/kdna-cli@0.47.10` or `@aikdna/kdna-mcp-server@0.9.2`.
+This guide defines the **Dual-Layer Architecture** pairing any descriptive knowledge base (`LLM Wiki`, Obsidian vault, Open Knowledge Framework / `OKF` repositories, `Mem0` / `Letta` memory stores, or project `CLAUDE.md` / RAG) with native `0.6.0` `.kdna` judgment works via `@aikdna/kdna-cli@0.47.10` or `@aikdna/kdna-mcp-server@0.9.3`.
 
 ---
 
@@ -94,7 +94,7 @@ npx -y @aikdna/kdna-cli@0.47.10 read ./kdna-code-review-system-1.0.2.en.kdna \
   --mode catalog --allow-read --format human
 ```
 
-*(If your Host uses operator-bound MCP instead of shell commands, bind `--asset /absolute/path/kdna-code-review-system-1.0.2.en.kdna --allow-read` on `@aikdna/kdna-mcp-server@0.9.2` and call `kdna.overview` or `kdna.catalog` → `kdna.read`.)*
+*(If your Host uses operator-bound MCP instead of shell commands, bind `--asset /absolute/path/kdna-code-review-system-1.0.2.en.kdna --allow-read` on `@aikdna/kdna-mcp-server@0.9.3` and call `kdna.overview` or `kdna.catalog` → `kdna.read`.)*
 
 ### Step 3: Run a Dual-Layer Review Prompt
 

@@ -86,8 +86,15 @@ test("directory symlinks (macOS /var/folders & Windows Junction equivalents), va
     linkPass,
   ]);
   assert.equal(lockedBinding.state, "bound");
-  assert.equal(fs.readFileSync(lockedBinding.passwordFile, "utf8"), "cross-platform-secret");
+  assert.equal(lockedBinding.passwordFile, null, "passphrase must stay in memory only with zero temp password copy");
+  assert.deepEqual(
+    fs.readdirSync(path.dirname(lockedBinding.file)),
+    ["selected.kdna"],
+    "private snapshot dir must not contain any plaintext password copy",
+  );
+  assert.equal(lockedBinding.getPassphrase().toString("utf8"), "cross-platform-secret");
   lockedBinding.close();
+  assert.equal(lockedBinding.getPassphrase(), null);
 });
 
 test("path traversal segments, non-kdna symlink targets, and Windows drive-letter casing are handled safely", (t) => {

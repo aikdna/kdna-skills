@@ -198,11 +198,11 @@ function registryMetadata(candidate = evidence(), overrides = {}) {
   });
 }
 
-test("source Runtime 0.9.2 binds release-ready CLI Core and Read", () => {
+test("source Runtime 0.9.3 binds release-ready CLI Core and Read", () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(packageRoot, "package.json"), "utf8"));
   const lock = JSON.parse(fs.readFileSync(path.join(packageRoot, "package-lock.json"), "utf8"));
   const serverManifest = JSON.parse(fs.readFileSync(path.join(packageRoot, "server.json"), "utf8"));
-  assert.equal(pkg.version, "0.9.2"); assert.equal(pkg.private, undefined);
+  assert.equal(pkg.version, "0.9.3"); assert.equal(pkg.private, undefined);
   assert.equal(pkg.mcpName, "io.github.aikdna/kdna-mcp-server");
   assert.equal(serverManifest.$schema, "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json");
   assert.equal(serverManifest.name, pkg.mcpName);
@@ -295,10 +295,10 @@ test("publish workflow is stable release-only and publishes only the verified ta
   const release = (tag, prerelease, draft = false) => ({ action: "published", release: { tag_name: tag, draft, prerelease } });
   assert.equal(enters(release("0.5.1", false)), false, "a non-MCP release must not enter the publish job");
   assert.equal(enters(release("kdna-mcp-server-0.8.0-rc.native-sections.3", true)), false);
-  assert.equal(enters(release("kdna-mcp-server-0.9.2", false)), true, "the intended stable MCP release must still enter");
-  assert.equal(enters(release("kdna-mcp-server-0.9.2", false), "fork/kdna-skills"), false);
-  assert.equal(enters(release("kdna-mcp-server-0.9.2", false, true)), false);
-  assert.equal(enters({ action: "edited", release: { tag_name: "kdna-mcp-server-0.9.2", draft: false, prerelease: false } }), false);
+  assert.equal(enters(release("kdna-mcp-server-0.9.3", false)), true, "the intended stable MCP release must still enter");
+  assert.equal(enters(release("kdna-mcp-server-0.9.3", false), "fork/kdna-skills"), false);
+  assert.equal(enters(release("kdna-mcp-server-0.9.3", false, true)), false);
+  assert.equal(enters({ action: "edited", release: { tag_name: "kdna-mcp-server-0.9.3", draft: false, prerelease: false } }), false);
 });
 
 test("release context binds event, stable package, tag, ref, SHA, HEAD, clean tree, and changelog", async (t) => {
@@ -329,23 +329,23 @@ test("release context binds event, stable package, tag, ref, SHA, HEAD, clean tr
     );
 });
 
-test("current 0.9.2 release coordinate satisfies release context for both plain and workflow-prefixed tags", () => {
+test("current 0.9.3 release coordinate satisfies release context for both plain and workflow-prefixed tags", () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(packageRoot,"package.json"),"utf8"));
   const changelog = fs.readFileSync(path.join(root,"CHANGELOG.md"),"utf8");
-  assert.equal(pkg.private, undefined); assert.equal(pkg.version, "0.9.2");
-  assert.equal(validateReleaseContext(releaseInput({ pkg, changelog })).version, "0.9.2");
+  assert.equal(pkg.private, undefined); assert.equal(pkg.version, "0.9.3");
+  assert.equal(validateReleaseContext(releaseInput({ pkg, changelog })).version, "0.9.3");
   assert.equal(
     validateReleaseContext(
       releaseInput({
         pkg,
         changelog,
         env: {
-          RELEASE_TAG_NAME: "kdna-mcp-server-0.9.2",
-          GITHUB_REF: "refs/tags/kdna-mcp-server-0.9.2",
+          RELEASE_TAG_NAME: "kdna-mcp-server-0.9.3",
+          GITHUB_REF: "refs/tags/kdna-mcp-server-0.9.3",
         },
       }),
     ).tag,
-    "kdna-mcp-server-0.9.2",
+    "kdna-mcp-server-0.9.3",
   );
   assert.throws(() => validateReleaseContext(releaseInput({ pkg: { ...pkg, private: true }, changelog })), /private/i);
 });

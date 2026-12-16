@@ -1,16 +1,21 @@
-# KDNA MCP 0.9.2 — local stdio Read adapter
+# KDNA MCP 0.9.3 — local stdio Read adapter
 
-This local stdio MCP server (`@aikdna/kdna-mcp-server@0.9.2`) delegates native container `0.6.0` admission and scoped Read operations to the locally resolved CLI `0.47.10` / Core `0.37.17` / Read `0.13.11` graph (`kdna.read/0.7.0-candidate`); the runtime guard keeps minimums CLI `0.47.7` / Core `0.37.16` / Read `0.13.10` and accepts the newer same-minor patch line. `@aikdna/kdna-mcp-server@0.9.2` slims default `tools/list` to `4` core tools (`kdna.catalog`, `kdna.read`, `kdna.diff`, `kdna.propose`; `< 2,500` UTF-8 bytes) while preserving full backward-compatible `tools/call` dispatch for all legacy tool names, upgrades MCP protocol version negotiation to `2026-07-28` (with `2025-*` / `2024-11-05` compatibility, stateless `_meta` calls, and `server/discover`), and retains read-only MCP `resources`, `kdna.reload`, and the default 1-sentence `Reality > File` precedence notice on model-facing read views. Historical MCP `0.5.0`–`0.5.1` and CLI `0.36.x` workspace flows are superseded by this operator-bound native `0.6.0` adapter.
+This local stdio MCP server (`@aikdna/kdna-mcp-server@0.9.3`) delegates native container `0.6.0` admission and scoped Read operations to the locally resolved CLI `0.47.10` / Core `0.37.17` / Read `0.13.11` graph (`kdna.read/0.7.0-candidate`); the runtime guard keeps minimums CLI `0.47.7` / Core `0.37.16` / Read `0.13.10` and accepts the newer same-minor patch line (including `0.47.11`). `@aikdna/kdna-mcp-server@0.9.3` defaults `kdna.read` to `compactReadResult` (`kdna.read.compact/1.2.0`, reducing default single-judgment payloads by `75–85%` while retaining `Reality > File`, boundaries, exceptions, conflict brakes, and expansion handles, with explicit `presentation: "raw"|"full"|"body"` opt-outs), advertises complete schemas across its `4` core tools in `tools/list` (`< 3,200` UTF-8 bytes) while preserving full backward-compatible `tools/call` dispatch for all legacy tool names, adds `--help` / `--version` (exit `0`) + readable startup stderr diagnostics, adds zero-plaintext-on-disk `--password-keychain` / `--password-cmd` / `--asset-password-*` unlock flags, and retains MCP `2026-07-28` (`2025-*` / `2024-11-05` compat, stateless `_meta`, `server/discover`), read-only MCP `resources`, and `kdna.reload`. Historical MCP `0.5.0`–`0.5.1` and CLI `0.36.x` workspace flows are superseded by this operator-bound native `0.6.0` adapter.
 
 ## Operator-controlled startup
 
 ```sh
+node /absolute/installed/mcp-server/bin/kdna-mcp.mjs --help
+node /absolute/installed/mcp-server/bin/kdna-mcp.mjs --version
 node /absolute/installed/mcp-server/bin/kdna-mcp.mjs --asset /absolute/selected.kdna --allow-read
 # Optional multi-asset explicit operator allowlist (repeatable --asset, max 16, zero directory scanning):
 node /absolute/installed/mcp-server/bin/kdna-mcp.mjs --asset /absolute/first.kdna --asset /absolute/second.kdna --allow-read
-# Optional for single password-protected 0.6.0 .kdna files (mode 0600 file or fd >= 3):
+# Optional for single password-protected 0.6.0 .kdna files (keychain, direct command, mode 0600 file, or fd >= 3; zero temp password files):
+node /absolute/installed/mcp-server/bin/kdna-mcp.mjs --asset /absolute/selected.kdna --allow-read --password-keychain kdna:my-asset
+node /absolute/installed/mcp-server/bin/kdna-mcp.mjs --asset /absolute/selected.kdna --allow-read --password-cmd 'op read "op://Vault/KDNA/password"'
 node /absolute/installed/mcp-server/bin/kdna-mcp.mjs --asset /absolute/selected.kdna --allow-read --password-file /absolute/passphrase.txt
 # Mix protected and public files, with a passphrase source scoped to one file:
+node /absolute/installed/mcp-server/bin/kdna-mcp.mjs --asset /absolute/protected.kdna --asset-password-keychain kdna:my-asset --asset /absolute/public.kdna --allow-read
 node /absolute/installed/mcp-server/bin/kdna-mcp.mjs --asset /absolute/protected.kdna --asset-password-file /absolute/passphrase.txt --asset /absolute/public.kdna --allow-read
 # Optional: allow kdna.propose to write validated .proposal.json files into an explicit operator directory:
 node /absolute/installed/mcp-server/bin/kdna-mcp.mjs --asset /absolute/selected.kdna --allow-read --proposal-out-dir /absolute/proposals
@@ -113,13 +118,13 @@ without emitting progress notifications and ignores other opaque metadata. Metad
 is never forwarded into tool arguments, operator startup binding or public Read input.
 This adds no permitted tool argument or method parameter beyond request-level `_meta`.
 
-### Default `tools/list` Surface (4 Core Tools, `< 2,500` B)
+### Default `tools/list` Surface (4 Core Tools, `< 3,200` B)
 
 | Core Tool | Arguments | Result |
 | --- | --- | --- |
-| `kdna.catalog` | optional `asset_id`, optional `artifact_digest`, optional `view` (`"catalog"` \| `"overview"`, default `"catalog"`), optional `budget_bytes` (default 1000000), optional `budget_strategy`, optional `presentation` (`"body"` \| `"full"` \| `"task"`) | Lists catalog or overview of bound asset(s): omitting `asset_id` on a 1-asset binding returns that asset; omitting `asset_id` on a >1-asset binding returns all explicitly operator-bound assets (`catalog_all` or `overview_all`, zero directory scanning) |
-| `kdna.read` | `judgment_ids` (1..64 unique IDs; auto-defaults `asset_id`, `asset_version`, and `budget_bytes` on a 1-asset binding) OR `expand_handle` (session `retained-handle:<uuid>`, task `handle:<uuid>`, or direct `"<kind>:<id>"`), OR legacy `selection`; optional `asset_id`, `asset_version`, `artifact_digest`, `budget_bytes` (default 1000000), `budget_strategy`, `presentation` (`"body"` \| `"full"` \| `"task"`) | Exact selection with mandatory closure, or target-scoped expansion of an issued handle through the owning CLI session |
-| `kdna.diff` | `base_asset_id` / `target_asset_id` (or `asset_id`, `base_artifact_digest` / `target_artifact_digest`, `base_slot_index` / `target_slot_index`; omitted on 2-asset binding compares slot 0 vs 1), optional `format` (`"json"` / `"human"`), optional `verbose` | Read-only structural comparison (`kdna.diff/1` or human diff) of two operator-bound assets via official CLI `diff` |
+| `kdna.catalog` | optional `asset_id`, optional `artifact_digest`, optional `view` (`"catalog"` \| `"overview"`, default `"catalog"`), optional `budget_bytes` (default 1000000), optional `budget_strategy`, optional `presentation` (`"compact"` \| `"body"` \| `"full"` \| `"raw"` \| `"task"`), optional `view_budget_bytes` | Lists catalog or overview of bound asset(s): omitting `asset_id` on a 1-asset binding returns that asset; omitting `asset_id` on a >1-asset binding returns all explicitly operator-bound assets (`catalog_all` or `overview_all`, zero directory scanning) |
+| `kdna.read` | `judgment_ids` (1..64 unique IDs; auto-defaults `asset_id`, `asset_version`, and `budget_bytes` on a 1-asset binding), `judgment_id`, `expand_handle` (session `retained-handle:<uuid>`, task `handle:<uuid>`, or direct `"<kind>:<id>"`), OR legacy `selection`; optional `asset_id`, `asset_version`, `artifact_digest`, `budget_bytes` (default 1000000), `budget_strategy`, `presentation` (`"compact"` default \| `"body"` \| `"full"` \| `"raw"` \| `"task"`), `view_budget_bytes` | Exact selection with mandatory closure in compact view by default (`kdna.read.compact/1.2.0`, `-75–85%` vs uncompacted body/full), or target-scoped expansion of an issued handle through the owning CLI session |
+| `kdna.diff` | `base_asset_id` / `target_asset_id` (or `base_artifact_digest` / `target_artifact_digest`, `base_slot_index` / `target_slot_index`; omitted on 2-asset binding compares slot 0 vs 1), optional `format` (`"json"` / `"human"`), optional `verbose` | Read-only structural comparison (`kdna.diff/1` or human diff) of two operator-bound assets via official CLI `diff` |
 | `kdna.propose` | `proposals` or `attribution` (plus optional `asset_id`, `artifact_digest`, `target_version`, `summary`, `rationale`, `trace_id`; `auto_apply_allowed` locked to `false`) | Builds and validates a non-destructive `kdna.proposal/1.0.0` artifact (`human_only`, never modifies `.kdna`). Writes `.proposal.json` only if `--proposal-out-dir` was set at startup; otherwise returns `written_path: null` |
 
 ### Backward-Compatible Legacy `tools/call` Aliases (Hidden from Default `tools/list`)
@@ -147,17 +152,12 @@ Every operator-bound `--asset` is also exposed as read-only JSON MCP resources v
 
 When an operator-bound file is replaced atomically on disk (for example via `kdna activate`), both the background stat watcher and pre-call/`kdna.reload` checks stage and admit the replacement, bump `generation`, clear prior-generation handles/audits (`MCP_REFERENCE_UNAVAILABLE` / `READ_HANDLE_STALE`), and emit `notifications/resources/updated` (for subscribed URIs) plus `notifications/resources/list_changed`.
 
-For catalog/read/expand, `presentation` is `"body"`, `"full"` or `"task"`.
-Omission means `"body"` whenever the installed Read package provides the body
-projection (the fixed combination below always does); on an installation
-without it, omission keeps the previous `"full"` answer and an explicit
-`"body"` request is refused with `MCP_MODEL_VIEW_UNAVAILABLE` instead of
-quietly returning the envelope. Task presentation also requires
-`view_budget_bytes`; body and full presentations reject that additional field.
-These presentation options are not accepted by binding-status, inspect, audit
+For catalog/read/expand, `presentation` is `"compact"`, `"body"`, `"full"`, `"raw"`, or `"task"`.
+Omission defaults to `"compact"` (`kdna.read.compact/1.2.0`) on `kdna.read` and `"body"` on `kdna.catalog`/`kdna.catalog_all`/`kdna.expand` whenever the installed Read package provides those projections (the fixed combination below always does); on an installation without them, omission keeps `"full"` and explicit `"compact"`/`"body"` requests are refused with `MCP_MODEL_VIEW_UNAVAILABLE`. `"raw"` is an explicit alias of `"full"` returning the complete uncompacted official envelope. Task presentation requires `view_budget_bytes`; other presentations reject that additional field.
+These presentation options are not accepted by binding-status, inspect, audit,
 or cancel, and `kdna.audit` always returns the exact full result it stored.
 
-`kdna.binding-status` reports `presentation_default`, `body_view_contract`,
+`kdna.binding-status` reports `presentation_default`, `read_presentation_default`, `body_view_contract`,
 `compact_view_contract`, and `overview_view_contract` so a consumer can detect
 the installed projections instead of assuming them.
 
@@ -303,11 +303,14 @@ legacy load/plan-load/Runtime Capsule adaptation are absent.
 This adapter reads native container `0.6.0` `.kdna` assets with `kdna.read/0.7.0-candidate`.
 Public `0.6.0` assets require one or more explicit `--asset /absolute/selected.kdna`
 flags (up to 16) with `--allow-read`. For each password-protected `0.6.0` asset
-(`kdna.envelope.aead`, `password` entitlement), place `--asset-password-file
-/absolute/passphrase` or `--asset-password-fd <n>` (`n >= 3`) after its
+(`kdna.envelope.aead`, `password` entitlement), place `--asset-password-keychain <service[:account]>`,
+`--asset-password-cmd <cmd>` (`shell: false`), `--asset-password-file /absolute/passphrase`,
+or `--asset-password-fd <n>` (`n >= 3`) (plus optional `--asset-slot-index <0-15>`) after its
 `--asset` and before the next `--asset`. For a launch with one file,
-`--password-file` and `--password-fd` remain supported. The local CLI receives
-only the credential bound to the file it is opening. Source disclosure
+`--password-keychain`, `--password-cmd`, `--password-file`, `--password-fd`, and `--password-slot-index`
+are also supported (all mutually exclusive per file). Resolved passphrases remain strictly in zeroed
+in-memory buffers and are delivered to local CLI child processes without writing plaintext password
+copies to disk. The local CLI receives only the credential bound to the file it is opening. Source disclosure
 and revision use the direct CLI (`source-open` / `source-pack`) on the
 unencrypted plaintext source rather than MCP read tools. An unsupported
 container format is not permission to convert it implicitly or read its raw payload.

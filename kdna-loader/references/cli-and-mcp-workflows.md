@@ -1,4 +1,4 @@
-# Direct CLI & Local MCP Workflows (`@aikdna/kdna-cli@0.47.10` · `@aikdna/kdna-mcp-server@0.9.2`)
+# Direct CLI & Local MCP Workflows (`@aikdna/kdna-cli@0.47.10` · `@aikdna/kdna-mcp-server@0.9.3`)
 
 This reference expands the command-line, `--session --allow-read`, MCP presentation, compatibility, and upgrade details for [`SKILL.md`](../SKILL.md).
 
@@ -24,14 +24,18 @@ npx -y @aikdna/kdna-cli@0.47.10 review /absolute/selected.kdna --allow-read --fo
 # Diagnostics & error code reference:
 npx -y @aikdna/kdna-cli@0.47.10 doctor --format human
 npx -y @aikdna/kdna-cli@0.47.10 explain LOADER_VERSION_UNSUPPORTED
-# Encrypted 0.6.0 asset (user exports KDNA_PASS outside chat — never in argv or chat):
+# Encrypted 0.6.0 asset (keychain/command/env — never pass passwords in argv or chat):
 npx -y @aikdna/kdna-cli@0.47.10 inspect /absolute/locked.kdna --metadata --format human
+npx -y @aikdna/kdna-cli@0.47.10 read /absolute/locked.kdna --mode catalog --allow-read --format human --password-keychain kdna:my-asset
+npx -y @aikdna/kdna-cli@0.47.10 read /absolute/locked.kdna --mode catalog --allow-read --format human --password-cmd 'op read "op://Vault/KDNA/password"'
 npx -y @aikdna/kdna-cli@0.47.10 read /absolute/locked.kdna --mode catalog --allow-read --format human --password-env KDNA_PASS
 # (pass --compact instead of --format human when structured JSON with loaded_judgment_ids is required; never combine --compact with --format human)
 ```
 
+- **Small-vs-large consumption split**:
+  - **`<= 20–25` judgments or multi-turn thinking-model sessions**: prefer a single-step full read (`kdna read <file> --all --allow-read --format human` where supported, or one batched `exact_selection`) so static prefix caching stays warm across follow-up turns — or route Step 1 `catalog` selection to a lightweight non-thinking model.
+  - **Large systems (`> 25` judgments, such as *AIKDNA Whitepaper* `2.2.0` with 44 judgments) or multi-asset sessions**: use two-step `catalog -> exact_selection` (1–5 relevant IDs or `--section <id>` with `--format human` or `--compact`), or `--mode overview --budget-strategy degrade` for whole-work meta questions. Never use `--mode whole_asset` expecting inline judgment prose.
 - **Safety-floor retry rule**: Omit `--budget` on standard CLI reads (`1000000` UTF-8 bytes is the default; `4000000` on `whole_asset`; never pass token-scale numbers like `--budget 1200`). If a caller-constrained budget fails with `READ_BUDGET_INSUFFICIENT` and reports `budget.floor_bytes` within the Host ceiling, retry once at `floor_bytes`.
-- **Large-work guardrail (`0.47.10`)**: On multi-judgment works (such as *AIKDNA Whitepaper* `2.2.0`, 44 judgments), use `--mode overview --budget-strategy degrade` for whole-work questions, or select 1–5 relevant judgments per `exact_selection` call (or `--section <id>`) with `--format human` or `--compact`. Never use `--mode whole_asset` expecting inline judgment prose.
 
 ### Persistent `--session --allow-read` JSONL Protocol
 
@@ -46,28 +50,28 @@ Start `kdna read /absolute/selected.kdna --session --allow-read` (add `--view fu
 
 `--mode overview`, `--budget-strategy degrade`, `--expand-target`, `--section`, `doctor`, `explain`, and password unlock flags are **not in `0.43.2`**. On `0.43.2` checkouts: run `inspect --json`, read `catalog`, then use `read --session --allow-read` with plural `selection.judgment_ids`.
 
-## 2. Optional Local MCP Adapter (`@aikdna/kdna-mcp-server@0.9.2`)
+## 2. Optional Local MCP Adapter (`@aikdna/kdna-mcp-server@0.9.3`)
 
-The local operator or trusted launcher starts the installed adapter with `--asset /absolute/selected.kdna --allow-read` in **OS process argv** (or repeats `--asset /abs/a.kdna --asset /abs/b.kdna --allow-read` up to 16 files; single-file encrypted launches accept `--password-file <0600-path>` or `--password-fd <n>`, and multi-file launches attach `--asset-password-file <0600-path>` or `--asset-password-fd <n>` immediately after the matching `--asset` — never `/dev/stdin`). Neither `initialize` nor tool arguments can bind, replace, or widen paths.
+The local operator or trusted launcher starts the installed adapter with `--asset /absolute/selected.kdna --allow-read` in **OS process argv** (or repeats `--asset /abs/a.kdna --asset /abs/b.kdna --allow-read` up to 16 files; `--help` / `--version` exit `0`). Single-file encrypted launches accept `--password-keychain <service[:account]>`, `--password-cmd <cmd>` (`shell: false`), `--password-file <0600-path>`, or `--password-fd <n>` (with optional `--password-slot-index <0-15>`); multi-file launches attach `--asset-password-keychain`, `--asset-password-cmd`, `--asset-password-file`, or `--asset-password-fd` (with optional `--asset-slot-index <0-15>`) immediately after the matching `--asset` — never `/dev/stdin`, and zero plaintext temporary password files are written to disk. Neither `initialize` nor tool arguments can bind, replace, or widen paths.
 
 After MCP `initialize` and `notifications/initialized` (supports protocol versions `2026-07-28`, `2025-11-25`, `2025-06-18`, `2025-03-26`, and `2024-11-05`; `2026-07-28` clients may also use stateless `server/discover` or `_meta: { protocolVersion: "2026-07-28" }`):
-Default `tools/list` advertises **4 core tools** (`< 2,500` B): `kdna.catalog`, `kdna.read`, `kdna.diff`, and `kdna.propose`. All legacy tool names (`kdna.binding-status` / `kdna.binding_status`, `kdna.inspect`, `kdna.overview`, `kdna.overview_all`, `kdna.catalog_all`, `kdna.expand`, `kdna.audit`, `kdna.reload`, `kdna.cancel`) remain transparently callable via `tools/call`:
-1. `kdna.binding-status` (legacy alias `kdna.binding_status`) reports local binding state (`bound_asset_count`, `bound_assets`, `body_view_contract`, `compact_view_contract`, `overview_view_contract`).
+Default `tools/list` advertises **4 core tools** (`< 3,200` B, including `budget_strategy`, `selection`, `presentation`, and `view_budget_bytes`): `kdna.catalog`, `kdna.read`, `kdna.diff`, and `kdna.propose`. All legacy tool names (`kdna.binding-status` / `kdna.binding_status`, `kdna.inspect`, `kdna.overview`, `kdna.overview_all`, `kdna.catalog_all`, `kdna.expand`, `kdna.audit`, `kdna.reload`, `kdna.cancel`) remain transparently callable via `tools/call`:
+1. `kdna.binding-status` (legacy alias `kdna.binding_status`) reports local binding state (`bound_asset_count`, `bound_assets`, `presentation_default`, `read_presentation_default`, `body_view_contract`, `compact_view_contract`, `overview_view_contract`).
 2. `kdna.catalog` (`view: "catalog" | "overview"`, optional `asset_id` / `artifact_digest`, optional `budget_bytes` default `1000000`, optional `budget_strategy: "degrade"`) lists the single bound asset or all explicitly operator-bound assets on multi-asset bindings (legacy `kdna.overview` / `kdna.overview_all` / `kdna.catalog_all` remain callable).
-3. `kdna.read` accepts flat `judgment_ids` (auto-defaulting `asset_id`, `asset_version`, and `budget_bytes` on a 1-asset binding), optional `expand_handle` (session `retained-handle:<uuid>`, task `handle:<uuid>`, or direct `"<kind>:<id>"`), or legacy `selection: { asset_id, asset_version, artifact_digest?, judgment_ids }` with optional `budget_strategy: "degrade"` in default `body` presentation.
-4. Legacy `kdna.expand` takes **exactly one** of `handle_id` (`retained-handle:<uuid>` from `body` or `overview`), `expand_target` (`"<kind>:<id>"`, e.g. `"example:origins"`), `handle_ref` (from `task` presentation), or `handle` (from `full` presentation), plus `budget_bytes` and optional `asset_id` / `artifact_digest` (fails closed with `MCP_ARTIFACT_DIGEST_MISMATCH` on digest mismatch).
-5. **Core & lifecycle tools (`@aikdna/kdna-mcp-server@0.9.2`, including default `Reality > File` precedence notice introduced in `0.9.1`)**:
+3. `kdna.read` accepts flat `judgment_ids` (auto-defaulting `asset_id`, `asset_version`, and `budget_bytes` on a 1-asset binding), optional `expand_handle` (session `retained-handle:<uuid>`, task `handle:<uuid>`, or direct `"<kind>:<id>"`), or legacy `selection: { asset_id, asset_version, artifact_digest?, judgment_ids }` with optional `budget_strategy: "degrade"`. Returns compact `kdna.read.compact/1.2.0` (`Reality > File` header + boundaries/exceptions/conflict brakes/handles) by default; pass `presentation: "body"`, `"full"`, or `"raw"` to opt out.
+4. Legacy `kdna.expand` takes **exactly one** of `handle_id` (`retained-handle:<uuid>` from `compact`, `body`, or `overview`), `expand_target` (`"<kind>:<id>"`, e.g. `"example:origins"`), `handle_ref` (from `task` presentation), or `handle` (from `full`/`raw` presentation), plus `budget_bytes` and optional `asset_id` / `artifact_digest` (fails closed with `MCP_ARTIFACT_DIGEST_MISMATCH` on digest mismatch).
+5. **Core & lifecycle tools (`@aikdna/kdna-mcp-server@0.9.3`, including default `Reality > File` precedence notice introduced in `0.9.1`)**:
    - `kdna.diff`: read-only structural comparison (`json`/`human`) between two operator-bound assets.
    - `kdna.propose`: builds and validates a non-destructive `kdna.proposal/1.0.0` artifact (`auto_apply_allowed: false`; writes `.proposal.json` only when `--proposal-out-dir` was explicitly configured at startup; never modifies any `.kdna` file).
    - `kdna.reload`: checks bound `--asset` file stats and atomically rotates updated files (e.g. after `kdna activate`), bumping generation and invalidating prior handles.
    - MCP `resources` (`resources/list`, `resources/read`, `resources/subscribe`, `resources/unsubscribe`): exposes read-only `kdna://asset/<asset_id>/{overview,catalog}` and `kdna://slot/<slot_index>/{overview,catalog}` URIs and emits `notifications/resources/updated` / `notifications/resources/list_changed` on rotation.
 6. `kdna.cancel` revokes the entire process binding and terminates every bound CLI session.
 
-### Presentation Modes (`body` / `full` / `task`)
+### Presentation Modes (`compact` / `body` / `full` / `raw` / `task`)
 
-- When `presentation` is omitted on `kdna.catalog`, `kdna.catalog_all`, `kdna.read`, or `kdna.expand`, the adapter defaults to the installed Read package's `body` view (supporting optional `budget_strategy: "degrade"`).
-- Pass `presentation: "full"` when you need the complete official Read envelope (full verification, receipt, and 14-field handles).
-- Only `presentation: "task"` accepts and requires `view_budget_bytes` (`kdna.mcp.task-presentation/0.1.0` with external `content_aliases`, `verification_summary`, short `handle_ref`, and `audit.audit_ref` retrievable via `kdna.audit`); `budget_strategy: "degrade"` is rejected on `full` and `task` presentations.
+- When `presentation` is omitted, `kdna.read` defaults to `compact` (`kdna.read.compact/1.2.0`, reducing single-judgment payloads by `75–85%` while retaining `Reality > File`, boundaries, exceptions, conflict brakes, and expansion handles), while `kdna.catalog`, `kdna.catalog_all`, and full-handle `kdna.expand` default to `body` (both supporting `budget_strategy: "degrade"`).
+- Pass `presentation: "body"` for uncompacted `kdna.read.model-view/0.2.0`, or `presentation: "full"` / `"raw"` when you need the complete uncompacted official Read envelope (full verification, receipt, and 14-field handles).
+- Only `presentation: "task"` accepts and requires `view_budget_bytes` (`kdna.mcp.task-presentation/0.1.0` with external `content_aliases`, `verification_summary`, short `handle_ref`, and `audit.audit_ref` retrievable via `kdna.audit`); `budget_strategy: "degrade"` is rejected on `full`, `raw`, and `task` presentations.
 
 ## 3. User-Consented Upgrade Protocol
 

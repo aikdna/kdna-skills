@@ -174,7 +174,7 @@ export function buildMcpConfigSnippet({
     baseArgs = [platform === "win32" ? pathImpl.normalize(localServer) : localServer];
   } else {
     command = platform === "win32" ? "npx.cmd" : "npx";
-    baseArgs = ["-y", "@aikdna/kdna-mcp-server@0.9.2"];
+    baseArgs = ["-y", "@aikdna/kdna-mcp-server@0.9.3"];
   }
 
   const args = [...baseArgs];
