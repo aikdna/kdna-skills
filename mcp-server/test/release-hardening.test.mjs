@@ -218,7 +218,7 @@ test("source Runtime 0.9.3 binds release-ready CLI Core and Read", () => {
     version: pkg.version,
     transport: { type: "stdio" },
   }]);
-  const versions = {cli:"0.47.10",core:"0.37.17",read:"0.13.11"};
+  const versions = {cli:"0.47.11",core:"0.37.17",read:"0.13.11"};
   assert.deepEqual(pkg.dependencies, { "@aikdna/kdna-cli": versions.cli });
   assert.equal(pkg.overrides, undefined);
   assert.deepEqual(lock.packages[""].dependencies, pkg.dependencies);

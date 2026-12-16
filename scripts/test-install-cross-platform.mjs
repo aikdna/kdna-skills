@@ -294,7 +294,7 @@ test("install-cross-platform.mjs generates OS-specific MCP snippets and merges J
     const ps1 = fs.readFileSync(path.join(REPO_ROOT, "install.ps1"), "utf8");
     assert.match(ps1, /Get-Item -LiteralPath \$cur -Force -ErrorAction SilentlyContinue/);
     assert.match(ps1, /Assert-NotReparsePoint \$SkillBase \$rel\r?\n\s*\$dst = Join-Path \$SkillBase \(\$rel -replace "\/", "\\"\)\r?\n\s*Remove-Item/);
-    assert.match(ps1, /Write-Host 'an asset\. Use `@aikdna\/kdna-cli@0\.47\.10`/);
+    assert.match(ps1, /Write-Host 'an asset\. Use `@aikdna\/kdna-cli@0\.47\.11`/);
     assert.match(ps1, /-ExecutionPolicy Bypass/);
     assert.ok(!winCodex.content.includes("required = true"));
   } finally {

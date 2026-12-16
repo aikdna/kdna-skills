@@ -695,7 +695,7 @@ export function main(argv = process.argv.slice(2)) {
     if (!opts.check) {
       process.stdout.write(
         "\nSkill placement does not activate the Host or grant permission to read or create an asset.\n" +
-        "Use `@aikdna/kdna-cli@0.47.10` as the primary direct CLI route.\n",
+        "Use `@aikdna/kdna-cli@0.47.11` as the primary direct CLI route.\n",
       );
     }
     return 0;

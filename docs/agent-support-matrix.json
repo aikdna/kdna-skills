@@ -5,13 +5,13 @@
   "overall_status": "local_stdio_adapter",
   "candidate_runtime": {
     "mcp": "0.9.3",
-    "cli": "0.47.10",
+    "cli": "0.47.11",
     "core": "0.37.17",
     "read": "0.13.11",
     "read_contract": "kdna.read/0.7.0-candidate",
     "private": false,
     "publication": "candidate_local",
-    "publication_scope": "Local release candidate @aikdna/kdna-mcp-server@0.9.3 keeps its sole direct dependency and offline vendor lock on published CLI 0.47.10, Core 0.37.17, and Read 0.13.11 (kdna.read/0.7.0-candidate) until CLI 0.47.11 hits npm. Same-minor forward compatibility keeps the runtime guard accepting CLI 0.47.7+ (including 0.47.10 and 0.47.11; CLI 0.48.0 remains excluded). 0.9.3 defaults kdna.read to compactReadResult (kdna.read.compact/1.2.0, -75-85% vs uncompacted body/full, with explicit presentation raw/full/body opt-outs), completes all 4 core tools' tools/list schemas (< 3,200 B; 3,057 B), adds --help/--version (exit 0) and readable startup stderr, and adds zero-plaintext-on-disk --password-keychain/--password-cmd/--asset-password-* unlock flags."
+    "publication_scope": "Local release candidate @aikdna/kdna-mcp-server@0.9.3 pins exact live published companion CLI 0.47.11, Core 0.37.17, and Read 0.13.11 (kdna.read/0.7.0-candidate). Same-minor forward compatibility keeps the runtime guard accepting CLI 0.47.7+ (MIN_RUNTIME_VERSIONS.cli stays 0.47.7; CLI 0.48.0 remains excluded). 0.9.3 defaults kdna.read to compactReadResult (kdna.read.compact/1.2.0, -75-85% vs uncompacted body/full, with explicit presentation raw/full/body opt-outs), completes all 4 core tools' tools/list schemas (< 3,200 B; 3,057 B), adds --help/--version (exit 0) and readable startup stderr, and adds zero-plaintext-on-disk --password-keychain/--password-cmd/--asset-password-* unlock flags."
   },
   "tool_surface": [
     "kdna.catalog",
@@ -407,7 +407,7 @@
     "date": "2026-12-16",
     "node_version": "26.5.0",
     "mcp_version": "0.9.3",
-    "cli_version": "0.47.10",
+    "cli_version": "0.47.11",
     "assets_exercised": [
       "graph-cross.kdna"
     ],
@@ -428,7 +428,7 @@
       "kdna.cancel"
     ],
     "skill_installer_verified": true,
-    "scope": "Local stdio MCP 0.9.3 server (default compact kdna.read, 4-tool tools/list < 3,200 B with complete runtime schemas, --help/--version exit 0 + readable stderr, zero-disk --password-keychain/--password-cmd/--asset-password-* unlock, legacy tools/call dispatch, MCP 2026-07-28 negotiation + stateless mode + server/discover, and default Reality > File precedence notice), direct CLI 0.47.10 read/inspect/validate, warn-only default hooks / opt-in --strict regression suite, and cross-platform skill placement verified; named interactive Host model-turn behavior remains governed by separate Host observations."
+    "scope": "Local stdio MCP 0.9.3 server (default compact kdna.read, 4-tool tools/list < 3,200 B with complete runtime schemas, --help/--version exit 0 + readable stderr, zero-disk --password-keychain/--password-cmd/--asset-password-* unlock, legacy tools/call dispatch, MCP 2026-07-28 negotiation + stateless mode + server/discover, and default Reality > File precedence notice), direct CLI 0.47.11 read/inspect/validate, warn-only default hooks / opt-in --strict regression suite, and cross-platform skill placement verified; named interactive Host model-turn behavior remains governed by separate Host observations."
   },
   "protocol_capabilities": {
     "release_stage": "candidate_0.9.3",

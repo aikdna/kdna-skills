@@ -1,6 +1,6 @@
 # KDNA with WorkBuddy（桌面端通用 Agent）
 
-Runtime coordinates: `@aikdna/kdna-mcp-server@0.9.3` / `@aikdna/kdna-cli@0.47.10` / Core `0.37.17` / Read `0.13.11` (contract `kdna.read/0.7.0-candidate`). WorkBuddy Desktop (`5.12.3`) is a GUI-only Electron runtime with no headless CLI MCP verifier; standalone stdio vectors and CLI `0.47.8` were verified locally on 2026-12-15 while interactive GUI sessions remain unverified in [`docs/agent-support-matrix.json`](../../docs/agent-support-matrix.json).
+Runtime coordinates: `@aikdna/kdna-mcp-server@0.9.3` / `@aikdna/kdna-cli@0.47.11` / Core `0.37.17` / Read `0.13.11` (contract `kdna.read/0.7.0-candidate`). WorkBuddy Desktop (`5.12.3`) is a GUI-only Electron runtime with no headless CLI MCP verifier; standalone stdio vectors and CLI `0.47.8` were verified locally on 2026-12-15 while interactive GUI sessions remain unverified in [`docs/agent-support-matrix.json`](../../docs/agent-support-matrix.json).
 
 WorkBuddy（腾讯桌面端 Agent）原生支持 **Agent Skills** 与 **stdio MCP**。用户级配置位于 `~/.workbuddy/`（macOS / Linux）或 `%USERPROFILE%\.workbuddy\`（Windows），项目级配置位于 `<项目目录>\.workbuddy\`。
 
@@ -27,31 +27,31 @@ From a `kdna-skills` checkout, install both Skills (`kdna-loader/` with `referen
 
 ## 2. Install or Verify the Official KDNA CLI
 
-Requires **Node.js >= 22**. Choose either the npm package (`@aikdna/kdna-cli@0.47.10`) or the checkout's offline vendored graph (`CLI 0.47.10 for MCP 0.9.3`):
+Requires **Node.js >= 22**. Choose either the npm package (`@aikdna/kdna-cli@0.47.11`) or the checkout's offline vendored graph (`CLI 0.47.11 for MCP 0.9.3`):
 
 ```sh
 # Option A — macOS / Linux npm (add --registry=https://registry.npmmirror.com only on CN timeout)
-npx -y @aikdna/kdna-cli@0.47.10 --help
+npx -y @aikdna/kdna-cli@0.47.11 --help
 # or install globally:
-npm install -g @aikdna/kdna-cli@0.47.10
+npm install -g @aikdna/kdna-cli@0.47.11
 
-# Option B — Offline verified read-only graph inside this kdna-skills checkout (CLI 0.47.10 for MCP 0.9.3)
+# Option B — Offline verified read-only graph inside this kdna-skills checkout (CLI 0.47.11 for MCP 0.9.3)
 bash install-cli.sh
 ```
 
 Windows PowerShell（若直连 npm 超时可追加 `--registry=https://registry.npmmirror.com`）：
 
 ```powershell
-npx.cmd -y @aikdna/kdna-cli@0.47.10 --help
+npx.cmd -y @aikdna/kdna-cli@0.47.11 --help
 # 全局安装：
-npm install -g @aikdna/kdna-cli@0.47.10
+npm install -g @aikdna/kdna-cli@0.47.11
 # 或在本仓库 mcp-server\ 内离线安装已校验依赖图：
 npm --prefix mcp-server ci --offline --ignore-scripts --omit=optional --no-audit --no-fund
 ```
 
 ## 3. Direct CLI Workflow (Recommended Default)
 
-When WorkBuddy has terminal access, use `@aikdna/kdna-cli@0.47.10` directly for the exact file the user selected:
+When WorkBuddy has terminal access, use `@aikdna/kdna-cli@0.47.11` directly for the exact file the user selected:
 
 ### Reading a `.kdna` Asset (`kdna-loader`)
 
@@ -69,9 +69,9 @@ kdna read /absolute/selected.kdna --expand-target example:<id> --allow-read --fo
 Windows PowerShell（使用 `npx.cmd` 或全局 `kdna`）：
 
 ```powershell
-npx.cmd -y @aikdna/kdna-cli@0.47.10 read "C:\Users\<you>\Documents\selected.kdna" --mode overview --budget-strategy degrade --allow-read --format human
-npx.cmd -y @aikdna/kdna-cli@0.47.10 read "C:\Users\<you>\Documents\selected.kdna" --mode catalog --allow-read --format human
-npx.cmd -y @aikdna/kdna-cli@0.47.10 read "C:\Users\<you>\Documents\selected.kdna" --mode exact_selection --judgment-id <id-1>,<id-2> --allow-read --format human
+npx.cmd -y @aikdna/kdna-cli@0.47.11 read "C:\Users\<you>\Documents\selected.kdna" --mode overview --budget-strategy degrade --allow-read --format human
+npx.cmd -y @aikdna/kdna-cli@0.47.11 read "C:\Users\<you>\Documents\selected.kdna" --mode catalog --allow-read --format human
+npx.cmd -y @aikdna/kdna-cli@0.47.11 read "C:\Users\<you>\Documents\selected.kdna" --mode exact_selection --judgment-id <id-1>,<id-2> --allow-read --format human
 ```
 
 - Use `--mode overview` for whole-asset/meta questions, or read `catalog` first and select only the 1–5 judgment IDs relevant to the current task (`0` is valid when none apply).
