@@ -263,9 +263,9 @@ export const EXPECTED_GRAPH = {
     }
   },
   "node_modules/@aikdna/kdna-cli": {
-    "version": "0.47.10",
-    "resolved": "file:vendor/aikdna-kdna-cli-0.47.10.tgz",
-    "integrity": "sha512-M46N3ai3kaA5mvAUvYMONbxzBGGyl/RVSbRUKowu1KtKdzmT2D15UheNWG3nFxgV/Pb07Rq6vBGse7DOObRzcg==",
+    "version": "0.47.11",
+    "resolved": "file:vendor/aikdna-kdna-cli-0.47.11.tgz",
+    "integrity": "sha512-jkqeVBAdAXf88kiiq3JBGE4WyPXBTgL3bbkRzyJba796kVTvL4Dz9mphzrfD5nUduIDUFX/EfqKS8zRBdA4u3g==",
     "license": "Apache-2.0",
     "dependencies": {
       "@aikdna/kdna-core": "0.37.17",
@@ -360,10 +360,10 @@ export const ARTIFACTS = [
   },
   {
     "name": "@aikdna/kdna-cli",
-    "version": "0.47.10",
-    "sha256": "27d3cad6a102d21faaef99afd3e9466adc254f58496c809a8f5ca58f86457a8c",
-    "integrity": "sha512-M46N3ai3kaA5mvAUvYMONbxzBGGyl/RVSbRUKowu1KtKdzmT2D15UheNWG3nFxgV/Pb07Rq6vBGse7DOObRzcg==",
-    "file": "vendor/aikdna-kdna-cli-0.47.10.tgz"
+    "version": "0.47.11",
+    "sha256": "ed8a4fb45069c45f8d4ff987eb5ea085a44a488157990f84a0c418b1c55377dd",
+    "integrity": "sha512-jkqeVBAdAXf88kiiq3JBGE4WyPXBTgL3bbkRzyJba796kVTvL4Dz9mphzrfD5nUduIDUFX/EfqKS8zRBdA4u3g==",
+    "file": "vendor/aikdna-kdna-cli-0.47.11.tgz"
   }
 ];
 export const PACKED_FILES = ["LICENSE","NOTICE","README.md","bin/kdna-mcp.mjs","bin/model-view.mjs","bin/operator-binding.mjs","bin/read-session.mjs","bin/reading-views.mjs","bin/task-content.mjs","package.json","server.json"];
@@ -378,9 +378,9 @@ export function validateSourceFacts({ packageJson, lock, root }) {
     false,
     "published npm package must not bundle offline vendor/*.tgz archives alongside registry dependencies",
   );
-  const directDependencies = { "@aikdna/kdna-cli": "0.47.10" };
+  const directDependencies = { "@aikdna/kdna-cli": "0.47.11" };
   assert.deepEqual(packageJson.dependencies, directDependencies);
-  assert.deepEqual(packageJson.kdna_runtime, { cli: "0.47.10", core: "0.37.17", read: "0.13.11", read_contract: "kdna.read/0.7.0-candidate" });
+  assert.deepEqual(packageJson.kdna_runtime, { cli: "0.47.11", core: "0.37.17", read: "0.13.11", read_contract: "kdna.read/0.7.0-candidate" });
   assert.equal(packageJson.overrides, undefined, "published manifest must not duplicate transitive overrides");
   assert.equal(lock.name, packageJson.name); assert.equal(lock.version, packageJson.version);
   assert.equal(lock.lockfileVersion, 3); assert.deepEqual(lock.packages[""].dependencies, directDependencies);
@@ -427,9 +427,9 @@ export function verifyRuntime(root = ROOT) {
   assert.equal(packed.status, 0, packed.stderr);
   const result = validateCandidateFacts({ packageJson: read(root, "package.json"), lock: read(root, "package-lock.json"), installed, packedFiles: JSON.parse(packed.stdout)[0].files, root });
   const bindingBytes = fs.readFileSync(path.join(root, "node_modules/@aikdna/kdna-cli/public-contract-binding.json"));
-  assert.equal(crypto.createHash("sha256").update(bindingBytes).digest("hex"), "cf7681851ded33db9c1f8ddec5bf843b6d733b36ddbee86f725ed0ad190a22e7", "the entire native CLI route binding must stay exact");
+  assert.equal(crypto.createHash("sha256").update(bindingBytes).digest("hex"), "e0928c8aa4a38a36cdb2a78509937eccfa4e29f439389669133907578cf07430", "the entire native CLI route binding must stay exact");
   const cliBinding = JSON.parse(bindingBytes);
-  assert.equal(cliBinding.implementation.version, "0.47.10");
+  assert.equal(cliBinding.implementation.version, "0.47.11");
   assert.equal(cliBinding.tuple.container, "0.6.0");
   assert.equal(cliBinding.tuple.read, "kdna.read/0.7.0-candidate");
   for (const name of ["core", "read"]) {

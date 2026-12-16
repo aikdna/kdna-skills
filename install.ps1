@@ -394,5 +394,5 @@ if ($McpConfig) {
 
 Write-Host ""
 Write-Host "Skill placement does not activate the Host or grant permission to read or create"
-Write-Host 'an asset. Use `@aikdna/kdna-cli@0.47.10` as the primary direct CLI route (or run'
+Write-Host 'an asset. Use `@aikdna/kdna-cli@0.47.11` as the primary direct CLI route (or run'
 Write-Host "npm --prefix mcp-server ci --offline --ignore-scripts --omit=optional --no-audit --no-fund)."

@@ -1,34 +1,34 @@
-# Direct CLI & Local MCP Workflows (`@aikdna/kdna-cli@0.47.10` · `@aikdna/kdna-mcp-server@0.9.3`)
+# Direct CLI & Local MCP Workflows (`@aikdna/kdna-cli@0.47.11` · `@aikdna/kdna-mcp-server@0.9.3`)
 
 This reference expands the command-line, `--session --allow-read`, MCP presentation, compatibility, and upgrade details for [`SKILL.md`](../SKILL.md).
 
-## 1. Direct CLI Commands (`@aikdna/kdna-cli@0.47.10`)
+## 1. Direct CLI Commands (`@aikdna/kdna-cli@0.47.11`)
 
 Compatible with `0.47.8`, `0.47.7`, `0.47.4`, `0.47.3`, `0.46.0`, `0.45.2`, `0.43.3`, and `0.43.2` checkouts (add `--registry=https://registry.npmmirror.com` only on Mainland China npm timeout):
 
 ```sh
-npx -y @aikdna/kdna-cli@0.47.10 inspect /absolute/selected.kdna --format human
-npx -y @aikdna/kdna-cli@0.47.10 validate /absolute/selected.kdna --system --format human
+npx -y @aikdna/kdna-cli@0.47.11 inspect /absolute/selected.kdna --format human
+npx -y @aikdna/kdna-cli@0.47.11 validate /absolute/selected.kdna --system --format human
 # Whole-asset / meta overview (single bounded call, safety-first degrade):
-npx -y @aikdna/kdna-cli@0.47.10 read /absolute/selected.kdna --mode overview --budget-strategy degrade --allow-read --format human
+npx -y @aikdna/kdna-cli@0.47.11 read /absolute/selected.kdna --mode overview --budget-strategy degrade --allow-read --format human
 # Multi-file overview or catalog comparison:
-npx -y @aikdna/kdna-cli@0.47.10 read --assets /abs/a.kdna,/abs/b.kdna --mode overview --allow-read --format human
+npx -y @aikdna/kdna-cli@0.47.11 read --assets /abs/a.kdna,/abs/b.kdna --mode overview --allow-read --format human
 # Task-scoped application (catalog first -> batched 1-5 relevant IDs or --section <id>):
-npx -y @aikdna/kdna-cli@0.47.10 read /absolute/selected.kdna --mode catalog --allow-read --format human
-npx -y @aikdna/kdna-cli@0.47.10 read /absolute/selected.kdna --mode exact_selection --judgment-id <id-1>,<id-2> --allow-read --format human
-npx -y @aikdna/kdna-cli@0.47.10 read /absolute/selected.kdna --section <section-id> --allow-read --format human
+npx -y @aikdna/kdna-cli@0.47.11 read /absolute/selected.kdna --mode catalog --allow-read --format human
+npx -y @aikdna/kdna-cli@0.47.11 read /absolute/selected.kdna --mode exact_selection --judgment-id <id-1>,<id-2> --allow-read --format human
+npx -y @aikdna/kdna-cli@0.47.11 read /absolute/selected.kdna --section <section-id> --allow-read --format human
 # On-demand target-scoped expansion (~1.1-2.6 KB without parent closure bloat):
-npx -y @aikdna/kdna-cli@0.47.10 read /absolute/selected.kdna --expand-target example:<id> --allow-read --format human
+npx -y @aikdna/kdna-cli@0.47.11 read /absolute/selected.kdna --expand-target example:<id> --allow-read --format human
 # Full-text author review proof sheet (when every judgment body is requested):
-npx -y @aikdna/kdna-cli@0.47.10 review /absolute/selected.kdna --allow-read --format human
+npx -y @aikdna/kdna-cli@0.47.11 review /absolute/selected.kdna --allow-read --format human
 # Diagnostics & error code reference:
-npx -y @aikdna/kdna-cli@0.47.10 doctor --format human
-npx -y @aikdna/kdna-cli@0.47.10 explain LOADER_VERSION_UNSUPPORTED
+npx -y @aikdna/kdna-cli@0.47.11 doctor --format human
+npx -y @aikdna/kdna-cli@0.47.11 explain LOADER_VERSION_UNSUPPORTED
 # Encrypted 0.6.0 asset (keychain/command/env — never pass passwords in argv or chat):
-npx -y @aikdna/kdna-cli@0.47.10 inspect /absolute/locked.kdna --metadata --format human
-npx -y @aikdna/kdna-cli@0.47.10 read /absolute/locked.kdna --mode catalog --allow-read --format human --password-keychain kdna:my-asset
-npx -y @aikdna/kdna-cli@0.47.10 read /absolute/locked.kdna --mode catalog --allow-read --format human --password-cmd 'op read "op://Vault/KDNA/password"'
-npx -y @aikdna/kdna-cli@0.47.10 read /absolute/locked.kdna --mode catalog --allow-read --format human --password-env KDNA_PASS
+npx -y @aikdna/kdna-cli@0.47.11 inspect /absolute/locked.kdna --metadata --format human
+npx -y @aikdna/kdna-cli@0.47.11 read /absolute/locked.kdna --mode catalog --allow-read --format human --password-keychain kdna:my-asset
+npx -y @aikdna/kdna-cli@0.47.11 read /absolute/locked.kdna --mode catalog --allow-read --format human --password-cmd 'op read "op://Vault/KDNA/password"'
+npx -y @aikdna/kdna-cli@0.47.11 read /absolute/locked.kdna --mode catalog --allow-read --format human --password-env KDNA_PASS
 # (pass --compact instead of --format human when structured JSON with loaded_judgment_ids is required; never combine --compact with --format human)
 ```
 
@@ -75,11 +75,11 @@ Default `tools/list` advertises **4 core tools** (`< 3,200` B, including `budget
 
 ## 3. User-Consented Upgrade Protocol
 
-If the pinned CLI coordinate (`@aikdna/kdna-cli@0.47.10`) or installed skill files are missing, unavailable offline, or older than an asset's `compatibility.min_loader_version` (`LOADER_VERSION_UNSUPPORTED`):
+If the pinned CLI coordinate (`@aikdna/kdna-cli@0.47.11`) or installed skill files are missing, unavailable offline, or older than an asset's `compatibility.min_loader_version` (`LOADER_VERSION_UNSUPPORTED`):
 1. **Never bypass verification silently**: never use a private parser or raw unzipping.
 2. **Explain the mismatch plainly**: report installed skill `version` / `cli_target` (or `kdna doctor --format human`) and run `kdna explain <code>`.
 3. **Request explicit user consent for upgrade**:
    - POSIX (macOS / Linux): `bash install.sh --<host> --check` -> `bash install.sh --<host> --upgrade`
    - Windows PowerShell (add `powershell -ExecutionPolicy Bypass -File` on default `Restricted` setups): `.\install.ps1 -<Host> -Check` -> `.\install.ps1 -<Host> -Upgrade`
    - Cross-platform Node.js: `node scripts/install-cross-platform.mjs --<host> --check` -> `node scripts/install-cross-platform.mjs --<host> --upgrade`
-   - CLI check: `npx -y @aikdna/kdna-cli@0.47.10 doctor --format human`
+   - CLI check: `npx -y @aikdna/kdna-cli@0.47.11 doctor --format human`

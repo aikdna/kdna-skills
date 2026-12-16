@@ -1,6 +1,6 @@
 # KDNA with Claude Code
 
-Runtime coordinates: `@aikdna/kdna-mcp-server@0.9.3` / `@aikdna/kdna-cli@0.47.10` / Core `0.37.17` / Read `0.13.11` (contract `kdna.read/0.7.0-candidate`). Non-LLM local check on `Claude Code 2.1.301` (2026-12-15) verified live MCP `0.9.0` stdio connection (`Connected`); interactive model turns remain unverified in [`docs/agent-support-matrix.json`](../../docs/agent-support-matrix.json).
+Runtime coordinates: `@aikdna/kdna-mcp-server@0.9.3` / `@aikdna/kdna-cli@0.47.11` / Core `0.37.17` / Read `0.13.11` (contract `kdna.read/0.7.0-candidate`). Non-LLM local check on `Claude Code 2.1.301` (2026-12-15) verified live MCP `0.9.0` stdio connection (`Connected`); interactive model turns remain unverified in [`docs/agent-support-matrix.json`](../../docs/agent-support-matrix.json).
 
 ## 1. Install Both KDNA Skills (`kdna-loader` + `kdna-creator`)
 
@@ -24,21 +24,21 @@ node scripts/install-cross-platform.mjs --claude
 
 ## 2. Install or Verify the Official KDNA CLI
 
-Requires **Node.js >= 22**. Choose either the npm package (`@aikdna/kdna-cli@0.47.10`) or the checkout's offline vendored graph (`CLI 0.47.10 for MCP 0.9.3`):
+Requires **Node.js >= 22**. Choose either the npm package (`@aikdna/kdna-cli@0.47.11`) or the checkout's offline vendored graph (`CLI 0.47.11 for MCP 0.9.3`):
 
 ```sh
 # Option A — Run or install from npm (add --registry=https://registry.npmmirror.com only on CN timeout)
-npx -y @aikdna/kdna-cli@0.47.10 --help
+npx -y @aikdna/kdna-cli@0.47.11 --help
 # or install globally:
-npm install -g @aikdna/kdna-cli@0.47.10
+npm install -g @aikdna/kdna-cli@0.47.11
 
-# Option B — Offline verified read-only graph inside this kdna-skills checkout (CLI 0.47.10 for MCP 0.9.3)
+# Option B — Offline verified read-only graph inside this kdna-skills checkout (CLI 0.47.11 for MCP 0.9.3)
 bash install-cli.sh
 ```
 
 ## 3. Direct CLI Workflow (Recommended Default)
 
-When Claude Code has Bash tool access, use `@aikdna/kdna-cli@0.47.10` directly for the exact file the user selected:
+When Claude Code has Bash tool access, use `@aikdna/kdna-cli@0.47.11` directly for the exact file the user selected:
 
 ### Reading a `.kdna` Asset (`kdna-loader`)
 
@@ -53,7 +53,7 @@ kdna read /absolute/selected.kdna --expand-target example:<id> --allow-read --fo
 
 - Use `--mode overview` for whole-asset/meta questions, or read `catalog` first and select only the 1–5 judgment IDs relevant to the current task (`0` is valid when none apply).
 - Pass `--format human` or `--compact` (with `--budget-strategy degrade` under tight context budgets) on multi-judgment works (such as the *AIKDNA Whitepaper* `2.2.0`) so output stays compact while preserving full `scope`, `boundaries`, conditional `exceptions`, `misuse`, and `closure`.
-- On Windows PowerShell, use `npx.cmd -y @aikdna/kdna-cli@0.47.10 ...` (and `$env:KDNA_PASS = "..."` outside chat for `--password-env KDNA_PASS`).
+- On Windows PowerShell, use `npx.cmd -y @aikdna/kdna-cli@0.47.11 ...` (and `$env:KDNA_PASS = "..."` outside chat for `--password-env KDNA_PASS`).
 - For password-protected `0.6.0` assets, pass `--password-env <VAR>` (user exports outside chat), `--password-prompt` (interactive TTY), `--password-file /path/to/0600-passphrase.txt`, or `--password-fd <n>` (`n >= 3`) — never pass a password in `argv` or chat, and never use `/dev/stdin` with `--session`.
 
 ### Co-Creating, Revising, and Protecting a `.kdna` Asset (`kdna-creator`)
