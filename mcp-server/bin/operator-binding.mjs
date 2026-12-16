@@ -2,8 +2,58 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 
 export const MAX_BOUND_ASSETS = 16;
+
+const defaultPackageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const PASSWORD_SOURCE_FLAGS = new Set([
+  "--password-file",
+  "--password-fd",
+  "--password-keychain",
+  "--password-cmd",
+  "--asset-password-file",
+  "--asset-password-fd",
+  "--asset-password-keychain",
+  "--asset-password-cmd",
+]);
+const SLOT_INDEX_RE = /^(?:[0-9]|1[0-5])$/;
+
+function loadDefaultPasswordSources() {
+  try {
+    const realRoot = fs.realpathSync(defaultPackageRoot);
+    const roots = [path.join(realRoot, "node_modules")];
+    if (
+      path.basename(path.dirname(realRoot)) === "@aikdna" &&
+      path.basename(path.dirname(path.dirname(realRoot))) === "node_modules"
+    ) {
+      roots.push(path.dirname(path.dirname(realRoot)));
+    }
+    for (const base of roots) {
+      const cliDir = path.join(base, "@aikdna", "kdna-cli");
+      const pkgPath = path.join(cliDir, "package.json");
+      if (!fs.existsSync(pkgPath)) continue;
+      const dirStat = fs.lstatSync(cliDir);
+      if (!dirStat.isDirectory() || dirStat.isSymbolicLink() || fs.realpathSync(cliDir) !== cliDir) {
+        throw new AdapterError("MCP_RUNTIME_INVALID", "The local KDNA CLI installation is unavailable or symlinked.");
+      }
+      const cliRequire = createRequire(pkgPath);
+      const mod = cliRequire("./src/password-sources.js");
+      if (
+        typeof mod.parseKeychainSpec === "function" &&
+        typeof mod.parsePasswordCommand === "function" &&
+        typeof mod.resolvePasswordKeychain === "function" &&
+        typeof mod.resolvePasswordCmd === "function"
+      ) {
+        return mod;
+      }
+    }
+  } catch (error) {
+    if (error instanceof AdapterError) throw error;
+  }
+  return null;
+}
 
 export class AdapterError extends Error {
   constructor(code, message) { super(message); this.code = code; }
@@ -11,7 +61,7 @@ export class AdapterError extends Error {
 const invalid = () => new AdapterError("MCP_BINDING_INVALID", "The operator-selected local file is unavailable or changed.");
 const invalidProposalDir = () => new AdapterError("MCP_BINDING_INVALID", "The operator-supplied --proposal-out-dir directory is unavailable or invalid.");
 const invalidPassword = () => new AdapterError("MCP_BINDING_INVALID", "The operator-supplied password source is unavailable or invalid.");
-const invalidArguments = () => new AdapterError("MCP_ARGUMENT_INVALID", "Use --asset /absolute/selected.kdna [--asset-password-file /absolute/passphrase | --asset-password-fd <fd>=3..] [--asset ...] [--proposal-out-dir /absolute/dir] --allow-read, or start without a binding.");
+const invalidArguments = () => new AdapterError("MCP_ARGUMENT_INVALID", "Use --asset /absolute/selected.kdna [--asset-password-file /absolute/passphrase | --asset-password-fd <fd>=3.. | --asset-password-keychain <service[:account]> | --asset-password-cmd <cmd>] [--asset-slot-index <0-15>] [--asset ...] [--password-file ... | --password-fd ... | --password-keychain ... | --password-cmd ...] [--password-slot-index <0-15>] [--proposal-out-dir /absolute/dir] --allow-read, or start without a binding.");
 const sameFile = (a, b) => a.isFile() && b.isFile() && a.dev === b.dev && a.ino === b.ino && a.size === b.size && a.mtimeMs === b.mtimeMs && a.ctimeMs === b.ctimeMs;
 const sameDiskStat = (a, b) => Boolean(a && b && a.dev === b.dev && a.ino === b.ino && a.mtimeMs === b.mtimeMs && a.size === b.size);
 
@@ -218,9 +268,17 @@ function copyAssetFile(selectedPath, destinationPath) {
 }
 
 // Only the local operator/trusted launcher supplies argv, never MCP input.
-export function bindOperatorInput(argv) {
+export function bindOperatorInput(argv, { passwordSources = null } = {}) {
   const selected = [];
-  let allowed = false, sharedCredential, proposalOutDirRaw;
+  let allowed = false, sharedCredential, sharedSlotIndex, proposalOutDirRaw;
+  let resolvedPwSources = passwordSources;
+  const requirePasswordSources = () => {
+    if (!resolvedPwSources) resolvedPwSources = loadDefaultPasswordSources();
+    if (!resolvedPwSources) {
+      throw new AdapterError("MCP_RUNTIME_INVALID", "The installed KDNA CLI does not provide password-sources support.");
+    }
+    return resolvedPwSources;
+  };
   for (let i = 0; i < argv.length; i++) {
     const flag = argv[i], value = argv[i + 1];
     if (flag === "--asset" && typeof value === "string" && value.length > 0) {
@@ -238,13 +296,59 @@ export function bindOperatorInput(argv) {
       if (typeof value !== "string" || value.length === 0) throw invalidArguments();
       proposalOutDirRaw = value;
       i++;
-    } else if (["--password-file", "--password-fd", "--asset-password-file", "--asset-password-fd"].includes(flag)) {
+    } else if (flag === "--password-slot-index" || flag === "--asset-slot-index") {
+      const forAsset = flag === "--asset-slot-index", asset = selected.at(-1);
+      if (forAsset ? !asset || asset.slotIndex !== undefined : sharedSlotIndex !== undefined) {
+        throw new AdapterError("MCP_ARGUMENT_INVALID", `${flag} may be specified at most once and must attach to a valid binding.`);
+      }
+      if (typeof value !== "string" || !SLOT_INDEX_RE.test(value)) {
+        throw new AdapterError("MCP_ARGUMENT_INVALID", `${flag} must be an integer from 0 through 15.`);
+      }
+      const slotIndex = Number(value);
+      if (forAsset) asset.slotIndex = slotIndex;
+      else sharedSlotIndex = slotIndex;
+      i++;
+    } else if (PASSWORD_SOURCE_FLAGS.has(flag)) {
       const forAsset = flag.startsWith("--asset-"), asset = selected.at(-1);
-      if (forAsset ? !asset || asset.credential : sharedCredential) throw invalidArguments();
+      if (forAsset ? !asset : false) throw invalidArguments();
+      if (forAsset ? asset.credential : sharedCredential) {
+        throw new AdapterError("MCP_ARGUMENT_INVALID", forAsset
+          ? "Provide at most one password source per --asset (--asset-password-file, --asset-password-fd, --asset-password-keychain, or --asset-password-cmd)."
+          : "Provide at most one global password source (--password-file, --password-fd, --password-keychain, or --password-cmd).");
+      }
       if (typeof value !== "string" || value.length === 0) throw invalidArguments();
-      const fd = flag.endsWith("-fd") ? Number(value) : null;
-      if (fd !== null && (!/^[1-9][0-9]*$/.test(value) || !Number.isSafeInteger(fd) || fd < 3)) throw invalidArguments();
-      const credential = fd === null ? { path: value } : { fd };
+      let credential;
+      if (flag.endsWith("-fd")) {
+        const fd = Number(value);
+        if (!/^[1-9][0-9]*$/.test(value) || !Number.isSafeInteger(fd) || fd < 3) {
+          throw new AdapterError("MCP_ARGUMENT_INVALID", `${flag} must be an integer file descriptor >= 3.`);
+        }
+        credential = { kind: "fd", fd };
+      } else if (flag.endsWith("-file")) {
+        credential = { kind: "file", path: value };
+      } else if (flag.endsWith("-keychain")) {
+        const pwSources = requirePasswordSources();
+        try {
+          pwSources.parseKeychainSpec(value);
+        } catch (err) {
+          throw new AdapterError(
+            "MCP_ARGUMENT_INVALID",
+            `Invalid ${flag} specification (${err?.code || "KDNA_PASSWORD_KEYCHAIN_INVALID"}: ${err?.reason || "invalid_keychain_spec"}).`,
+          );
+        }
+        credential = { kind: "keychain", spec: value };
+      } else {
+        const pwSources = requirePasswordSources();
+        try {
+          pwSources.parsePasswordCommand(value);
+        } catch (err) {
+          throw new AdapterError(
+            "MCP_ARGUMENT_INVALID",
+            `Unsafe ${flag} value (${err?.code || "KDNA_PASSWORD_CMD_UNSAFE"}: ${err?.reason || "unsafe_password_command"}).`,
+          );
+        }
+        credential = { kind: "cmd", cmd: value };
+      }
       if (forAsset) asset.credential = credential;
       else sharedCredential = credential;
       i++;
@@ -254,44 +358,51 @@ export function bindOperatorInput(argv) {
   }
   if (allowed && selected.length === 0) throw new AdapterError("MCP_ARGUMENT_INVALID", "An operator-selected file is required.");
   const boundCredentials = selected.filter(asset => asset.credential);
-  if (sharedCredential) {
-    if (selected.length !== 1 || boundCredentials.length !== 0) throw invalidArguments();
-    selected[0].credential = sharedCredential;
+  const boundSlotIndices = selected.filter(asset => asset.slotIndex !== undefined);
+  if (sharedSlotIndex !== undefined && !sharedCredential) {
+    throw new AdapterError("MCP_ARGUMENT_INVALID", "--password-slot-index requires a global password source (--password-file, --password-fd, --password-keychain, or --password-cmd).");
   }
-  if (!allowed && (sharedCredential || boundCredentials.length)) throw invalidArguments();
-  const descriptors = selected.map(asset => asset.credential?.fd).filter(fd => fd !== undefined);
+  if (selected.some(asset => asset.slotIndex !== undefined && !asset.credential)) {
+    throw new AdapterError("MCP_ARGUMENT_INVALID", "--asset-slot-index requires an --asset-password-* source on the same --asset.");
+  }
+  if (sharedCredential) {
+    if (selected.length !== 1 || boundCredentials.length !== 0 || boundSlotIndices.length !== 0) throw invalidArguments();
+    selected[0].credential = sharedCredential;
+    if (sharedSlotIndex !== undefined) selected[0].slotIndex = sharedSlotIndex;
+  }
+  if (!allowed && (sharedCredential || sharedSlotIndex !== undefined || boundCredentials.length || boundSlotIndices.length)) throw invalidArguments();
+  const descriptors = selected.map(asset => asset.credential?.kind === "fd" ? asset.credential.fd : undefined).filter(fd => fd !== undefined);
   if (new Set(descriptors).size !== descriptors.length) throw invalidArguments();
 
   const validatedProposalOutDir = proposalOutDirRaw !== undefined
     ? resolvePinnedDirectory(proposalOutDirRaw, { onError: invalidProposalDir })
     : null;
 
-  const passwordCopies = new Set();
+  const passphraseBuffers = new Set();
   let directory = null, identity = null, closed = false;
   const binding = {
-    state: "unbound", file: null, passwordFile: null, name: null, digest: null, assets: [],
+    state: "unbound", file: null, passwordFile: null, slotIndex: null, name: null, digest: null, assets: [],
     proposalOutDir: validatedProposalOutDir,
+    getPassphrase() { return null; },
     assertReadable() {
       if (closed) throw new AdapterError("MCP_BINDING_CANCELLED", "This process binding is closed. The operator must start a new process to select again.");
       if (this.assets.length === 0) throw new AdapterError("MCP_BINDING_REQUIRED", "The local operator must select at least one file and permit local read before starting this process.");
     },
     close() {
       closed = true; this.state = "cancelled"; this.file = null;
-      for (const entry of this.assets) { entry.file = null; entry.passwordFile = null; }
+      for (const entry of this.assets) { entry.file = null; entry.passwordFile = null; entry.slotIndex = null; }
       this.assets = [];
       this.passwordFile = null;
+      this.slotIndex = null;
       this.proposalOutDir = null;
+      for (const buf of passphraseBuffers) {
+        buf.fill(0);
+      }
+      passphraseBuffers.clear();
       if (directory !== null) {
         const current = fs.lstatSync(directory);
         if (!current.isDirectory() || current.isSymbolicLink() || current.dev !== identity.dev || current.ino !== identity.ino) throw new AdapterError("MCP_CLEANUP_FAILED", "The private binding directory changed.");
-        for (const passwordCopy of passwordCopies) {
-          try {
-            const stat = fs.lstatSync(passwordCopy);
-            if (stat.isFile() && !stat.isSymbolicLink()) fs.writeFileSync(passwordCopy, Buffer.alloc(stat.size, 0));
-          } catch { /* removed with the private directory */ }
-        }
         fs.rmSync(directory, { recursive: true }); directory = null;
-        passwordCopies.clear();
       }
     },
   };
@@ -312,21 +423,52 @@ export function bindOperatorInput(argv) {
       }
       seenCanonicalAssets.add(canonicalKey);
       const credential = selectedAsset.credential;
-      let passwordCopy = null;
+      let passphrase = null;
       if (credential) {
-        const passphrase = credential.fd === undefined ? readPasswordFile(credential.path) : readPasswordFd(credential.fd);
-        try {
-          passwordCopy = path.join(directory, `passphrase-${index}`);
-          passwordCopies.add(passwordCopy);
-          fs.writeFileSync(passwordCopy, passphrase, { flag: "wx", mode: 0o600 });
-        } finally {
-          passphrase.fill(0);
+        if (credential.kind === "file") {
+          passphrase = readPasswordFile(credential.path);
+        } else if (credential.kind === "fd") {
+          passphrase = readPasswordFd(credential.fd);
+        } else if (credential.kind === "keychain") {
+          const pwSources = requirePasswordSources();
+          let resolved;
+          try {
+            resolved = pwSources.resolvePasswordKeychain(credential.spec);
+          } catch (err) {
+            const code = typeof err?.code === "string" && err.code.startsWith("KDNA_PASSWORD_")
+              ? err.code
+              : "KDNA_PASSWORD_KEYCHAIN_NOT_FOUND";
+            throw new AdapterError("MCP_BINDING_INVALID", `Failed to resolve keychain password source (${code}).`);
+          }
+          passphrase = Buffer.from(resolved);
+          if (resolved instanceof Uint8Array) resolved.fill(0);
+        } else if (credential.kind === "cmd") {
+          const pwSources = requirePasswordSources();
+          let resolved;
+          try {
+            resolved = pwSources.resolvePasswordCmd(credential.cmd);
+          } catch (err) {
+            const code = typeof err?.code === "string" && err.code.startsWith("KDNA_PASSWORD_")
+              ? err.code
+              : "KDNA_PASSWORD_CMD_FAILED";
+            throw new AdapterError("MCP_BINDING_INVALID", `Failed to resolve command password source (${code}).`);
+          }
+          passphrase = Buffer.from(resolved);
+          if (resolved instanceof Uint8Array) resolved.fill(0);
         }
+        if (passphrase) passphraseBuffers.add(passphrase);
       }
+      const assetPassphrase = passphrase;
       const assetBinding = {
         index,
         file: copy,
-        passwordFile: passwordCopy,
+        passwordFile: null,
+        slotIndex: selectedAsset.slotIndex ?? null,
+        hasPassword: assetPassphrase !== null,
+        getPassphrase() {
+          if (closed || !assetPassphrase) return null;
+          return Buffer.from(assetPassphrase);
+        },
         name: copied.name,
         digest: copied.digest,
         generation: 1,
@@ -416,10 +558,14 @@ export function bindOperatorInput(argv) {
     if (boundAssets.length === 1) {
       binding.file = boundAssets[0].file;
       binding.passwordFile = boundAssets[0].passwordFile;
+      binding.slotIndex = boundAssets[0].slotIndex;
+      binding.getPassphrase = () => boundAssets[0].getPassphrase();
       binding.name = boundAssets[0].name;
       binding.digest = boundAssets[0].digest;
     } else {
       binding.file = null;
+      binding.slotIndex = null;
+      binding.getPassphrase = () => null;
       binding.name = null;
       binding.digest = "sha256:" + createHash("sha256").update(boundAssets.map(entry => entry.digest).join("\n")).digest("hex");
     }

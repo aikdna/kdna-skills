@@ -1,7 +1,7 @@
 # Local Loader adapter contract
 
 This file describes the repository's consumer adapter, not a second public KDNA
-protocol. The MCP 0.9.2 adapter pins CLI 0.47.10, Core 0.37.17, and
+protocol. The MCP 0.9.3 adapter pins CLI 0.47.10, Core 0.37.17, and
 Read 0.13.11 (with same-minor forward compatibility from MIN_RUNTIME_VERSIONS CLI 0.47.7 / Core 0.37.16 / Read 0.13.10). The checkout's offline lock binds the same dependency archive
 digests. Read 0.13.11 implements kdna.read/0.7.0-candidate.
 

@@ -2,12 +2,12 @@
 
 # KDNA Skills 与本地 MCP 服务
 
-**面向 `.kdna` 判断作品共创、按需读取与持续演进的 Agent 技能包（`kdna-creator`、`kdna-loader`）及本地 stdio MCP 服务（`@aikdna/kdna-mcp-server@0.9.2`）。**
+**面向 `.kdna` 判断作品共创、按需读取与持续演进的 Agent 技能包（`kdna-creator`、`kdna-loader`）及本地 stdio MCP 服务（`@aikdna/kdna-mcp-server@0.9.3`）。**
 
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](./LICENSE)
 [![Container 0.6.0](https://img.shields.io/badge/Container-0.6.0-0ea5e9.svg)](https://github.com/aikdna/kdna)
 [![CLI @aikdna/kdna-cli@0.47.10](https://img.shields.io/badge/CLI-0.47.10-cb3837.svg)](https://www.npmjs.com/package/@aikdna/kdna-cli)
-[![MCP @aikdna/kdna-mcp-server@0.9.2](https://img.shields.io/badge/MCP-0.9.2-6366f1.svg)](https://www.npmjs.com/package/@aikdna/kdna-mcp-server)
+[![MCP @aikdna/kdna-mcp-server@0.9.3](https://img.shields.io/badge/MCP-0.9.3-6366f1.svg)](https://www.npmjs.com/package/@aikdna/kdna-mcp-server)
 [![Glama MCP Server](https://glama.ai/mcp/servers/aikdna/kdna-skills/badges/score.svg)](https://glama.ai/mcp/servers/aikdna/kdna-skills)
 
 [English](./README.md) | **简体中文** · [官方网站](https://aikdna.com/zh) · [对比案例与实测](https://aikdna.com/zh/explore/systems) · [下载中心](https://aikdna.com/zh/downloads) · [集成指南](https://aikdna.com/zh/docs/integrations)
@@ -18,7 +18,7 @@
 
 在 Claude Code、Codex、Cursor、OpenCode、Copilot、Antigravity 或 WorkBuddy 中使用这套技能，你的 Agent 就能协助你把真实的选择、经验、文稿或参考资料提炼成结构清晰的 `.kdna` 判断作品，在本地用口令加密保护敏感文件，并在具体任务中只读取相关判断，同时完整保留前提、条件例外与停手边界。
 
-本仓库全部流程**永久无需注册任何在线账号**，基于 **Node.js `>=22`** 在本地直接运行（`@aikdna/kdna-cli@0.47.10` · `@aikdna/kdna-mcp-server@0.9.2` · Python `pip install aikdna==0.9.1`）。
+本仓库全部流程**永久无需注册任何在线账号**，基于 **Node.js `>=22`** 在本地直接运行（`@aikdna/kdna-cli@0.47.10` · `@aikdna/kdna-mcp-server@0.9.3` · Python `pip install aikdna==0.9.1`）。
 
 ## 10 秒快速开始
 
@@ -30,7 +30,7 @@ npx -y @aikdna/kdna-cli@0.47.10 pull aikdna/code-review-system --lang zh-CN --ou
 npx -y @aikdna/kdna-cli@0.47.10 read code-review-system.zh-CN.kdna --mode catalog --allow-read --format human
 
 # 2. 或直接把本地 .kdna 文件以只读 stdio 方式接入支持 MCP 的客户端
-npx -y @aikdna/kdna-mcp-server@0.9.2 --asset /绝对路径/code-review-system.zh-CN.kdna --allow-read
+npx -y @aikdna/kdna-mcp-server@0.9.3 --asset /绝对路径/code-review-system.zh-CN.kdna --allow-read
 ```
 
 **免克隆在线入口（直接发给支持终端命令的 Agent）：**
@@ -99,16 +99,16 @@ npx --registry=https://registry.npmmirror.com -y @aikdna/kdna-cli@0.47.10 --help
 
 ---
 
-## 本地 stdio MCP 服务（`@aikdna/kdna-mcp-server@0.9.2`）
+## 本地 stdio MCP 服务（`@aikdna/kdna-mcp-server@0.9.3`）
 
-面向偏好结构化工具调用的 MCP 客户端，[`@aikdna/kdna-mcp-server@0.9.2`](./mcp-server/README.md)（Official MCP Registry 标识 `io.github.aikdna/kdna-mcp-server`，基于 Core `0.37.17` / Read `0.13.11` / CLI `0.47.10`，支持 MCP `2026-07-28` / `2025-*` / `2024-11-05` 协议协商）只读取操作者显式绑定的文件白名单，绝不扫描目录或中途换绑：
+面向偏好结构化工具调用的 MCP 客户端，[`@aikdna/kdna-mcp-server@0.9.3`](./mcp-server/README.md)（Official MCP Registry 标识 `io.github.aikdna/kdna-mcp-server`，基于 Core `0.37.17` / Read `0.13.11` / CLI `0.47.10`，支持 MCP `2026-07-28` / `2025-*` / `2024-11-05` 协议协商）只读取操作者显式绑定的文件白名单，绝不扫描目录或中途换绑：
 
 ```json
 {
   "mcpServers": {
     "kdna": {
       "command": "npx",
-      "args": ["-y", "@aikdna/kdna-mcp-server@0.9.2", "--asset", "/绝对路径/work.kdna", "--allow-read"]
+      "args": ["-y", "@aikdna/kdna-mcp-server@0.9.3", "--asset", "/绝对路径/work.kdna", "--allow-read"]
     }
   }
 }

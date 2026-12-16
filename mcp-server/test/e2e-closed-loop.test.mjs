@@ -288,11 +288,12 @@ test("end-to-end closed loop: kdna.lock/1.0.0 -> session-start -> MCP resources 
   const readBodyResp = await mcp.call("kdna.read", { ...BUDGET, selection });
   assert.notEqual(readBodyResp.result.isError, true, JSON.stringify(readBodyResp));
   const readBody = decoded(readBodyResp);
+  assert.equal(readBody.compact, "kdna.read.compact/1.2.0");
   assert.equal(readBody.view, "body");
-  assert.deepEqual(readBody.content.selected.judgment_ids, ["j:sanitize-public-surface-exports"]);
+  assert.deepEqual(readBody.judgments.map(j => j.id), ["j:sanitize-public-surface-exports"]);
 
-  const reducedBrake = readBody.content.closure.find(
-    entry => entry.role === "judgment" && entry.value?.id === "j:preserve-verbatim-audit-evidence",
+  const reducedBrake = readBody.related_judgments.find(
+    entry => entry.id === "j:preserve-verbatim-audit-evidence",
   );
   assert.ok(reducedBrake, "conflict brake target must appear in mandatory closure");
   assert.equal(reducedBrake.state, "reduced");
@@ -477,8 +478,9 @@ test("end-to-end closed loop: kdna.lock/1.0.0 -> session-start -> MCP resources 
       judgment_id: "j:sanitize-public-surface-exports",
     },
   }));
-  assert.equal(readAfter.fingerprint.asset.asset_version, "1.0.1");
-  assert.match(JSON.stringify(readAfter.content.closure), /Run automated public-hygiene gate before staging any public commit/);
+  assert.equal(readAfter.compact, "kdna.read.compact/1.2.0");
+  assert.equal(readAfter.asset.asset_version, "1.0.1");
+  assert.match(JSON.stringify(readAfter.judgments), /Run automated public-hygiene gate before staging any public commit/);
 
   // Prior-generation handle_id, audit_ref, and full expansion handle MUST be invalidated
   const staleHandleIdResp = await mcp.call("kdna.expand", {

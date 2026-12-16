@@ -114,7 +114,7 @@ function launch(t, options = {}) {
   return api;
 }
 
-test("(a) tools/list exposes exactly 4 core tools under 2,500 UTF-8 bytes with zero path fields", async t => {
+test("(a) tools/list exposes exactly 4 core tools under 3,200 UTF-8 bytes with complete runtime schemas and zero path fields", async t => {
   const s = launch(t, { fixture: "graph-cross.kdna" });
   await s.initialize("2026-07-28");
   const listRes = await s.rpc("tools/list");
@@ -124,13 +124,25 @@ test("(a) tools/list exposes exactly 4 core tools under 2,500 UTF-8 bytes with z
 
   const resultBytes = Buffer.byteLength(JSON.stringify(listRes.result), "utf8");
   const toolsBytes = Buffer.byteLength(JSON.stringify(listRes.result.tools), "utf8");
-  assert.ok(resultBytes < 2500, `expected tools/list result < 2500 B, got ${resultBytes} B`);
-  assert.ok(toolsBytes < 2500, `expected tools array < 2500 B, got ${toolsBytes} B`);
+  assert.ok(resultBytes < 3200, `expected tools/list result < 3200 B, got ${resultBytes} B`);
+  assert.ok(toolsBytes < 3200, `expected tools array < 3200 B, got ${toolsBytes} B`);
   assert.ok(resultBytes >= 1000, `unexpectedly empty tools/list payload: ${resultBytes} B`);
 
   for (const tool of listRes.result.tools) {
     assert.equal(tool.inputSchema.additionalProperties, false, `${tool.name} must disallow extra properties`);
     assert.equal(JSON.stringify(tool.inputSchema).includes('"path"'), false, `${tool.name} must never expose path`);
+  }
+  const catalogTool = listRes.result.tools.find(tool => tool.name === "kdna.catalog");
+  for (const key of ["budget_strategy", "presentation", "view_budget_bytes"]) {
+    assert.ok(Object.hasOwn(catalogTool.inputSchema.properties, key), `kdna.catalog missing ${key}`);
+  }
+  const readTool = listRes.result.tools.find(tool => tool.name === "kdna.read");
+  for (const key of ["selection", "budget_strategy", "presentation", "view_budget_bytes"]) {
+    assert.ok(Object.hasOwn(readTool.inputSchema.properties, key), `kdna.read missing ${key}`);
+  }
+  assert.equal(readTool.inputSchema.properties.selection.additionalProperties, false);
+  for (const mode of ["compact", "body", "full", "raw", "task"]) {
+    assert.ok(readTool.inputSchema.properties.presentation.enum.includes(mode), `kdna.read presentation missing ${mode}`);
   }
   const proposeTool = listRes.result.tools.find(tool => tool.name === "kdna.propose");
   assert.deepEqual(proposeTool.inputSchema.properties.auto_apply_allowed, { const: false });
@@ -189,18 +201,19 @@ test("(b) backward-compatible tools/call dispatches all legacy tool names while 
   }));
   assert.equal(auditFull.envelope.status, "ready");
 
-  const bodyRead = decoded(await s.call("kdna.read", {
+  const compactRead = decoded(await s.call("kdna.read", {
     budget_bytes: 1000000,
     selection: { asset_id: firstEntry.asset_id, asset_version: firstEntry.asset_version, judgment_ids: [jid] },
   }));
-  const reduced = bodyRead.content.closure.find(entry => entry.state === "reduced");
+  assert.equal(compactRead.compact, "kdna.read.compact/1.2.0");
+  const reduced = compactRead.related_judgments.find(entry => entry.state === "reduced");
   assert.ok(reduced && reduced.handle_id);
   const expanded = decoded(await s.call("kdna.expand", {
     handle_id: reduced.handle_id,
     budget_bytes: 100000,
   }));
   assert.equal(expanded.status, "ready");
-  assert.equal(expanded.expanded_target?.id, reduced.value.id);
+  assert.equal(expanded.expanded_target?.id, reduced.id);
 
   // Legacy kdna.reload
   const reloaded = decoded(await s.call("kdna.reload", {}));
@@ -233,28 +246,33 @@ test("(c) core kdna.catalog (single/multi/overview) and kdna.read auto-defaults 
   assert.equal(ovSingle.overview, "kdna.read.overview/1.0.0");
   assert.equal(ovSingle.status, "ready");
 
-  // Auto-defaulted body read with ONLY judgment_ids
-  const autoReadBody = decoded(await single.call("kdna.read", { judgment_ids: [jid] }));
-  assert.equal(autoReadBody.view, "body");
-  assert.equal(autoReadBody.status, "ready");
-  assert.deepEqual(autoReadBody.content.selected.judgment_ids, [jid]);
+  // Auto-defaulted compact read with ONLY judgment_ids
+  const autoReadCompact = decoded(await single.call("kdna.read", { judgment_ids: [jid] }));
+  assert.equal(autoReadCompact.compact, "kdna.read.compact/1.2.0");
+  assert.equal(autoReadCompact.view, "body");
+  assert.equal(autoReadCompact.status, "ready");
+  assert.deepEqual(autoReadCompact.judgments.map(j => j.id), [jid]);
 
-  // Auto-defaulted full presentation read with ONLY judgment_ids + presentation: "full"
+  // Auto-defaulted full and raw presentation reads with ONLY judgment_ids
   const autoReadFull = decoded(await single.call("kdna.read", { judgment_ids: [jid], presentation: "full" }));
   assert.equal(autoReadFull.channel, "read_envelope");
   assert.equal(autoReadFull.envelope.status, "ready");
   assert.deepEqual(autoReadFull.envelope.content.selected.judgment_ids, [jid]);
+  const autoReadRaw = decoded(await single.call("kdna.read", { judgment_ids: [jid], presentation: "raw" }));
+  assert.equal(autoReadRaw.channel, "read_envelope");
+  assert.equal(autoReadRaw.envelope.status, "ready");
+  assert.deepEqual(autoReadRaw.envelope.content.selected.judgment_ids, [jid]);
 
   // kdna.read expand_handle supports both session retained-handle:<uuid> and direct <kind>:<id>
-  const reduced = autoReadBody.content.closure.find(entry => entry.state === "reduced");
+  const reduced = autoReadCompact.related_judgments.find(entry => entry.state === "reduced");
   assert.ok(reduced?.handle_id);
   const expandedByHandle = decoded(await single.call("kdna.read", { expand_handle: reduced.handle_id }));
   assert.equal(expandedByHandle.status, "ready");
-  assert.equal(expandedByHandle.expanded_target?.id, reduced.value.id);
+  assert.equal(expandedByHandle.expanded_target?.id, reduced.id);
 
-  const expandedByTarget = decoded(await single.call("kdna.read", { expand_handle: `judgment:${reduced.value.id}` }));
+  const expandedByTarget = decoded(await single.call("kdna.read", { expand_handle: `judgment:${reduced.id}` }));
   assert.equal(expandedByTarget.status, "ready");
-  assert.equal(expandedByTarget.expanded_target?.id, reduced.value.id);
+  assert.equal(expandedByTarget.expanded_target?.id, reduced.id);
 
   // Reject unbound/auto-discovered path parameters and mismatched explicit asset_id
   for (const badArgs of [
@@ -313,9 +331,10 @@ test("(c) core kdna.catalog (single/multi/overview) and kdna.read auto-defaults 
     asset_id: "asset:teaching",
     judgment_ids: [teachingJid],
   }));
+  assert.equal(multiReadRouted.compact, "kdna.read.compact/1.2.0");
   assert.equal(multiReadRouted.status, "ready");
-  assert.equal(multiReadRouted.fingerprint.asset.asset_id, "asset:teaching");
-  assert.deepEqual(multiReadRouted.content.selected.judgment_ids, [teachingJid]);
+  assert.equal(multiReadRouted.asset.asset_id, "asset:teaching");
+  assert.deepEqual(multiReadRouted.judgments.map(j => j.id), [teachingJid]);
   await multi.close();
 });
 
@@ -358,7 +377,7 @@ test("(d) protocol version negotiation (2026-07-28, 2025-*, 2024-11-05, unknown)
       resources: { subscribe: true, listChanged: true },
     });
     assert.deepEqual(disc.result.tools.map(tool => tool.name), CORE_TOOLS);
-    assert.ok(Buffer.byteLength(JSON.stringify({ tools: disc.result.tools }), "utf8") < 2500);
+    assert.ok(Buffer.byteLength(JSON.stringify({ tools: disc.result.tools }), "utf8") < 3200);
 
     // Reject unknown params on server/discover
     assert.equal((await s.rpc("server/discover", { path: s.selected })).error?.code, -32602);
@@ -409,9 +428,10 @@ test("(d) protocol version negotiation (2026-07-28, 2025-*, 2024-11-05, unknown)
     const jid = cat.content.catalog[0].judgment_id;
 
     const readRes = await s.call("kdna.read", { judgment_ids: [jid] }, { _meta: meta2026 });
-    const readBody = decoded(readRes);
-    assert.equal(readBody.status, "ready");
-    assert.deepEqual(readBody.content.selected.judgment_ids, [jid]);
+    const readCompact = decoded(readRes);
+    assert.equal(readCompact.compact, "kdna.read.compact/1.2.0");
+    assert.equal(readCompact.status, "ready");
+    assert.deepEqual(readCompact.judgments.map(j => j.id), [jid]);
 
     // Legacy caller without _meta still blocked before initialize (stateless calls do not mutate ready state)
     assert.equal((await s.rpc("tools/list", {})).error?.code, -32002);

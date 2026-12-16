@@ -1,6 +1,6 @@
 # KDNA with OpenCode
 
-Runtime coordinates: `@aikdna/kdna-mcp-server@0.9.2` / `@aikdna/kdna-cli@0.47.10` / Core `0.37.17` / Read `0.13.11` (contract `kdna.read/0.7.0-candidate`). Non-LLM local check on `OpenCode 2.5.1` (2026-12-15) verified `opencode mcp add` config registration (`mcp.servers.kdna`); live host MCP handshake and interactive model turns remain unverified in [`docs/agent-support-matrix.json`](../../docs/agent-support-matrix.json).
+Runtime coordinates: `@aikdna/kdna-mcp-server@0.9.3` / `@aikdna/kdna-cli@0.47.10` / Core `0.37.17` / Read `0.13.11` (contract `kdna.read/0.7.0-candidate`). Non-LLM local check on `OpenCode 2.5.1` (2026-12-15) verified `opencode mcp add` config registration (`mcp.servers.kdna`); live host MCP handshake and interactive model turns remain unverified in [`docs/agent-support-matrix.json`](../../docs/agent-support-matrix.json).
 
 ## 1. Install Both KDNA Skills (`kdna-loader` + `kdna-creator`)
 
@@ -24,7 +24,7 @@ node scripts/install-cross-platform.mjs --opencode
 
 ## 2. Install or Verify the Official KDNA CLI
 
-Requires **Node.js >= 22**. Choose either the npm package (`@aikdna/kdna-cli@0.47.10`) or the checkout's offline vendored graph (`CLI 0.47.10 for MCP 0.9.2`):
+Requires **Node.js >= 22**. Choose either the npm package (`@aikdna/kdna-cli@0.47.10`) or the checkout's offline vendored graph (`CLI 0.47.10 for MCP 0.9.3`):
 
 ```sh
 # Option A — Run or install from npm (add --registry=https://registry.npmmirror.com only on CN timeout)
@@ -32,7 +32,7 @@ npx -y @aikdna/kdna-cli@0.47.10 --help
 # or install globally:
 npm install -g @aikdna/kdna-cli@0.47.10
 
-# Option B — Offline verified read-only graph inside this kdna-skills checkout (CLI 0.47.10 for MCP 0.9.2)
+# Option B — Offline verified read-only graph inside this kdna-skills checkout (CLI 0.47.10 for MCP 0.9.3)
 bash install-cli.sh
 ```
 
@@ -120,7 +120,7 @@ Windows (`%USERPROFILE%\.config\opencode\opencode.json`, using `npx.cmd` or `C:\
       "command": [
         "npx.cmd",
         "-y",
-        "@aikdna/kdna-mcp-server@0.9.2",
+        "@aikdna/kdna-mcp-server@0.9.3",
         "--asset",
         "C:\\Users\\<you>\\Documents\\selected.kdna",
         "--allow-read"
@@ -137,7 +137,7 @@ Note: OpenCode `2.5.1`'s `opencode mcp add [--global]` writes under `mcp.servers
 
 No model-supplied path or initialize approval can create a binding. Do not let the model rewrite launch arguments or automatically pick files. Read `kdna.catalog` once, then request the task's required `judgment_ids` together in one `kdna.read` with an explicit budget. Expand only using an actual issued handle when the task needs that detail. `kdna.inspect` is technical only. `kdna.cancel` ends further use and closes the binding; switching assets requires a new operator-controlled launch, while atomic replacements of an already-bound `--asset` via `kdna activate` hot-refresh safely via `kdna.reload` / `resources/subscribe` (`notifications/resources/updated`) and invalidate prior-generation handles.
 
-`@aikdna/kdna-mcp-server@0.9.2` advertises read-only MCP `resources` (`kdna://asset/<asset_id>/overview`, `kdna://asset/<asset_id>/catalog`), read-only `kdna.diff`, `kdna.reload`, non-destructive `kdna.propose` (`auto_apply_allowed: false`; writes `.proposal.json` only when `--proposal-out-dir` was explicitly configured at startup), and the default 1-sentence `Reality > File` precedence notice on model-facing read views.
+`@aikdna/kdna-mcp-server@0.9.3` advertises read-only MCP `resources` (`kdna://asset/<asset_id>/overview`, `kdna://asset/<asset_id>/catalog`), read-only `kdna.diff`, `kdna.reload`, non-destructive `kdna.propose` (`auto_apply_allowed: false`; writes `.proposal.json` only when `--proposal-out-dir` was explicitly configured at startup), and the default 1-sentence `Reality > File` precedence notice on model-facing read views.
 
 For `kdna.catalog`, `kdna.read` and `kdna.expand`, omitted `presentation` returns the installed Read package's body view (authored content plus one fingerprint, supporting optional `budget_strategy: "degrade"`); for whole-asset/meta questions use `kdna.overview` or `kdna.overview_all`; when Read cannot project, the default is the complete official envelope, and an explicit `presentation: "body"` is refused. Explicit `presentation: "task"` requires `view_budget_bytes` in addition to the unchanged official `budget_bytes`; full and body reject the view budget. Task mode supplies the adapter's `kdna.mcp.task-presentation/0.1.0` representation: read all canonical content, states, `verification_summary` and external `content_aliases`; do not treat alias placeholders as missing author content. Expand accepts exactly one of `handle`, `handle_ref`, `handle_id`, or `expand_target` (with optional `asset_id` and `artifact_digest`). `kdna.audit` accepts only `audit_ref` and `budget_bytes` to retrieve one exact past full result; it adds no read permission or fresh verification. References are bound to the same live process/snapshot/asset/tuple/Host epoch and expire within 60 seconds, no later than the original expiry for short handles. See [presentation and capacity details](../../mcp-server/README.md#optional-task-presentation-and-exact-audit). Live OpenCode host MCP handshake and interactive model turns remain unverified in [`docs/agent-support-matrix.json`](../../docs/agent-support-matrix.json).
 

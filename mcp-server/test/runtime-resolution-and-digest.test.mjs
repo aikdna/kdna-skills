@@ -137,7 +137,7 @@ test("npm 11 global co-install layout with isolated nested Core/Read starts clea
   const asset = path.join(fixturesDir, "graph-cross.kdna");
   const proc = launchMcp(t, path.join(mcpDir, "bin", "kdna-mcp.mjs"), ["--asset", asset, "--allow-read"]);
   const init = await proc.initialize();
-  assert.equal(init.serverInfo.version, "0.9.2");
+  assert.equal(init.serverInfo.version, "0.9.3");
   const status = decoded(await proc.call("kdna.binding-status"));
   assert.equal(status.state, "bound");
   assert.equal(status.body_view_contract, "kdna.read.model-view/0.2.0");
@@ -296,7 +296,9 @@ test("artifact_digest disambiguates bilingual/same-(asset_id, asset_version) edi
     selection: { asset_id: "asset:bytes", asset_version: "1.0.0", artifact_digest: digestB, judgment_ids: ["j:0"] },
   });
   assert.notEqual(readB.result.isError, true, JSON.stringify(readB));
-  assert.equal(decoded(readB).fingerprint.attested.A, digestB);
+  const readBData = decoded(readB);
+  assert.equal(readBData.compact, "kdna.read.compact/1.2.0");
+  assert.equal(readBData.attested.A, digestB);
 
   // 4. kdna.expand enforces artifact_digest match on handle_ref (wrong edition fails closed; matching succeeds)
   const handleRef = readAData.content?.expansion_handles?.[0]?.handle_ref;
