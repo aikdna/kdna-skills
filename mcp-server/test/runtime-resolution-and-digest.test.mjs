@@ -137,7 +137,7 @@ test("npm 11 global co-install layout with isolated nested Core/Read starts clea
   const asset = path.join(fixturesDir, "graph-cross.kdna");
   const proc = launchMcp(t, path.join(mcpDir, "bin", "kdna-mcp.mjs"), ["--asset", asset, "--allow-read"]);
   const init = await proc.initialize();
-  assert.equal(init.serverInfo.version, "0.9.3");
+  assert.equal(init.serverInfo.version, "0.9.4");
   const status = decoded(await proc.call("kdna.binding-status"));
   assert.equal(status.state, "bound");
   assert.equal(status.body_view_contract, "kdna.read.model-view/0.2.0");
@@ -154,7 +154,7 @@ test("runtime guard still fails closed with MCP_RUNTIME_INVALID on diamond Core 
   assert.equal(isCompatibleSameMinor("0.47.8", "0.47.7"), true);
   assert.equal(isCompatibleSameMinor("0.47.9", "0.47.7"), true);
   assert.equal(isCompatibleSameMinor("0.47.10", "0.47.7"), true);
-  assert.equal(isCompatibleSameMinor("0.47.11", "0.47.7"), true);
+  assert.equal(isCompatibleSameMinor("0.47.12", "0.47.7"), true);
   assert.equal(isCompatibleSameMinor("0.47.6", "0.47.7"), false);
   assert.equal(isCompatibleSameMinor("0.48.0", "0.47.7"), false);
   assert.equal(isCompatibleSameMinor("0.47.7-rc.1", "0.47.7"), false);
@@ -203,7 +203,7 @@ test("runtime guard still fails closed with MCP_RUNTIME_INVALID on diamond Core 
     }],
     ["CLI/Core binding mismatch", ({ cliDir }) => {
       const b = path.join(cliDir, "public-contract-binding.json");
-      const bm = JSON.parse(fs.readFileSync(b, "utf8")); bm.accepted_core.version = "0.37.18"; fs.writeFileSync(b, JSON.stringify(bm));
+      const bm = JSON.parse(fs.readFileSync(b, "utf8")); bm.accepted_core.version = "0.37.99"; fs.writeFileSync(b, JSON.stringify(bm));
     }],
   ]) {
     await t.test(label, () => {

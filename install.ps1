@@ -370,7 +370,7 @@ if ($McpConfig) {
     $argsList = @($localServer, "--asset", $sampleAsset, "--allow-read")
   } else {
     $cmd = "npx.cmd"
-    $argsList = @("-y", "@aikdna/kdna-mcp-server@0.9.3", "--asset", $sampleAsset, "--allow-read")
+    $argsList = @("-y", "@aikdna/kdna-mcp-server@0.9.4", "--asset", $sampleAsset, "--allow-read")
   }
 
   Write-Host ""
@@ -394,5 +394,5 @@ if ($McpConfig) {
 
 Write-Host ""
 Write-Host "Skill placement does not activate the Host or grant permission to read or create"
-Write-Host 'an asset. Use `@aikdna/kdna-cli@0.47.11` as the primary direct CLI route (or run'
+Write-Host 'an asset. Use `@aikdna/kdna-cli@0.47.12` as the primary direct CLI route (or run'
 Write-Host "npm --prefix mcp-server ci --offline --ignore-scripts --omit=optional --no-audit --no-fund)."
