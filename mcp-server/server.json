@@ -3,7 +3,7 @@
   "name": "io.github.aikdna/kdna-mcp-server",
   "title": "KDNA Read MCP Server",
   "description": "Local read-only stdio MCP server for selectively loading .kdna human judgment assets.",
-  "version": "0.9.3",
+  "version": "0.9.4",
   "repository": {
     "url": "https://github.com/aikdna/kdna-skills",
     "source": "github",
@@ -14,7 +14,7 @@
     {
       "registryType": "npm",
       "identifier": "@aikdna/kdna-mcp-server",
-      "version": "0.9.3",
+      "version": "0.9.4",
       "transport": {
         "type": "stdio"
       }

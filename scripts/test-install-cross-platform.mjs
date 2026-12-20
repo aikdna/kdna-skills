@@ -154,7 +154,7 @@ test("install-cross-platform.mjs generates OS-specific MCP snippets and merges J
   assert.equal(winWorkBuddy.entry.command, "npx.cmd");
   assert.deepEqual(winWorkBuddy.entry.args, [
     "-y",
-    "@aikdna/kdna-mcp-server@0.9.3",
+    "@aikdna/kdna-mcp-server@0.9.4",
     "--asset",
     "C:\\Users\\author\\Documents\\work.kdna",
     "--allow-read",
@@ -178,7 +178,7 @@ test("install-cross-platform.mjs generates OS-specific MCP snippets and merges J
       servers: {
         kdna: {
           type: "local",
-          command: ["npx", "-y", "@aikdna/kdna-mcp-server@0.9.3", "--asset", "/opt/assets/work.kdna", "--allow-read"],
+          command: ["npx", "-y", "@aikdna/kdna-mcp-server@0.9.4", "--asset", "/opt/assets/work.kdna", "--allow-read"],
           enabled: true,
         },
       },
@@ -297,7 +297,7 @@ test("install-cross-platform.mjs generates OS-specific MCP snippets and merges J
     const ps1 = fs.readFileSync(path.join(REPO_ROOT, "install.ps1"), "utf8");
     assert.match(ps1, /Get-Item -LiteralPath \$cur -Force -ErrorAction SilentlyContinue/);
     assert.match(ps1, /Assert-NotReparsePoint \$SkillBase \$rel\r?\n\s*\$dst = Join-Path \$SkillBase \(\$rel -replace "\/", "\\"\)\r?\n\s*Remove-Item/);
-    assert.match(ps1, /Write-Host 'an asset\. Use `@aikdna\/kdna-cli@0\.47\.11`/);
+    assert.match(ps1, /Write-Host 'an asset\. Use `@aikdna\/kdna-cli@0\.47\.12`/);
     assert.match(ps1, /-ExecutionPolicy Bypass/);
     assert.match(ps1, /\.gemini\\config\\skills/);
     assert.doesNotMatch(ps1, /\.gemini\\antigravity\\skills/);
