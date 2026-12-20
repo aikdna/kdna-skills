@@ -31,7 +31,7 @@ test("install-cross-platform.mjs supports all 7 Hosts across simulated Windows, 
     ["cursor", "C:\\Users\\Alice\\.cursor\\skills"],
     ["opencode", "C:\\Users\\Alice\\.agents\\skills"],
     ["copilot", "C:\\Users\\Alice\\.agents\\skills"],
-    ["antigravity", "C:\\Users\\Alice\\.gemini\\antigravity\\skills"],
+    ["antigravity", "C:\\Users\\Alice\\.gemini\\config\\skills"],
     ["workbuddy", "C:\\Users\\Alice\\.workbuddy\\skills"],
   ];
   for (const [hostId, expected] of winCases) {
@@ -48,7 +48,7 @@ test("install-cross-platform.mjs supports all 7 Hosts across simulated Windows, 
     );
     assert.equal(
       resolveHostTarget("antigravity", { homeDir: home, platform }).skillBase,
-      `${home}/.gemini/antigravity/skills`,
+      `${home}/.gemini/config/skills`,
       `${platform} antigravity`,
     );
   }
@@ -62,7 +62,7 @@ test("install-cross-platform.mjs supports all 7 Hosts across simulated Windows, 
       ["--cursor", [".cursor", "skills"]],
       ["--opencode", [".agents", "skills"]],
       ["--copilot", [".agents", "skills"]],
-      ["--antigravity", [".gemini", "antigravity", "skills"]],
+      ["--antigravity", [".gemini", "config", "skills"]],
       ["--workbuddy", [".workbuddy", "skills"]],
     ];
     for (const [flag, segments] of hosts) {
@@ -163,7 +163,7 @@ test("install-cross-platform.mjs generates OS-specific MCP snippets and merges J
   assert.ok(winWorkBuddy.content.includes("C:\\\\Users\\\\author\\\\Documents\\\\work.kdna"));
   assert.equal(parsedWin.mcpServers.kdna.command, "npx.cmd");
 
-  // POSIX (Linux/macOS) OpenCode format
+  // POSIX (Linux/macOS) OpenCode 2.5.1 format (mcp.servers.kdna)
   const posixOpencode = buildMcpConfigSnippet({
     hostId: "opencode",
     platform: "linux",
@@ -172,12 +172,15 @@ test("install-cross-platform.mjs generates OS-specific MCP snippets and merges J
     useNpx: true,
   });
   assert.equal(posixOpencode.format, "json");
+  assert.deepEqual(posixOpencode.containerPath, ["mcp", "servers"]);
   assert.deepEqual(JSON.parse(posixOpencode.content), {
     mcp: {
-      kdna: {
-        type: "local",
-        command: ["npx", "-y", "@aikdna/kdna-mcp-server@0.9.3", "--asset", "/opt/assets/work.kdna", "--allow-read"],
-        enabled: true,
+      servers: {
+        kdna: {
+          type: "local",
+          command: ["npx", "-y", "@aikdna/kdna-mcp-server@0.9.3", "--asset", "/opt/assets/work.kdna", "--allow-read"],
+          enabled: true,
+        },
       },
     },
   });
@@ -290,13 +293,107 @@ test("install-cross-platform.mjs generates OS-specific MCP snippets and merges J
     assert.match(orphanSymRes.stderr, /symlink \(refused\)/);
     assert.equal(fs.readFileSync(orphanTarget, "utf8"), "DO_NOT_DELETE\n");
 
-    // Static checks on install.ps1 hardening (dangling symlink detection, pre-prune reparse check, backticks, ExecutionPolicy)
+    // Static checks on install.ps1 hardening (dangling symlink detection, pre-prune reparse check, backticks, ExecutionPolicy, Antigravity & OpenCode 2.5.1 parity)
     const ps1 = fs.readFileSync(path.join(REPO_ROOT, "install.ps1"), "utf8");
     assert.match(ps1, /Get-Item -LiteralPath \$cur -Force -ErrorAction SilentlyContinue/);
     assert.match(ps1, /Assert-NotReparsePoint \$SkillBase \$rel\r?\n\s*\$dst = Join-Path \$SkillBase \(\$rel -replace "\/", "\\"\)\r?\n\s*Remove-Item/);
     assert.match(ps1, /Write-Host 'an asset\. Use `@aikdna\/kdna-cli@0\.47\.11`/);
     assert.match(ps1, /-ExecutionPolicy Bypass/);
+    assert.match(ps1, /\.gemini\\config\\skills/);
+    assert.doesNotMatch(ps1, /\.gemini\\antigravity\\skills/);
+    assert.match(ps1, /\$payload = @\{ mcp = @\{ servers = @\{ kdna =/);
     assert.ok(!winCodex.content.includes("required = true"));
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test("install-cross-platform.mjs merges OpenCode 2.5.1 mcp.servers.kdna without clobbering and keeps Antigravity symlink refusal intact", () => {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "kdna-xplat-agy-oc-"));
+  try {
+    // 1. OpenCode 2.5.1 nested merge preserves top-level keys, sibling mcp keys, and sibling mcp.servers entries
+    const ocConfig = path.join(tmpRoot, "opencode.json");
+    fs.writeFileSync(
+      ocConfig,
+      JSON.stringify({
+        theme: "dark",
+        mcp: {
+          timeout: 30,
+          servers: {
+            existingServer: { type: "local", command: ["uvx", "other-tool"], enabled: true },
+          },
+        },
+      }, null, 2),
+      "utf8",
+    );
+    const ocHome = path.join(tmpRoot, "oc-home");
+    fs.mkdirSync(ocHome, { recursive: true });
+    const ocRes = runNodeInstaller([
+      "--opencode",
+      "--home",
+      ocHome,
+      "--write-mcp-config",
+      ocConfig,
+      "--asset",
+      "/opt/assets/work.kdna",
+      "--allow-read",
+    ]);
+    assert.equal(ocRes.status, 0, ocRes.stdout + ocRes.stderr);
+    const mergedOc = JSON.parse(fs.readFileSync(ocConfig, "utf8"));
+    assert.equal(mergedOc.theme, "dark");
+    assert.equal(mergedOc.mcp.timeout, 30);
+    assert.deepEqual(mergedOc.mcp.servers.existingServer, {
+      type: "local",
+      command: ["uvx", "other-tool"],
+      enabled: true,
+    });
+    assert.equal(mergedOc.mcp.servers.kdna.type, "local");
+    assert.equal(mergedOc.mcp.servers.kdna.enabled, true);
+    assert.ok(mergedOc.mcp.servers.kdna.command.includes("/opt/assets/work.kdna"));
+    assert.equal(mergedOc.mcp.kdna, undefined);
+    assert.equal(fs.existsSync(`${ocConfig}.bak`), true);
+
+    // Malformed nested mcp or mcp.servers must fail closed without modifying file
+    const ocSnippet = buildMcpConfigSnippet({
+      hostId: "opencode",
+      platform: "linux",
+      assets: ["/opt/assets/work.kdna"],
+      allowRead: true,
+      useNpx: true,
+    });
+    for (const badPayload of ['{"mcp": []}', '{"mcp": {"servers": "invalid"}}']) {
+      const badPath = path.join(tmpRoot, `bad-oc-${Math.random().toString(16).slice(2)}.json`);
+      fs.writeFileSync(badPath, badPayload, "utf8");
+      assert.throws(() => mergeMcpConfigFile(badPath, ocSnippet), (err) => err.code === "INSTALL_INVALID_JSON");
+      assert.equal(fs.readFileSync(badPath, "utf8"), badPayload);
+    }
+
+    // 2. Real Antigravity symlink layout succeeds while canonical destination symlink is still refused
+    const agyHome = path.join(tmpRoot, "agy-home");
+    const canonicalSkills = path.join(agyHome, ".gemini", "config", "skills");
+    const legacyDir = path.join(agyHome, ".gemini", "antigravity");
+    fs.mkdirSync(canonicalSkills, { recursive: true });
+    fs.mkdirSync(legacyDir, { recursive: true });
+    fs.symlinkSync(canonicalSkills, path.join(legacyDir, "skills"));
+
+    const agyInstall = runNodeInstaller(["--antigravity", "--home", agyHome]);
+    assert.equal(agyInstall.status, 0, agyInstall.stdout + agyInstall.stderr);
+    const agyCheck = runNodeInstaller(["--antigravity", "--home", agyHome, "--check"]);
+    assert.equal(agyCheck.status, 0, agyCheck.stdout + agyCheck.stderr);
+    assert.match(agyCheck.stdout, /is up to date/);
+
+    const evilHome = path.join(tmpRoot, "evil-agy-home");
+    const outsideVictim = path.join(tmpRoot, "outside-victim");
+    fs.mkdirSync(outsideVictim, { recursive: true });
+    fs.mkdirSync(path.join(evilHome, ".gemini", "config"), { recursive: true });
+    fs.symlinkSync(outsideVictim, path.join(evilHome, ".gemini", "config", "skills"));
+
+    for (const extraArgs of [[], ["--check"], ["--force"], ["--upgrade"]]) {
+      const res = runNodeInstaller(["--antigravity", "--home", evilHome, ...extraArgs]);
+      assert.equal(res.status, 2, `antigravity root symlink (${extraArgs.join(" ")}): ${res.stdout}${res.stderr}`);
+      assert.match(res.stderr, /Destination skills root is a symlink \(refused\)/);
+      assert.deepEqual(fs.readdirSync(outsideVictim), []);
+    }
   } finally {
     fs.rmSync(tmpRoot, { recursive: true, force: true });
   }

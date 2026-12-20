@@ -28,7 +28,7 @@ scripts/, and agents/) in one explicitly selected Host skills directory:
   --cursor             Cursor (~/.cursor/skills)
   --opencode           OpenCode (~/.agents/skills)
   --copilot            GitHub Copilot-compatible agents (~/.agents/skills)
-  --antigravity        Antigravity (~/.gemini/antigravity/skills)
+  --antigravity        Antigravity (~/.gemini/config/skills)
   --workbuddy          WorkBuddy (~/.workbuddy/skills)
   --dir <skills-root>  Explicit target skills directory
 
@@ -99,7 +99,7 @@ while [ "$#" -gt 0 ]; do
     --cursor) set_target "Cursor" "$HOME/.cursor/skills"; shift ;;
     --opencode) set_target "OpenCode" "$HOME/.agents/skills"; shift ;;
     --copilot) set_target "GitHub Copilot-compatible agents" "$HOME/.agents/skills"; shift ;;
-    --antigravity) set_target "Antigravity" "$HOME/.gemini/antigravity/skills"; shift ;;
+    --antigravity) set_target "Antigravity" "$HOME/.gemini/config/skills"; shift ;;
     --workbuddy) set_target "WorkBuddy" "$HOME/.workbuddy/skills"; shift ;;
     --dir)
       if [ "$#" -lt 2 ] || [ -z "${2:-}" ] || [[ "${2:-}" == -* ]]; then

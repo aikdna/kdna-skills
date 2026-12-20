@@ -76,9 +76,9 @@ passphrase channel:
 | Saved asset & route | Matching reader | Permission and credentials |
 | --- | --- | --- |
 | Public native container `0.6.0` | Direct official CLI (`@aikdna/kdna-cli@0.47.11`, primary), or optional local MCP (`@aikdna/kdna-mcp-server@0.9.3`), Read `0.7.0-candidate` | Selected file and explicit Read permission (`--allow-read`) |
-| Password-protected `0.6.0` via direct CLI (one-shot) | `@aikdna/kdna-cli@0.47.11` | Selected file, `--allow-read`, and `--password-env <VAR>` (preferred for Agent shells), `--password-prompt` (interactive TTY), `--password-file <0600-path>`, or `--password-fd <n>` (`n >= 3`) |
-| Password-protected `0.6.0` via direct CLI `--session` | `@aikdna/kdna-cli@0.47.11` (or `0.45.2`) | Selected file, `--allow-read`, and `--password-env <VAR>` (`0.46.0`+), `--password-file <0600-path>`, or `--password-fd <n>` (`n >= 3`) — **NEVER `--password-file /dev/stdin`** (`stdin` carries JSONL requests) |
-| Password-protected `0.6.0` via local MCP (`kdna-mcp.mjs`) | `@aikdna/kdna-mcp-server@0.9.3` (vendored read-only `0.47.11` graph) | Operator startup `argv` with explicit `--asset` and `--allow-read`. Attach credentials per file below. Single-file launches also accept `--password-file <0600-path>` or `--password-fd <n>` (`n >= 3`). Reserve `stdin` for MCP JSON-RPC. |
+| Password-protected `0.6.0` via direct CLI (one-shot) | `@aikdna/kdna-cli@0.47.11` | Selected file, `--allow-read`, and `--password-keychain <service[:account]>`, `--password-cmd <cmd>`, `--password-env <VAR>` (preferred for Agent shells), `--password-prompt` (interactive TTY), `--password-file <0600-path>`, or `--password-fd <n>` (`n >= 3`) |
+| Password-protected `0.6.0` via direct CLI `--session` | `@aikdna/kdna-cli@0.47.11` (or `0.45.2`) | Selected file, `--allow-read`, and `--password-keychain <service[:account]>`, `--password-cmd <cmd>`, `--password-env <VAR>` (`0.46.0`+), `--password-file <0600-path>`, or `--password-fd <n>` (`n >= 3`) — **NEVER `--password-file /dev/stdin`** (`stdin` carries JSONL requests) |
+| Password-protected `0.6.0` via local MCP (`kdna-mcp.mjs`) | `@aikdna/kdna-mcp-server@0.9.3` (vendored read-only `0.47.11` graph) | Operator startup `argv` with explicit `--asset` and `--allow-read`. Attach credentials per file (`--asset-password-keychain`, `--asset-password-cmd`, `--asset-password-file`, or `--asset-password-fd`). Single-file launches also accept `--password-keychain`, `--password-cmd`, `--password-file <0600-path>`, or `--password-fd <n>` (`n >= 3`). Reserve `stdin` for MCP JSON-RPC. |
 
 For a multi-file MCP launch, put each protected file's credential option
 immediately after its own `--asset` and before the next file:
@@ -125,10 +125,13 @@ answer.
 The Agent can explicitly choose the MCP
 [task presentation](../mcp-server/README.md#optional-task-presentation-and-exact-audit)
 to receive exact duplicate content through references instead of repeated
-objects. Omitted `presentation` returns the installed Read package's body view
-(authored content plus one fingerprint); when that package cannot project, the
-default is the complete official envelope and an explicit body request is
-refused. The Agent handles the independent view budget and resolves every alias,
+objects. When `presentation` is omitted, `kdna.read` returns the `compact` view
+(`kdna.read.compact/1.2.0`; supports bounded `all: true` for `<= 25` judgments
+and `<= 32 KiB`, failing closed with `KDNA_READ_ALL_TOO_LARGE` when exceeded),
+while `kdna.catalog` and `kdna.expand` return the installed Read package's body
+view (authored content plus one fingerprint); when that package cannot project,
+the default is the complete official envelope and an explicit `compact`/`body`
+request is refused. The Agent handles the independent view budget and resolves every alias,
 keeping all author content and state distinctions needed for the task. It also
 reads the inline verification summary: an absent signature is different from a
 verified signature, and an earlier check is different from a new check. For
@@ -219,9 +222,10 @@ answer. The [support matrix](agent-support-matrix.json) tracks the current
 MCP evidence separately from direct CLI capability.
 
 Applications that consume MCP results should choose the presentation explicitly
-when interpreting its shape: omitting `presentation` defaults to the installed
-Read package's `body` view (falling back to the complete official envelope when
-that package cannot project); explicit `presentation: "full"` returns the
+when interpreting its shape: omitting `presentation` defaults to `compact`
+(`kdna.read.compact/1.2.0`) on `kdna.read` and the installed Read package's
+`body` view on `kdna.catalog`/`kdna.expand` (falling back to the complete
+official envelope when that package cannot project); explicit `presentation: "full"` (or `"raw"`) returns the
 complete official envelope; `presentation: "task"` requires `view_budget_bytes`
 and returns `kdna.mcp.task-presentation/0.1.0`. All modes still use the
 unchanged official `budget_bytes`. Task aliases are external pointers to exact

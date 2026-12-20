@@ -44,7 +44,7 @@ scripts/, and agents/) in one explicitly selected Host skills directory on Windo
   -Cursor             Cursor (%USERPROFILE%\.cursor\skills)
   -OpenCode           OpenCode (%USERPROFILE%\.agents\skills)
   -Copilot            GitHub Copilot-compatible agents (%USERPROFILE%\.agents\skills)
-  -Antigravity        Antigravity (%USERPROFILE%\.gemini\antigravity\skills)
+  -Antigravity        Antigravity (%USERPROFILE%\.gemini\config\skills)
   -WorkBuddy          WorkBuddy (%USERPROFILE%\.workbuddy\skills)
   -Dir <skills-root>  Explicit target skills directory
 
@@ -83,7 +83,7 @@ if ($Codex) { $Targets += @{ Name = "Codex"; Id = "codex"; Base = (Join-Path $Us
 if ($Cursor) { $Targets += @{ Name = "Cursor"; Id = "cursor"; Base = (Join-Path $UserHome ".cursor\skills") } }
 if ($OpenCode) { $Targets += @{ Name = "OpenCode"; Id = "opencode"; Base = (Join-Path $UserHome ".agents\skills") } }
 if ($Copilot) { $Targets += @{ Name = "GitHub Copilot-compatible agents"; Id = "copilot"; Base = (Join-Path $UserHome ".agents\skills") } }
-if ($Antigravity) { $Targets += @{ Name = "Antigravity"; Id = "antigravity"; Base = (Join-Path $UserHome ".gemini\antigravity\skills") } }
+if ($Antigravity) { $Targets += @{ Name = "Antigravity"; Id = "antigravity"; Base = (Join-Path $UserHome ".gemini\config\skills") } }
 if ($WorkBuddy) { $Targets += @{ Name = "WorkBuddy"; Id = "workbuddy"; Base = (Join-Path $UserHome ".workbuddy\skills") } }
 if (-not [string]::IsNullOrWhiteSpace($Dir)) {
   $Targets += @{ Name = "custom directory ($Dir)"; Id = "custom"; Base = $Dir }
@@ -381,7 +381,7 @@ if ($McpConfig) {
     Write-Host ("command = " + ($cmd | ConvertTo-Json))
     Write-Host "args = [$tomlArgs]"
   } elseif ($HostId -eq "opencode") {
-    $payload = @{ mcp = @{ kdna = @{ type = "local"; command = @($cmd) + $argsList; enabled = $true } } }
+    $payload = @{ mcp = @{ servers = @{ kdna = @{ type = "local"; command = @($cmd) + $argsList; enabled = $true } } } }
     Write-Host ($payload | ConvertTo-Json -Depth 6)
   } elseif ($HostId -eq "copilot") {
     $payload = @{ servers = @{ kdna = @{ type = "stdio"; command = $cmd; args = $argsList } } }
