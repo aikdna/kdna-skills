@@ -14,7 +14,7 @@ const runtime = {
   read_contract: "kdna.read/0.7.0-candidate",
   private: false,
   publication: "candidate_local",
-  publication_scope: "Local release candidate @aikdna/kdna-mcp-server@0.9.3 pins exact live published companion CLI 0.47.11, Core 0.37.17, and Read 0.13.11 (kdna.read/0.7.0-candidate). Same-minor forward compatibility keeps the runtime guard accepting CLI 0.47.7+ (MIN_RUNTIME_VERSIONS.cli stays 0.47.7; CLI 0.48.0 remains excluded). 0.9.3 defaults kdna.read to compactReadResult (kdna.read.compact/1.2.0, -75-85% vs uncompacted body/full, with explicit presentation raw/full/body opt-outs), completes all 4 core tools' tools/list schemas (< 3,200 B; 3,057 B), adds --help/--version (exit 0) and readable startup stderr, and adds zero-plaintext-on-disk --password-keychain/--password-cmd/--asset-password-* unlock flags.",
+  publication_scope: "Local release candidate @aikdna/kdna-mcp-server@0.9.3 pins exact live published companion CLI 0.47.11, Core 0.37.17, and Read 0.13.11 (kdna.read/0.7.0-candidate). Same-minor forward compatibility keeps the runtime guard accepting CLI 0.47.7+ (MIN_RUNTIME_VERSIONS.cli stays 0.47.7; CLI 0.48.0 remains excluded). 0.9.3 defaults kdna.read to compactReadResult (kdna.read.compact/1.2.0, -75-85% vs uncompacted body/full, with explicit presentation raw/full/body opt-outs), completes all 4 core tools' tools/list schemas (< 3,200 B; 3,070 B), adds --help/--version (exit 0) and readable startup stderr, and adds zero-plaintext-on-disk --password-keychain/--password-cmd/--asset-password-* unlock flags.",
 };
 const expectedLocalVerification = {
   date: "2026-12-16",

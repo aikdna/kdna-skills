@@ -56,9 +56,9 @@ Agent 应复用对话中已经明确的选择，只在缺少实质信息时用�
 | 已保存资产与入口 | 匹配读取端 | 权限与口令通道 |
 | --- | --- | --- |
 | 原生公开容器 `0.6.0` | 官方原生 CLI（`@aikdna/kdna-cli@0.47.11`，优先），或可选本地 MCP（`@aikdna/kdna-mcp-server@0.9.3`），Read `0.7.0-candidate` | 选定文件及明确读取许可（`--allow-read`） |
-| 原生口令保护容器 `0.6.0` · 直接 CLI 单次命令 | `@aikdna/kdna-cli@0.47.11` | 选定文件、`--allow-read`，以及 `--password-env <VAR>`（Agent 终端首选）、`--password-prompt`（人工交互终端）、`--password-file <0600路径>` 或 `--password-fd <n>`（`n >= 3`） |
-| 原生口令保护容器 `0.6.0` · 直接 CLI `--session` | `@aikdna/kdna-cli@0.47.11`（或 `0.45.2`） | 选定文件、`--allow-read`，以及 `--password-env <VAR>`（`0.46.0`+）、`--password-file <0600路径>` 或 `--password-fd <n>`（`n >= 3`）——**严禁使用 `--password-file /dev/stdin`**（`stdin` 用于传输 JSONL 请求） |
-| 原生口令保护容器 `0.6.0` · 本地 MCP（`kdna-mcp.mjs`） | `@aikdna/kdna-mcp-server@0.9.3`（内置只读 `0.47.11` 依赖图） | 由操作者在启动 `argv` 中提供 `--asset` 与 `--allow-read`。多文件按下方示例逐文件绑定凭据。单文件也可用 `--password-file <0600路径>` 或 `--password-fd <n>`（`n >= 3`）。`stdin` 用于 MCP JSON-RPC。 |
+| 原生口令保护容器 `0.6.0` · 直接 CLI 单次命令 | `@aikdna/kdna-cli@0.47.11` | 选定文件、`--allow-read`，以及 `--password-keychain <service[:account]>`、`--password-cmd <cmd>`、`--password-env <VAR>`（Agent 终端首选）、`--password-prompt`（人工交互终端）、`--password-file <0600路径>` 或 `--password-fd <n>`（`n >= 3`） |
+| 原生口令保护容器 `0.6.0` · 直接 CLI `--session` | `@aikdna/kdna-cli@0.47.11`（或 `0.45.2`） | 选定文件、`--allow-read`，以及 `--password-keychain <service[:account]>`、`--password-cmd <cmd>`、`--password-env <VAR>`（`0.46.0`+）、`--password-file <0600路径>` 或 `--password-fd <n>`（`n >= 3`）——**严禁使用 `--password-file /dev/stdin`**（`stdin` 用于传输 JSONL 请求） |
+| 原生口令保护容器 `0.6.0` · 本地 MCP（`kdna-mcp.mjs`） | `@aikdna/kdna-mcp-server@0.9.3`（内置只读 `0.47.11` 依赖图） | 由操作者在启动 `argv` 中提供 `--asset` 与 `--allow-read`。多文件可逐文件绑定 `--asset-password-keychain`、`--asset-password-cmd`、`--asset-password-file` 或 `--asset-password-fd`。单文件也可用 `--password-keychain`、`--password-cmd`、`--password-file <0600路径>` 或 `--password-fd <n>`（`n >= 3`）。`stdin` 用于 MCP JSON-RPC。 |
 
 不要从 `.kdna` 后缀推断格式；输入不支持或缺少口令时，绝不能自动转码或解压
 读取原始 payload。严禁把口令写进命令行参数（`argv`）、shell 历史或聊天记录。
@@ -85,7 +85,7 @@ node mcp-server/bin/kdna-mcp.mjs \
 提示与冲突刹车；同时授权多份 `.kdna` 且出现跨文件冲突时立即刹车交由用户裁决；
 回答时明确标注引用资产与判断 ID。
 
-通过本地 MCP 读取正文时，省略 `presentation` 默认返回已装 Read 包的 `body` 视图（若不支持投影则退回完整官方信封）。普通调用若需查看原始完整信封或核对完整签名与回执，应直接显式传 `presentation: "full"`；仅当此前显式使用 `presentation: "task"`（并指定 `view_budget_bytes`）拿到了 `audit.audit_ref` 时，才可通过 `kdna.audit` 取回那一次对应的原始完整结果（不执行新读取或续授权限）。若预算不足导致失败，请调大预算后重读，不要基于半截内容下结论。
+通过本地 MCP 读取正文时，省略 `presentation` 时 `kdna.read` 默认返回精简 `compact` 视图（`kdna.read.compact/1.2.0`，支持上限 `<= 25` 条且 `<= 32 KiB` 的受控 `all: true`，超限以 `KDNA_READ_ALL_TOO_LARGE` 拒绝），`kdna.catalog` 与 `kdna.expand` 默认返回已装 Read 包的 `body` 视图（若不支持投影则退回完整官方信封）。普通调用若需查看原始完整信封或核对完整签名与回执，应直接显式传 `presentation: "full"`（或 `"raw"`）；仅当此前显式使用 `presentation: "task"`（并指定 `view_budget_bytes`）拿到了 `audit.audit_ref` 时，才可通过 `kdna.audit` 取回那一次对应的原始完整结果（不执行新读取或续授权限）。若预算不足导致失败，请调大预算后重读，不要基于半截内容下结论。
 
 修改时，始终以 **`draft.json` 作为唯一规范源文件**：修订 `draft.json`、递增
 `asset.version`、通过 `create --draft` 生成新的兄弟 `.kdna` 文件，并用
@@ -145,8 +145,8 @@ Agent、真实材料和一次修改，验证自己的实际链路：进程测试
 也不能证明回答质量。[支持矩阵](agent-support-matrix.json)单独记录当前 MCP
 证据，不与直接 CLI 能力混为一谈。
 
-消费 MCP 返回值的应用应明确区分呈现形状：省略 `presentation` 时默认返回已装 Read 包的
-`body` 视图（若该包不支持投影则退回完整官方信封）；显式传 `presentation: "full"` 返回
+消费 MCP 返回值的应用应明确区分呈现形状：省略 `presentation` 时 `kdna.read` 默认返回 `compact` 视图（`kdna.read.compact/1.2.0`），`kdna.catalog`/`kdna.expand` 默认返回已装 Read 包的
+`body` 视图（若该包不支持投影则退回完整官方信封）；显式传 `presentation: "full"`（或 `"raw"`）返回
 完整官方信封；传 `presentation: "task"` 必须提供独立 `view_budget_bytes`，返回
 `kdna.mcp.task-presentation/0.1.0`。三种模式仍共用原来的官方 `budget_bytes`。
 别名是指向完全相同规范对象的外置指针，不是另一套作者格式；理解内容前先

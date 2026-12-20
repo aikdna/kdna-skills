@@ -49,7 +49,7 @@ Creator uses a separate authoring interface and permission channel.
 ## Presentation compatibility
 
 Default `tools/list` advertises 4 core tools (`kdna.catalog`, `kdna.read`,
-`kdna.diff`, `kdna.propose`; `< 2,500` UTF-8 bytes), while `tools/call`
+`kdna.diff`, `kdna.propose`; `3,070` UTF-8 bytes, strictly `< 3,200` B), while `tools/call`
 preserves backward-compatible dispatch for all legacy tool names (`kdna.overview`,
 `kdna.overview_all`, `kdna.catalog_all`, `kdna.expand`, `kdna.audit`,
 `kdna.reload`, `kdna.binding-status` / `kdna.binding_status`, `kdna.inspect`,
@@ -59,13 +59,17 @@ preserves backward-compatible dispatch for all legacy tool names (`kdna.overview
 `kdna.catalog` supports optional `view: "catalog" | "overview"` and lists all
 explicitly operator-bound assets when `asset_id` is omitted on multi-asset
 bindings; `kdna.read` accepts flat `judgment_ids` (auto-defaulting `asset_id`,
-`asset_version`, and `budget_bytes` on a 1-asset binding), optional
-`expand_handle`, or legacy `selection`, plus optional
-`budget_strategy: "strict" | "degrade"` on overview tools and `presentation: "body"` reads.
-Catalog/read/expand return the installed Read package's body view (authored
-content plus one fingerprint) when `presentation` is omitted and that package
-provides the projection; when it does not, the default is the complete
-official envelope and an explicit body request is refused. The full
+`asset_version`, and `budget_bytes` on a 1-asset binding), bounded `all: true`
+(`<= 25` judgments AND `<= 32,768` UTF-8 bytes; fails closed with
+`KDNA_READ_ALL_TOO_LARGE` when exceeded), optional `expand_handle`, or legacy
+`selection`, plus optional `budget_strategy: "strict" | "degrade"` on overview
+tools and `compact`/`body` reads.
+When `presentation` is omitted and the installed Read package provides the
+projections, `kdna.read` defaults to `compact` (`kdna.read.compact/1.2.0`,
+with explicit `presentation: "body"|"full"|"raw"` opt-outs) while
+`kdna.catalog` and `kdna.expand` return the `body` view (authored content plus
+one fingerprint); when it does not, the default is the complete official
+envelope and an explicit `compact`/`body` request is refused. The full
 presentation rejects `view_budget_bytes`. Explicit `presentation: task`
 requires that independent
 view budget, while `budget_bytes` still applies to the official Read. The
@@ -104,7 +108,8 @@ cancellation and stopping, without establishing successful continuation.
 
 Native container `0.6.0` is this MCP route (supporting public `.kdna` files and
 password-protected `0.6.0` `.kdna` files when the operator supplies
-`--password-file` or `--password-fd` in startup `argv`). Source and revision
+`--password-keychain`, `--password-cmd`, `--password-file`, or `--password-fd`
+— or per-asset `--asset-password-*` — in startup `argv`). Source and revision
 remain separately authorized via the direct CLI (`source-open` / `source-pack`),
 and this adapter supplies no implicit format conversion.
 

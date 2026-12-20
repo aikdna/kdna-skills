@@ -14,7 +14,7 @@ export const HOST_TARGETS = Object.freeze({
   cursor: { id: "cursor", name: "Cursor", segments: [".cursor", "skills"], mcpKind: "mcpServers", defaultMcpFile: "mcp.json" },
   opencode: { id: "opencode", name: "OpenCode", segments: [".agents", "skills"], mcpKind: "opencode", defaultMcpFile: "opencode.json" },
   copilot: { id: "copilot", name: "GitHub Copilot-compatible agents", segments: [".agents", "skills"], mcpKind: "servers", defaultMcpFile: "mcp.json" },
-  antigravity: { id: "antigravity", name: "Antigravity", segments: [".gemini", "antigravity", "skills"], mcpKind: "mcpServers", defaultMcpFile: "mcp_config.json" },
+  antigravity: { id: "antigravity", name: "Antigravity", segments: [".gemini", "config", "skills"], mcpKind: "mcpServers", defaultMcpFile: "mcp_config.json" },
   workbuddy: { id: "workbuddy", name: "WorkBuddy", segments: [".workbuddy", "skills"], mcpKind: "mcpServers", defaultMcpFile: "mcp.json" },
 });
 
@@ -198,14 +198,22 @@ export function buildMcpConfigSnippet({
   if (spec.mcpKind === "opencode") {
     const obj = {
       mcp: {
-        kdna: {
-          type: "local",
-          command: [command, ...args],
-          enabled: true,
+        servers: {
+          kdna: {
+            type: "local",
+            command: [command, ...args],
+            enabled: true,
+          },
         },
       },
     };
-    return { format: "json", content: JSON.stringify(obj, null, 2), entry: obj.mcp.kdna, containerKey: "mcp" };
+    return {
+      format: "json",
+      content: JSON.stringify(obj, null, 2),
+      entry: obj.mcp.servers.kdna,
+      containerKey: "mcp",
+      containerPath: ["mcp", "servers"],
+    };
   }
 
   if (spec.mcpKind === "servers") {
@@ -301,19 +309,34 @@ export function mergeMcpConfigFile(configPath, snippet) {
     }
   }
 
-  const containerKey = snippet.containerKey;
-  const currentGroup = existing[containerKey];
-  if (currentGroup !== undefined && (!currentGroup || typeof currentGroup !== "object" || Array.isArray(currentGroup))) {
-    throw new InstallerError("INSTALL_INVALID_JSON", `Existing "${containerKey}" field is not a JSON object in ${configPath}`, 2);
+  const containerPath = Array.isArray(snippet.containerPath) && snippet.containerPath.length > 0
+    ? snippet.containerPath
+    : [snippet.containerKey];
+
+  function mergeNestedEntry(target, keys, depth = 0) {
+    const key = keys[depth];
+    const current = target[key];
+    if (current !== undefined && (!current || typeof current !== "object" || Array.isArray(current))) {
+      const dotted = keys.slice(0, depth + 1).join(".");
+      throw new InstallerError("INSTALL_INVALID_JSON", `Existing "${dotted}" field is not a JSON object in ${configPath}`, 2);
+    }
+    const base = current || {};
+    if (depth === keys.length - 1) {
+      return {
+        ...target,
+        [key]: {
+          ...base,
+          kdna: snippet.entry,
+        },
+      };
+    }
+    return {
+      ...target,
+      [key]: mergeNestedEntry(base, keys, depth + 1),
+    };
   }
 
-  const merged = {
-    ...existing,
-    [containerKey]: {
-      ...(currentGroup || {}),
-      kdna: snippet.entry,
-    },
-  };
+  const merged = mergeNestedEntry(existing, containerPath);
   const parentDir = path.dirname(configPath);
   fs.mkdirSync(parentDir, { recursive: true });
   assertSafeConfigParent(configPath);
@@ -540,7 +563,7 @@ Targets (choose exactly one):
   --cursor             Cursor (~/.cursor/skills)
   --opencode           OpenCode (~/.agents/skills)
   --copilot            GitHub Copilot-compatible agents (~/.agents/skills)
-  --antigravity        Antigravity (~/.gemini/antigravity/skills)
+  --antigravity        Antigravity (~/.gemini/config/skills)
   --workbuddy          WorkBuddy (~/.workbuddy/skills)
   --dir <skills-root>  Explicit target skills directory
 

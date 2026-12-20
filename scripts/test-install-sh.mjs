@@ -99,7 +99,7 @@ test('install.sh supports all 6 Host flags under isolated HOME, --only filter, a
       ['--cursor', ['.cursor', 'skills']],
       ['--opencode', ['.agents', 'skills']],
       ['--copilot', ['.agents', 'skills']],
-      ['--antigravity', ['.gemini', 'antigravity', 'skills']],
+      ['--antigravity', ['.gemini', 'config', 'skills']],
       ['--workbuddy', ['.workbuddy', 'skills']],
     ];
     for (const [flag, relSegments] of hostTargets) {
@@ -116,8 +116,8 @@ test('install.sh supports all 6 Host flags under isolated HOME, --only filter, a
     try {
       const agy = runInstall(['--antigravity', '--only', 'loader'], { HOME: onlyHome });
       assert.equal(agy.status, 0, agy.stdout + agy.stderr);
-      assert.equal(fs.existsSync(path.join(onlyHome, '.gemini', 'antigravity', 'skills', 'kdna-loader', 'SKILL.md')), true);
-      assert.equal(fs.existsSync(path.join(onlyHome, '.gemini', 'antigravity', 'skills', 'kdna-creator', 'SKILL.md')), false);
+      assert.equal(fs.existsSync(path.join(onlyHome, '.gemini', 'config', 'skills', 'kdna-loader', 'SKILL.md')), true);
+      assert.equal(fs.existsSync(path.join(onlyHome, '.gemini', 'config', 'skills', 'kdna-creator', 'SKILL.md')), false);
     } finally {
       fs.rmSync(onlyHome, { recursive: true, force: true });
     }
@@ -299,6 +299,44 @@ test('install.sh fails closed on file, dangling, and directory symlinks without 
       assert.equal(res.status, 2, `dir symlink (${extraArgs.join(' ')}): ${res.stdout}${res.stderr}`);
       assert.match(res.stderr, /symlink \(refused\)/);
       assert.equal(fs.existsSync(path.join(outsideSkillDir, 'SKILL.md')), false);
+    }
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test('install.sh --antigravity works alongside legacy ~/.gemini/antigravity/skills symlink while still refusing symlinks at ~/.gemini/config/skills', () => {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'kdna-install-agy-'));
+  try {
+    // 1. Real Antigravity layout: ~/.gemini/config/skills is canonical, ~/.gemini/antigravity/skills is a symlink to it
+    const realHome = path.join(tmpRoot, 'real-agy-home');
+    const canonicalSkills = path.join(realHome, '.gemini', 'config', 'skills');
+    const legacyDir = path.join(realHome, '.gemini', 'antigravity');
+    fs.mkdirSync(canonicalSkills, { recursive: true });
+    fs.mkdirSync(legacyDir, { recursive: true });
+    fs.symlinkSync(canonicalSkills, path.join(legacyDir, 'skills'));
+
+    const installed = runInstall(['--antigravity'], { HOME: realHome });
+    assert.equal(installed.status, 0, installed.stdout + installed.stderr);
+    assert.equal(fs.existsSync(path.join(canonicalSkills, 'kdna-loader', 'SKILL.md')), true);
+    assert.equal(fs.existsSync(path.join(canonicalSkills, 'kdna-creator', 'SKILL.md')), true);
+
+    const checked = runInstall(['--antigravity', '--check'], { HOME: realHome });
+    assert.equal(checked.status, 0, checked.stdout + checked.stderr);
+    assert.match(checked.stdout, /is up to date/);
+
+    // 2. Malicious/unowned symlink at canonical ~/.gemini/config/skills MUST still be refused (exit 2)
+    const evilHome = path.join(tmpRoot, 'evil-agy-home');
+    const outsideVictim = path.join(tmpRoot, 'outside-victim');
+    fs.mkdirSync(outsideVictim, { recursive: true });
+    fs.mkdirSync(path.join(evilHome, '.gemini', 'config'), { recursive: true });
+    fs.symlinkSync(outsideVictim, path.join(evilHome, '.gemini', 'config', 'skills'));
+
+    for (const extraArgs of [[], ['--check'], ['--force'], ['--upgrade']]) {
+      const res = runInstall(['--antigravity', ...extraArgs], { HOME: evilHome });
+      assert.equal(res.status, 2, `antigravity root symlink (${extraArgs.join(' ')}): ${res.stdout}${res.stderr}`);
+      assert.match(res.stderr, /Destination skills root is a symlink \(refused\)/);
+      assert.deepEqual(fs.readdirSync(outsideVictim), []);
     }
   } finally {
     fs.rmSync(tmpRoot, { recursive: true, force: true });

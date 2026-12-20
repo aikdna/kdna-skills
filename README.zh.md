@@ -16,9 +16,15 @@
 
 ---
 
-在 Claude Code、Codex、Cursor、OpenCode、Copilot、Antigravity 或 WorkBuddy 中使用这套技能，你的 Agent 就能协助你把真实的选择、经验、文稿或参考资料提炼成结构清晰的 `.kdna` 判断作品，在本地用口令加密保护敏感文件，并在具体任务中只读取相关判断，同时完整保留前提、条件例外与停手边界。
+在 Claude Code、Claude Desktop、Codex、Cursor、OpenCode、Copilot、Antigravity 或 WorkBuddy 中使用这套技能，你的 Agent 就能协助你把真实的选择、经验、文稿或参考资料提炼成结构清晰的 `.kdna` 判断作品，在本地用口令加密保护敏感文件，并在具体任务中只读取相关判断，同时完整保留前提、条件例外与停手边界。
 
 本仓库全部流程**永久无需注册任何在线账号**，基于 **Node.js `>=22`** 在本地直接运行（`@aikdna/kdna-cli@0.47.11` · `@aikdna/kdna-mcp-server@0.9.3` · Python `pip install aikdna==0.9.1`）。
+
+## 复制一句提示词给 Agent（1 分钟安装并验证）
+
+把下面这段话直接发给 Claude Code、Codex、Cursor、OpenCode、Copilot、Antigravity 或 WorkBuddy：
+
+> *“请先确认本机已安装 Node.js `>=22`，用 `npx -y @aikdna/kdna-cli@0.47.11 pull aikdna/code-review-system --lang zh-CN --out code-review-system.zh-CN.kdna` 拉取官方公开示范作品，再运行 `npx -y @aikdna/kdna-cli@0.47.11 read code-review-system.zh-CN.kdna --mode catalog --allow-read --format human` 给我看目录（`<= 25` 条且 `<= 32 KiB` 的小文件也支持 `--all` 一次精读）。跑通后问我用哪个客户端，并按我的选择从 `https://github.com/aikdna/kdna-skills` 安装 `kdna-loader` 和 `kdna-creator` 技能。”*
 
 ## 10 秒快速开始
 
@@ -72,7 +78,7 @@ npx --registry=https://registry.npmmirror.com -y @aikdna/kdna-cli@0.47.11 --help
 | Codex | `bash install.sh --codex` / `.\install.ps1 -Codex` | `~/.codex/skills/` |
 | Cursor | `bash install.sh --cursor` / `.\install.ps1 -Cursor` | `~/.cursor/skills/` |
 | OpenCode / Copilot | `bash install.sh --opencode` 或 `--copilot` / `.\install.ps1 -OpenCode` | `~/.agents/skills/` |
-| Antigravity | `bash install.sh --antigravity` / `.\install.ps1 -Antigravity` | `~/.gemini/antigravity/skills/` |
+| Antigravity | `bash install.sh --antigravity` / `.\install.ps1 -Antigravity` | `~/.gemini/config/skills/` |
 | WorkBuddy | `bash install.sh --workbuddy` / `.\install.ps1 -WorkBuddy` | `~/.workbuddy/skills/` |
 | 自定义目录 | `bash install.sh --dir /path/to/skills` / `.\install.ps1 -Dir C:\path\to\skills` | 显式指定路径 |
 
@@ -84,10 +90,10 @@ npx --registry=https://registry.npmmirror.com -y @aikdna/kdna-cli@0.47.11 --help
 
 ## 开箱即用的 Agent 协作提示词（直接复制）
 
-在 Claude Code、Cursor、Codex、OpenCode、Copilot、Antigravity 或 WorkBuddy 中直接粘贴即可使用（需 **Node.js `>=22`**）。想在 macOS 桌面端阅读或本地创作 `.kdna` 作品，可下载 **KDNA Reader `v0.3.10`**（[`aikdna.com/zh/downloads`](https://aikdna.com/zh/downloads) · [GitHub Releases](https://github.com/aikdna/kdna-reader-releases)）或 **KDNA Work `v0.2.0`**（`brew install --cask aikdna/tap/kdna-work`）。官方双语示范体系与无泄漏实测见 [`aikdna.com/zh/explore/systems`](https://aikdna.com/zh/explore/systems)（[活人感写作 `v1.0.1`](https://aikdna.com/zh/explore/human-writing) · [代码审查 `v1.0.2`](https://aikdna.com/zh/explore/code-review)）；官方示范作品 **《AIKDNA白皮书》`2.2.0`**（张零 / Zhang Ling · `CC BY 4.0` · `44` 条判断 / `68` 条关系 / `7` 条冲突刹车，中英双语）可免登录获取：主镜像 [`dl.aikdna.com/whitepaper/2.2.0/`](https://dl.aikdna.com/whitepaper/2.2.0/kdna-whitepaper-2.2.0.zh-CN.kdna)（[`.sha256`](https://dl.aikdna.com/whitepaper/2.2.0/kdna-whitepaper-2.2.0.zh-CN.kdna.sha256) · GitHub 备用镜像：[`aikdna/kdna-assets`](https://github.com/aikdna/kdna-assets/releases/tag/kdna-whitepaper-2.2.0) · Zenodo 永久 DOI [`10.5281/zenodo.24942588`](https://doi.org/10.5281/zenodo.24942588)）：
+在 Claude Code、Cursor、Codex、OpenCode、Copilot、Antigravity 或 WorkBuddy 中直接粘贴即可使用（需 **Node.js `>=22`**）。想在 macOS 桌面端阅读或本地创作 `.kdna` 作品，可下载 **KDNA Reader `v0.3.11`**（[`aikdna.com/zh/downloads`](https://aikdna.com/zh/downloads) · [GitHub Releases](https://github.com/aikdna/kdna-reader-releases)）或 **KDNA Work `v0.2.1`**（`brew install --cask aikdna/tap/kdna-work`）。官方双语示范体系与无泄漏实测见 [`aikdna.com/zh/explore/systems`](https://aikdna.com/zh/explore/systems)（[活人感写作 `v1.0.1`](https://aikdna.com/zh/explore/human-writing) · [代码审查 `v1.0.2`](https://aikdna.com/zh/explore/code-review)）；官方示范作品 **《AIKDNA白皮书》`2.2.1`**（张零 / Zhang Ling · `CC BY 4.0` · `44` 条判断 / `7` 条冲突刹车 / `6` 条条件例外，中英双语）可免登录获取：主镜像 [`dl.aikdna.com/whitepaper/2.2.1/`](https://dl.aikdna.com/whitepaper/2.2.1/kdna-whitepaper-2.2.1.zh-CN.kdna)（[`.sha256`](https://dl.aikdna.com/whitepaper/2.2.1/kdna-whitepaper-2.2.1.zh-CN.kdna.sha256) · GitHub 备用镜像：[`aikdna/kdna-assets`](https://github.com/aikdna/kdna-assets/releases/tag/kdna-whitepaper-2.2.1) · Zenodo 永久 DOI [`10.5281/zenodo.24942588`](https://doi.org/10.5281/zenodo.24942588)）：
 
-1. **免配置直接让 Agent 精读《AIKDNA白皮书》`2.2.0`：**
-   > *“请获取 `kdna-whitepaper-2.2.0.zh-CN.kdna`（通过 `npx -y @aikdna/kdna-cli@0.47.11 pull aikdna/kdna-whitepaper --version 2.2.0 --lang zh-CN`，或下载 `https://dl.aikdna.com/whitepaper/2.2.0/kdna-whitepaper-2.2.0.zh-CN.kdna` 并核验 `.sha256`）。需要整体导览时用 `npx -y @aikdna/kdna-cli@0.47.11 read kdna-whitepaper-2.2.0.zh-CN.kdna --mode overview --budget-strategy degrade --format human --allow-read` 一次获取整份概览；针对具体问题时先用 `--mode catalog --format human --allow-read` 查看目录，再用 `--mode exact_selection --judgment-id <id1,id2> --format human --allow-read` 精读 1–5 条相关判断。”*
+1. **免配置直接让 Agent 精读《AIKDNA白皮书》`2.2.1`：**
+   > *“请获取 `kdna-whitepaper-2.2.1.zh-CN.kdna`（通过 `npx -y @aikdna/kdna-cli@0.47.11 pull aikdna/kdna-whitepaper --version 2.2.1 --lang zh-CN`，或下载 `https://dl.aikdna.com/whitepaper/2.2.1/kdna-whitepaper-2.2.1.zh-CN.kdna` 并核验 `.sha256`）。需要整体导览时用 `npx -y @aikdna/kdna-cli@0.47.11 read kdna-whitepaper-2.2.1.zh-CN.kdna --mode overview --budget-strategy degrade --format human --allow-read` 一次获取整份概览；针对具体问题时先用 `--mode catalog --format human --allow-read` 查看目录，再用 `--mode exact_selection --judgment-id <id1,id2> --format human --allow-read` 精读 1–5 条相关判断。”*
 2. **在真实任务中采用本地 `.kdna` 判断作品（按需加载，不硬塞全文）：**
    > *“请按 `https://aikdna.cn/use.md`（或已安装的 `kdna-loader`）读取 `/绝对路径/work.kdna` 来协助完成这项任务：`<你的任务>`。先用 `--mode catalog --format human --allow-read` 查看目录，只选取真正相关的 1–5 条判断 ID（都不适用则选 0 条），用 `--mode exact_selection --format human --allow-read` 精读并完整保留边界与条件例外，最后告诉我采用了哪几条判断。”*
 3. **与 AI 共创你的第一份 `.kdna` 判断作品（`/create.md` 或 `kdna-creator`）：**
@@ -117,10 +123,10 @@ npx --registry=https://registry.npmmirror.com -y @aikdna/kdna-cli@0.47.11 --help
 <details>
 <summary><strong>MCP 工具清单、Resources、口令绑定与架构指南</strong></summary>
 
-- **默认 `tools/list`（4 个核心工具，`< 2,500` B）：** `kdna.catalog`（单/多资产目录及 `view: "overview"|"catalog"`）、`kdna.read`（单资产自动默认 `asset_id`/`asset_version`/`budget_bytes`，并支持 `expand_handle`）、`kdna.diff` 与 `kdna.propose`（`human_only`、`auto_apply_allowed: false`）。全部旧工具名（`kdna.overview`、`kdna.overview_all`、`kdna.catalog_all`、`kdna.expand`、`kdna.reload`、`kdna.audit`、`kdna.binding-status` / `kdna.binding_status`、`kdna.inspect`、`kdna.cancel`）仍通过 `tools/call` 保持向后兼容。
+- **默认 `tools/list`（4 个核心工具，实测 `3,070` B，严格 `< 3,200` B）：** `kdna.catalog`（单/多资产目录及 `view: "overview"|"catalog"`）、`kdna.read`（默认返回精简 `compact` 视图 `kdna.read.compact/1.2.0`，可用 `presentation: "body"|"full"|"raw"` 退出；支持受控 `all: true`，上限 `<= 25` 条且 `<= 32 KiB`；单资产自动默认 `asset_id`/`asset_version`/`budget_bytes`，并支持 `expand_handle`）、`kdna.diff` 与 `kdna.propose`（`human_only`、`auto_apply_allowed: false`）。全部旧工具名（`kdna.overview`、`kdna.overview_all`、`kdna.catalog_all`、`kdna.expand`、`kdna.reload`、`kdna.audit`、`kdna.binding-status` / `kdna.binding_status`、`kdna.inspect`、`kdna.cancel`）仍通过 `tools/call` 保持向后兼容。
 - **会话与资源：** 内置 FIFO 会话队列并向客户端暴露绑定资产的 MCP `resources`。
-- **多文件口令绑定：** 绑定多个加密保护文件时，把每个文件的 `--asset-password-file` 或 `--asset-password-fd` 紧跟在对应 `--asset` 之后。
-- **配置与架构文档：** [`mcp-server/README.md`](./mcp-server/README.md)、[`docs/GETTING_STARTED.zh.md`](./docs/GETTING_STARTED.zh.md)、[`docs/dual-layer-wiki-and-kdna.md`](./docs/dual-layer-wiki-and-kdna.md)、[`docs/host-consumption-and-streaming.md`](./docs/host-consumption-and-streaming.md) 与 [`integrations/`](./integrations)。
+- **零落盘口令绑定：** 单文件支持 `--password-keychain <service[:account]>`、`--password-cmd <cmd>`、`--password-file <0600路径>` 或 `--password-fd <n>`（可配 `--password-slot-index <0-15>`）；绑定多个加密保护文件时，把对应文件的 `--asset-password-keychain`、`--asset-password-cmd`、`--asset-password-file` 或 `--asset-password-fd`（可配 `--asset-slot-index <0-15>`）紧跟在对应 `--asset` 之后。
+- **配置与架构文档：** [`mcp-server/README.md`](./mcp-server/README.md)、[`integrations/claude-desktop/README.md`](./integrations/claude-desktop/README.md)、[`docs/GETTING_STARTED.zh.md`](./docs/GETTING_STARTED.zh.md)、[`docs/dual-layer-wiki-and-kdna.md`](./docs/dual-layer-wiki-and-kdna.md)、[`docs/host-consumption-and-streaming.md`](./docs/host-consumption-and-streaming.md) 与 [`integrations/`](./integrations)。
 - **目录收录：** [Glama MCP Servers（`aikdna/kdna-skills`）](https://glama.ai/mcp/servers/aikdna/kdna-skills)。
 
 </details>
