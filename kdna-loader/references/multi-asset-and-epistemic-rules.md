@@ -20,7 +20,7 @@ Whenever a delivered conditional `exception` (`When:` + `waive` or `replace_limi
 ## 3. Multi-Asset Conflict Arbitration
 
 When a user explicitly authorizes **multiple** `.kdna` files for one task:
-1. Inspect and read each authorized file's `catalog` or `overview` independently (direct CLI `0.47.12` supports `--assets /a.kdna,/b.kdna --mode catalog|overview --allow-read --format human`; MCP uses a repeatable `--asset` OS-`argv` allowlist with `kdna.catalog_all` / `kdna.overview_all` routed by `asset_id` and `artifact_digest`). Select only the relevant IDs per asset; never merge IDs across assets or scan directories.
+1. Inspect and read each authorized file's `catalog` or `overview` independently (direct CLI `0.48.0` supports `--assets /a.kdna,/b.kdna --mode catalog|overview --allow-read --format human`; MCP uses a repeatable `--asset` OS-`argv` allowlist with `kdna.catalog_all` / `kdna.overview_all` routed by `asset_id` and `artifact_digest`). Select only the relevant IDs per asset; never merge IDs across assets or scan directories.
 2. Attribute every contributing asset (`asset_id`, `version`, `artifact_digest`) and judgment ID distinctly.
 3. **If two authorized assets conflict without a user-declared precedence rule**: brake immediately, state both positions with their `applies_when` scopes and `boundaries`, and ask the user which asset governs this task.
 

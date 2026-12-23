@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.0 (2026-12-23)
+
+- Release `@aikdna/kdna-mcp-server@0.10.0` pinned to live published `@aikdna/kdna-cli@0.48.0`, `@aikdna/kdna-core@0.38.0`, and `@aikdna/kdna-read@0.14.0` (`kdna.read/0.7.0-candidate`), raising `MIN_RUNTIME_VERSIONS` to `cli: "0.48.0"`, `core: "0.38.0"`, and `read: "0.14.0"` (same-minor forward compatibility accepts `0.48.x+` while blocking `0.47.x` downgrades and `0.49.x` minor jumps). Refresh `mcp-server/vendor/` with the exact live published npm archives.
+- Clean up `kdna-creator` guidance and references to align with single-source `kdna.quality-contract/1` (`focus` unit/word limits excluding punctuation/whitespace, natural-language question craft rules, mandatory Stage A human bare-list sign-off, three-tier `FORMAT_VALID` / `CRAFT_CHECKED` / `HUMAN_APPROVED` gates, and prohibition of mechanical truncation, fabricated edges, and silent auto-adoption).
+- Upgrade `kdna-loader` and MCP catalog reading to preserve and guide routing via Step 1 lightweight cues (`when`, `section`, sparse brake flags `has_conflict` / `has_qualify` / `has_boundary` / `has_exception`, and `catalog_routing_summary`) alongside full backward compatibility with legacy envelopes; add `mcp-server/test/catalog-routing-hints.test.mjs`.
+- Harden `install.sh` legacy drift detection and clean-upgrade coverage (including unversioned legacy `kdna-loader` installs) while preserving single-host explicit-opt-in isolation.
+
 ## 0.9.4 (2026-12-20)
 
 - Release `@aikdna/kdna-mcp-server@0.9.4` with its sole direct dependency pinned to live published `@aikdna/kdna-cli@0.47.12` (alongside live published `@aikdna/kdna-core@0.37.18` and `@aikdna/kdna-read@0.13.12`, `kdna.read/0.7.0-candidate`), keeping `MIN_RUNTIME_VERSIONS.cli = "0.47.7"` plus Core/Read minimums `0.37.16` / `0.13.10` so same-minor patch updates remain forward-compatible while excluding `0.48.x`. Refresh the offline vendored archives inside `mcp-server/vendor/` with the exact live published npm tarballs (`aikdna-kdna-core-0.37.18.tgz`, `aikdna-kdna-read-0.13.12.tgz`, `aikdna-kdna-cli-0.47.12.tgz`).

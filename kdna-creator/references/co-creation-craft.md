@@ -1,6 +1,6 @@
 # Human + Agent Co-Creation Craft Playbook (Native `0.6.0`)
 
-This reference expands the procedural craft behind [`SKILL.md`](../SKILL.md) for turning lived experience, authored works, or compared reference materials into high-signal native `0.6.0` `.kdna` assets using `@aikdna/kdna-cli@0.47.12`. It encodes interaction discipline and anti-distortion safeguards without replacing Core's structural authority or introducing numerical quality scores.
+This reference expands the procedural craft behind [`SKILL.md`](../SKILL.md) for turning lived experience, authored works, or compared reference materials into high-signal native `0.6.0` `.kdna` assets using `@aikdna/kdna-cli@0.48.0`. It encodes interaction discipline and anti-distortion safeguards without replacing Core's structural authority or introducing numerical quality scores.
 
 ---
 
@@ -35,7 +35,7 @@ When an Agent produces a poor result using a `.kdna` asset, diagnose which of fo
 | Path | CLI Scaffold | Discovery Rhythm | Confirmation Contract (CRITICAL) |
 | --- | --- | --- | --- |
 | **Works (`works`)** | `kdna init --mode works --output draft.json` | Read all user-authorized files first. Extract judgments forward (`Q -> A`) or backward (`rule/conclusion -> Q`), verbatim `reasons` (verified by whitespace-normalized exact substring match against source files; `0` fabricated quotes), and concrete `example` cases. Interview **only** on live collisions or missing stop-boundaries. | Confirm **fidelity to the author's current stance** (superseding outdated drafts cleanly via authority hierarchy). |
-| **Interview (`interview`)** | `kdna init --mode interview --output draft.json` | Track the **6-Probe Completeness Matrix** (§2A). In **live `interview` turns only**, ask **1 focused open scenario dilemma per turn** in **`<= 2–3` short sentences** (*"When X and Y collide under pressure, which wins first and where does that flip?"*). **Ban `Option A / Option B` multiple-choice questionnaires**. Stop interviewing once priorities and brakes are clear. | Confirm **Stage A Topic Blueprint** first, then **concrete slices, priority order, and stop-boundaries** in plain language. |
+| **Interview (`interview`)** | `kdna init --mode interview --output draft.json` | Track the **6-Probe Completeness Matrix** (§2A). In **live `interview` turns only**, ask **1 focused open scenario dilemma per turn** in **`<= 2–3` short sentences** (*"Tell me about the last time these two priorities pulled against each other — which one gave way first?"*). **Ban `Option A / Option B` multiple-choice questionnaires**. Stop interviewing once priorities and brakes are clear. | Confirm **Stage A naked topic list** first, then **concrete slices, priority order, and stop-boundaries** in plain language. |
 | **Research (`research`)** | `kdna init --mode research --output draft.json` | Check **SPDX `-ND` (No-Derivatives)** license gates before `derived_from` adaptation (§2B). Compare external papers/standards (`evidence_analysis`) or synthesize an authorized reference corpus. Separate `creator` (holder/compiler) from original `sources` (`source_refs`). Keep unchosen candidates as `discuss` materials or open `answer_kind: "other"` judgments. | **NEVER ask non-experts to certify domain truth.** Confirm **material scope, route preference, and adoption boundaries** — and state explicitly that cited claims belong to their `sources`, not the holder's lived experience. |
 
 ### 2A. 6-Probe Completeness Matrix & Live Interview Rhythm (`interview` Mode Only)
@@ -69,8 +69,9 @@ When authors already have real behavioral traces — **`git diff` patches, PR re
    - Record contrastive before/after taste samples directly inside native `0.6.0` `judgments[].example` (`{ summary, context, input, application, result }`, showing rejected-before in `input`, the taste delta in `application`, and accepted-after in `result`) paired with sharp negative guardrails in `boundaries` and `misuse[]`.
    - Record genuinely unsettled, actively conflicted, or explicitly declined policy questions strictly as native `0.6.0` `answer_kind: "other"` entries (with explicit `answer_other: { name, definition, exclusion_reason }` naming `open`, `conflicted`, or `declined` status and pending blockers) — OR keep them as non-compiled Stage A/B triage notes in `.kdna-work/03-review-table.md`. Keep open-question entries **strictly excluded from `relationships[]` and mandatory brake closures** (never synthesize `conflict` edges from unsettled questions).
 4. **Mandatory `kdna lint --trace-check` & Human Stage A/B Triage (`human_only` Sovereignty)**:
-   - Run `kdna lint --trace-check` before human review to fail closed deterministically on prose-vs-example polarity contradictions (`KDNA_LINT_EXEMPLAR_PROSE_CONTRADICTION`), degenerate/empty contrast examples, unbraked platitudes (`KDNA_LINT_UNBRAKED_PLATITUDE`), or open-question closure pollution.
-   - Present extracted judgments, contrastive examples, and open/conflicted/declined markers through **Stage A (Topic Blueprint Lock) → Stage B (Exception-First `Adopt / Revise / Reject` triage)**; never auto-ratify trace-mined candidates without explicit human sign-off.
+   - Remember: `kdna extract-trace` produces **raw unmutilated draft labels**, not finished human questions — rewrite each label into a natural single question and real stop-boundary before checking.
+   - Run `kdna lint <file.kdna> --allow-read --closure --trace-check` before human review to fail closed deterministically (exit `1`) on prose-vs-example polarity contradictions (`KDNA_LINT_EXEMPLAR_PROSE_CONTRADICTION`), degenerate/empty contrast examples, unbraked platitudes (`KDNA_LINT_UNBRAKED_PLATITUDE`), or open-question closure pollution.
+   - Present extracted judgments, contrastive examples, and open/conflicted/declined markers through **Stage A (Naked `{ id, focus, applies_when }` human lock) → Stage B (Exception-First `Adopt / Revise / Reject` triage)**; never auto-ratify trace-mined candidates (`auto_ready_clear: false`) or let sibling AI scoring replace explicit human sign-off.
 
 ---
 
@@ -113,23 +114,52 @@ Skip staging completely for small single-file or short interview tasks. When aut
 
 ---
 
-## 5. Distillation & Anti-Distortion Craft Checks
+## 5. Single-Source Quality Contract (`kdna.quality-contract/1`), Good vs. Poison `focus` & Anti-Distortion Checks
 
-Before presenting the review table, verify every candidate judgment against six checks:
+### 5A. Single-Source `focus` Limits & Decoupling (`focus` vs. `applies_when`)
+Align every draft with the single-source `kdna.quality-contract/1` specification (punctuation and whitespace excluded; non-ASCII character = `1` weighted unit, contiguous ASCII word = `1` weighted unit):
 
-1. **Bidirectional Action-Question Framing (`focus`)**: Either `Q -> A` (from a recurring decision dilemma) or `conclusion/rule -> Q` (working backward from an existing rule to name the exact decision it settles). Phrase `focus` as a concrete **action or trade-off question** (*"When X and Y collide under Z, should we do A or B?"*), never a passive chapter heading or "book" topic label. Never discard a needed operational rule because its question sounds plain.
+| Language | Target Band | Warning Above | Hard Error Above (Exit `1` in `kdna lint`) |
+| --- | --- | --- | --- |
+| **Chinese (`zh`)** | `10–28` units (min `6`) | `30` units | **`38` units** or **`64` total characters** (safety cap for ASCII terms + punctuation) |
+| **English (`en`)** | `6–16` words (min `3`) | `18` words or `115` chars | **`24` words** or **`150` chars** |
+
+**Crucial decoupling rule**: Put routing conditions and trigger scenarios inside **`applies_when`** (the reader projects `scope` automatically into Step 1 `catalog[].when`), **not** stuffed into `focus`. Keep `focus` as a natural human question a reader would actually ask aloud.
+
+### 5B. Good vs. Poison Examples Across All 6 Blocking `CRAFT_CHECKED` Rules
+
+| Blocking Rule | Poison Example (Fails `CRAFT_CHECKED`, Exit `1`) | Natural Passing Example (`0` errors) |
+| --- | --- | --- |
+| **`single_question_only`** | `Require signed release notes` (0 `?`) / `先讲结论吗？那背景什么时候补？` (2 `?`) | `汇报方案时，先给结论还是先铺垫背景？` |
+| **`no_imperative_question`** | `Require rollback plan before schema drop?` / `发布前必须完成回滚演练？` | `When may a schema change skip a rollback rehearsal?` / `哪些紧急修复允许跳过常规回滚演练？` |
+| **`focus_length_ceiling`** | 69-char exam prompt cramming trigger, both poles, and exceptions into one `focus` | `focus`: `代码健康度净提升的 PR，何时能合入？` + `applies_when`: `常规功能或重构 PR 审查…` |
+| **`no_strawman_binary`** | `先验证再发布，还是看退出码 0 就收工？` / `先修首屏，还是让审核员卡在空白首屏？` | `开头先给结论，还是先呈现对方处境？` (both sides are defensible real choices) |
+| **`no_repeated_substring_or_typo`** | `设计动机与与科学常识` / `持续数据损坏时时，改用替代边界：` / `抓住最触动自己的一问抓住最触动自己的一问` | `设计动机与科学常识` / `持续数据损坏时，改用替代边界：` |
+| **`qa_polarity_consistency`** | Q: `如何处理分歧？` → A: `不是。先冷静。` / Q: `How to handle drift?` → A: `No. Pause first.` | Q: `就算完成真正的沟通了吗？` → A: `不算——` / Q: `如何处理分歧？` → A: `先复述对方在意的约束……` |
+
+### 5C. Register Purity, Toolchain Bans & Anti-Distortion Checks
+Before presenting the Stage A naked topic list or Stage B review table, verify every candidate judgment against these checks:
+
+1. **Natural Question Framing (`focus`)**: Frame `focus` forward (`Q -> A`) or backward (`rule -> Q`) as one plain question a human would actually ask — never a passive chapter heading, declarative rule with `?` tacked on, or stuffed exam prompt.
 2. **Catalog Blind-Readability & 4-Layer Anti-Bloat Cap (`<= 16–20` Operational Judgments)**:
-   - Read `focus` with all bodies hidden: an unfamiliar Agent must be able to select or abstain from `catalog` alone.
+   - Read `{ focus, applies_when }` with all bodies hidden: an unfamiliar Agent must be able to select or abstain from `catalog` (`focus` + `when` + brake flags) alone.
    - For focused operational playbooks, prevent catalog bloat by collapsing symptom-level rules through **4-layer root-cause triage** (*symptom -> recurring failure mechanism -> governing trade-off -> single root-cause judgment + concrete examples/exceptions*), keeping operational playbooks around **`<= 16–20` high-leverage judgments** unless genuine multi-domain coverage (such as a 44-judgment reference work) requires more.
-3. **Anti-Platitude & Calibrated Anti-Absolutism**:
+3. **Domain-Register Purity (No Engineering/Lawyerese Bleed)**:
+   - Keep protocol/audit vocabulary separate from the author's mother tongue. In interpersonal, writing, aesthetic, life, or management works, avoid turning living people into `用户` / `当事人`, avoid `严禁` / `核实` lawyerese outside real safety redlines, and avoid template prefixes such as `说明性情境：` / `Illustrative scenario:` / `用于体系说明、事前准备、实时现场或事后复盘：`.
+4. **Anti-Platitude & Calibrated Anti-Absolutism**:
    - Reject truisms nobody could disagree with (*"Communicate clearly and empathetically"*). Name what wins, what loses, and what cost is accepted.
    - Ban unverified outcome guarantees (*"Guarantees conflict resolution in 5 minutes"*) and mind-reading (*"They only interrupt because they lack confidence"*).
    - **Keep** sharp operational redlines (*"Never deploy a destructive schema drop without a tested rollback"*) paired with explicit `boundaries` / `exceptions` and observable facts.
-4. **Subject Lock & Provenance Separation**: Keep each judgment locked to one clear subject; never blend author convictions, editorial summaries, and external research quotes into one unmarked paragraph.
-5. **Throttle-Brake Pairing & Transitive Closure Cascade Prevention**:
+5. **Subject Lock & Provenance Separation**: Keep each judgment locked to one clear subject; never blend author convictions, editorial summaries, and external research quotes into one unmarked paragraph.
+6. **Throttle-Brake Pairing & Transitive Closure Cascade Prevention**:
    - Pair high-leverage throttles with real counterweights via `qualify` or `conflict` (for Tier 2/3 assets) or explicit `boundaries`/`misuse` (no artificial counter-rules on Tier 1).
    - **Prevent closure cascades**: In Core's `mandatory_closures`, `conflict` is **bidirectional** (`A <-> B`) and incoming `qualify` / `support` edges **chain transitively**. If you wire dense hub-and-spoke `conflict` or `support` chains across an asset, selecting 1 judgment ID in `exact_selection` will pull 80%+ of all judgments into context! Keep `conflict` pairs **disjoint** (1-to-1 throttle vs. brake), reserve `qualify`/`support` strictly for mandatory safety prerequisites, and use **`complement`** (`adds_perspective`, non-mandatory) for topical cross-references. Verify closure fan-out during Tier 1 smoke checks.
-6. **Honest Method & Unique Roles**: Use a formation `method` only when genuinely backed by the material (see [draft-schema-and-methods.md](draft-schema-and-methods.md)); if unstated, use `other`. Never repeat `statement` verbatim inside a method role; merge multiple points sharing one role in order.
+7. **Honest Method & Unique Roles**: Use a formation `method` only when genuinely backed by the material (see [draft-schema-and-methods.md](draft-schema-and-methods.md)); if unstated, use `other`. Never repeat `statement` verbatim inside a method role; merge multiple points sharing one role in order.
+8. **Toolchain Hard Prohibitions**:
+   - Never truncate Chinese questions or interview inputs by raw character index.
+   - Never fabricate `relationships` edges when inputs are offline or empty.
+   - Never inject system-jargon `value_order` entries the author never chose.
+   - Never auto-adopt drafts silently (`auto_ready_clear` must always stay `false`).
 
 ---
 
@@ -138,15 +168,18 @@ Before presenting the review table, verify every candidate judgment against six 
 Avoid defaulting to software-engineering jargon when the author's domain is taste, writing, life, or research:
 
 - **Aesthetic Taste / Photography Curation (Tier 1, 5 judgments)**:
-  - `focus`: *"Whether street-photography edits preserve harsh midday shadow contrast or recover shadow detail for balanced exposure"*
+  - `focus`: *"Should midday street edits keep deep shadows or recover detail?"*
+  - `applies_when`: *"High-contrast outdoor daylight street frames where light geometry is the main subject."*
   - `statement`: *"Preserve deep unrecovered shadows in harsh midday light to keep graphic tension; accept losing texture in dark clothing."*
   - `method`: `feeling` (`personal_preference`) or `criteria_comparison` — zero `sections` or `relationships` required.
 - **Editorial / Long-Form Writing (Tier 1–2, 12 judgments)**:
-  - `focus`: *"Whether analytical essays open with the central claim or build chronologically toward a final reveal"*
+  - `focus`: *"Should analytical essays lead with the claim or build up?"*
+  - `applies_when`: *"Pre-publication structural edits of non-fiction analytical essays."*
   - `statement`: *"State the contested claim within the opening paragraph before unpacking evidence; accept sacrificing suspense for reader orientation."*
   - `boundaries`: *"Personal narrative memoirs or fiction where dramatic pacing is the primary goal."*
 - **Family & Life Decisions (Tier 1–2, 8 judgments)**:
-  - `focus`: *"How our household splits discretionary weekend time between scheduled family commitments and unscheduled recovery"*
+  - `focus`: *"How do we split weekends between family plans and rest?"*
+  - `applies_when`: *"Scheduling discretionary household weekend time without visiting guests."*
   - Uses `experience`, an explicit `exceptions` carve-out (`when`: *"Out-of-town relatives visit for under 72 hours"*, `then`: `"waive"`), and keeps an unresolved question (e.g., school choice criteria) honestly marked `answer_kind: "other"`.
 - **Domain Research Synthesis (Tier 2–3, 20 judgments)**:
   - `creator`: `{ "id": "compiler", "name": "Caregiver Research Notes", "kind": "person", "statement": "Compiled from cited clinical guidelines; not original medical advice." }`
@@ -156,11 +189,16 @@ Avoid defaulting to software-engineering jargon when the author's domain is tast
 
 ---
 
-## 7. Two-Stage Author Review (`Stage A -> Stage B`) & Honest 2-Tier Verification
+## 7. Mandatory `Stage A -> Stage B` Human Sign-Off, 3-Tier Gates & Honest 2-Tier Verification
 
-### Stage A (Topic Blueprint Lock) -> Stage B (Exception-First Triage)
+### Three Distinct Verification Tiers (Never Collapse Them)
+1. **`FORMAT_VALID` (`kdna validate`)**: Proves container syntax, digests, encryption, and reference integrity only — **never** present it as a quality or approval badge.
+2. **`CRAFT_CHECKED` (`kdna lint --allow-read --closure`)**: Deterministic zero-LLM gate enforcing `kdna.quality-contract/1` (default exit `1` on blocking errors). Never use `--format-only` to sneak a failing draft toward release.
+3. **`HUMAN_APPROVED` (`human_only`)**: Explicit sign-off by a named human outside Runtime after reading real naked questions and boundaries. **Sibling AI agents or LLM rubric scores (for example, `"literary audit 94/100"`) can NEVER substitute for `HUMAN_APPROVED`.**
+
+### Stage A (Naked Topic Gate) -> Stage B (Exception-First Triage)
 Never dump 20+ full judgment cards on an author at once:
-1. **Stage A — Topic Blueprint Lock**: Present the proposed 1-line `focus` list, `value_order`, and judgment count first so the author can merge duplicates, drop out-of-scope topics, or add missing dilemmas before full prose is finalized.
+1. **Stage A — Naked Topic Gate (Mandatory Before Expanding Bodies)**: Present the bare `{ id, focus, applies_when }` list stripped of all defensive prose caveats, boilerplate prefixes, and polished rationale so the human locks each real question, merges duplicates, and cuts out-of-scope topics first. Do **not** expand bodies or auto-adopt drafts (`auto_ready_clear: false`) before this human sign-off.
 2. **Stage B — Exception-First Layered Review (`Adopt / Revise / Reject`)**: Put **live unresolved conflicts, missing stop-boundaries, and uncertain ASR/quote items at the very top** where human judgment matters most, followed by the clean load-bearing spine and optional extensions — always in natural language, never raw JSON:
 
 | Layer | ID | Question (`focus`) | Stance & Accepted Cost | Applies When / Stops When | Provenance | Disposition |
@@ -173,7 +211,7 @@ After `create --draft`, run `kdna review <file.kdna> --allow-read` so the author
 
 Use the same review table for `works`, `interview`, and `research`. Show the question beside nearby catalog entries and ask the author to choose the one that answers the task. Read the proposed answer first, then change one decision-making fact and check that the answer changes for the stated reason. Record the source of that condition under **Applies When / Stops When**. Give each wording its own disposition in **Adopt / Revise / Reject**. Bind the author’s confirmation to the exact question, answer, and sources they reviewed.
 
-For Chinese drafts, try a question of about 20 visible characters and a first answer of 45–70 characters. Keep the decision and its decisive condition visible together. Check a six-line preview in the client at its actual width and text size.
+Under `kdna.quality-contract/1`, keep Chinese `focus` inside `10–28` weighted units (warn `>30`, error `>38` or `>64` total characters; punctuation and whitespace excluded) and English `focus` inside `6–16` words (warn `>18` words or `>115` chars, error `>24` words or `>150` chars), putting trigger conditions in `applies_when` (projected to `catalog[].when`). Pair it with a first answer of roughly 45–70 characters keeping the decision and its decisive condition visible together, and check a six-line preview in the client at its actual width and text size.
 
 **Worked review · Code Review System 1.0.2**
 
@@ -189,6 +227,8 @@ Published `statement` from the same judgment
 
 > 代码审查的核心准则是促进系统整体代码健康度（Code Health）持续向好，而非追求不存在的“完美代码”；只要当前变更确定改善了系统的可维护性、正确性或可读性，且不存在功能缺陷、架构退化或安全漏洞，审查者就应当批准（LGTM），严禁以完美主义反复卡死正常工程交付。
 
+*(Verbatim quote from the published engineering asset; do not borrow its `严禁` register into interpersonal, writing, or aesthetic works.)*
+
 Ask the author whether the 18-character question leads to the merge decision when read beside the comment-classification question. Then ask whether the short answer gives the routine decision up front and keeps the condition about effective tests visible. Use these cases in the same review row.
 
 | Case for review | Decision and owning judgment |
@@ -198,7 +238,7 @@ Ask the author whether the 18-character question leads to the merge decision whe
 | The author reports passing tests and the review needs the final commit's actual run. | Request fresh run evidence under #19. Read it alongside #01 when deciding whether to approve. |
 | A real production incident needs immediate containment. | Use #22's incident scope and floors for that case. |
 
-With CLI `0.47.12`, save the published Chinese asset locally (primary mirror [`dl.aikdna.com`](https://dl.aikdna.com/exemplars/code-review/1.0.2/kdna-code-review-system-1.0.2.zh-CN.kdna) or [GitHub Releases](https://github.com/aikdna/kdna-assets/releases/download/kdna-code-review-system-1.0.2/kdna-code-review-system-1.0.2.zh-CN.kdna)) and run the following reads. In raw JSON, check the original words in judgment entries under `envelope.content.closure` and the roles of the delivered relationship entries.
+With CLI `0.48.0`, save the published Chinese asset locally (primary mirror [`dl.aikdna.com`](https://dl.aikdna.com/exemplars/code-review/1.0.2/kdna-code-review-system-1.0.2.zh-CN.kdna) or [GitHub Releases](https://github.com/aikdna/kdna-assets/releases/download/kdna-code-review-system-1.0.2/kdna-code-review-system-1.0.2.zh-CN.kdna)) and run the following reads. In raw JSON, check the original words in judgment entries under `envelope.content.closure` and the roles of the delivered relationship entries.
 
 ```sh
 asset=./kdna-code-review-system-1.0.2.zh-CN.kdna

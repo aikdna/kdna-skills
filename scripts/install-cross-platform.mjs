@@ -174,7 +174,7 @@ export function buildMcpConfigSnippet({
     baseArgs = [platform === "win32" ? pathImpl.normalize(localServer) : localServer];
   } else {
     command = platform === "win32" ? "npx.cmd" : "npx";
-    baseArgs = ["-y", "@aikdna/kdna-mcp-server@0.9.4"];
+    baseArgs = ["-y", "@aikdna/kdna-mcp-server@0.10.0"];
   }
 
   const args = [...baseArgs];
@@ -718,7 +718,7 @@ export function main(argv = process.argv.slice(2)) {
     if (!opts.check) {
       process.stdout.write(
         "\nSkill placement does not activate the Host or grant permission to read or create an asset.\n" +
-        "Use `@aikdna/kdna-cli@0.47.12` as the primary direct CLI route.\n",
+        "Use `@aikdna/kdna-cli@0.48.0` as the primary direct CLI route.\n",
       );
     }
     return 0;
