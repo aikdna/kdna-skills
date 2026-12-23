@@ -50,8 +50,8 @@ const texts = {
 
 // Verify frontmatter, required references, and key native 0.6.0 routing contracts.
 assert.match(texts.skill, /^---\n[\s\S]*?\bname:\s*kdna-creator\b[\s\S]*?\n---/);
-assert.match(texts.skill, /^---\n[\s\S]*?\bversion:\s*0\.47\.12\b[\s\S]*?\n---/);
-assert.match(texts.skill, /^---\n[\s\S]*?\bcli_target:\s*"?@aikdna\/kdna-cli@0\.47\.12"?[\s\S]*?\n---/);
+assert.match(texts.skill, /^---\n[\s\S]*?\bversion:\s*0\.48\.0\b[\s\S]*?\n---/);
+assert.match(texts.skill, /^---\n[\s\S]*?\bcli_target:\s*"?@aikdna\/kdna-cli@0\.48\.0"?[\s\S]*?\n---/);
 for (const rel of ACTIVE_REFERENCES) {
   assert.ok(
     texts.skill.includes(`(${rel})`),
@@ -64,7 +64,7 @@ for (const rel of ACTIVE_REFERENCES) {
 }
 
 for (const token of [
-  "@aikdna/kdna-cli@0.47.12",
+  "@aikdna/kdna-cli@0.48.0",
   "works",
   "interview",
   "research",
@@ -72,14 +72,57 @@ for (const token of [
   "Adopt / Revise / Reject",
   "kdna review",
   "kdna diff",
+  "kdna lint",
   "--password-env",
   "--password-prompt",
   "KDNA Reader v0.3.11",
+  "kdna.quality-contract/1",
+  "FORMAT_VALID",
+  "CRAFT_CHECKED",
+  "HUMAN_APPROVED",
+  "Stage A",
+  "auto_ready_clear: false",
+  "applies_when",
+  "catalog[].when",
+  "10–28",
+  "38",
+  "64",
+  "6–16",
+  "24",
+  "150",
 ]) {
   assert.ok(
     texts.skill.includes(token),
     `kdna-creator/SKILL.md missing required token: ${token}`,
   );
+}
+
+// Verify poison templates and retired 20-char rule stay removed, and new gates are documented.
+assert.doesNotMatch(
+  texts["references/co-creation-craft.md"],
+  /When X and Y collide under Z, should we do A or B\?/,
+  "retired fake-binary template must not return in co-creation-craft.md",
+);
+assert.doesNotMatch(
+  texts["references/co-creation-craft.md"],
+  /about 20 visible characters/i,
+  "retired 20-char focus rule must not return in co-creation-craft.md",
+);
+for (const docName of ["references/co-creation-craft.md", "contract"]) {
+  for (const token of ["kdna.quality-contract/1", "FORMAT_VALID", "CRAFT_CHECKED", "HUMAN_APPROVED", "Stage A", "auto_ready_clear"]) {
+    assert.ok(texts[docName].includes(token), `${docName} missing required token: ${token}`);
+  }
+}
+for (const match of texts["references/draft-schema-and-methods.md"].matchAll(/```json\n([\s\S]*?)\n```/g)) {
+  const parsed = JSON.parse(match[1]);
+  for (const j of parsed.judgments ?? []) {
+    if (typeof j?.focus === "string") {
+      assert.ok(
+        /[?？]$/.test(j.focus) && !/^Whether\s/i.test(j.focus),
+        `draft-schema-and-methods.md JSON example focus must be a natural question ending in ?/？: ${j.focus}`,
+      );
+    }
+  }
 }
 
 // Verify all relative Markdown links in SKILL.md stay within kdna-creator/ and exist.

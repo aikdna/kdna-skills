@@ -74,16 +74,16 @@ test("source verification rejects MCP input tampering and stale Host commands", 
  });
 });
 
-test("creator and loader document 0.47.12 authoring/protection/closure-safe compact/overview commands while preserving MCP 0.9.4 and older 0.43.2 separation",()=>{
+test("creator and loader document 0.48.0 authoring/protection/closure-safe compact/overview commands while preserving MCP 0.10.0 and older 0.43.2 separation",()=>{
   const ref=fs.readFileSync(path.join(root,"kdna-creator/references/authoring-and-protection.md"),"utf8");
   const loader=fs.readFileSync(path.join(root,"kdna-loader/SKILL.md"),"utf8");
   const creator=fs.readFileSync(path.join(root,"kdna-creator/SKILL.md"),"utf8");
   const gettingStarted=fs.readFileSync(path.join(root,"docs/GETTING_STARTED.md"),"utf8");
   const gettingStartedZh=fs.readFileSync(path.join(root,"docs/GETTING_STARTED.zh.md"),"utf8");
   assert.ok(creator.includes("authoring-and-protection.md"));
-  for (const t of ["@aikdna/kdna-cli@0.47.12","not in 0.43.2","--password-env","--password-prompt","--password-fd","--password-file","Never put a password in argv","validate-input","--compact","--format human","diff","judgment_ids","doctor","explain","--section","--mode overview","--budget-strategy degrade","--expand-target","kdna.overview","kdna.overview_all","handle_id","expand_target"]) assert.ok(ref.includes(t)||loader.includes(t),t);
-  assert.ok(loader.includes("@aikdna/kdna-cli@0.47.12"));
-  assert.ok(loader.includes("@aikdna/kdna-mcp-server@0.9.4"));
+  for (const t of ["@aikdna/kdna-cli@0.48.0","not in 0.43.2","--password-env","--password-prompt","--password-fd","--password-file","Never put a password in argv","validate-input","--compact","--format human","diff","judgment_ids","doctor","explain","--section","--mode overview","--budget-strategy degrade","--expand-target","kdna.overview","kdna.overview_all","handle_id","expand_target"]) assert.ok(ref.includes(t)||loader.includes(t),t);
+  assert.ok(loader.includes("@aikdna/kdna-cli@0.48.0"));
+  assert.ok(loader.includes("@aikdna/kdna-mcp-server@0.10.0"));
   assert.ok(loader.includes("--password-keychain"));
   assert.ok(loader.includes("--password-cmd"));
   assert.ok(loader.includes("--asset-password-keychain"));

@@ -1,6 +1,6 @@
-# Extended `kdna.draft/1` Schema & 16-Method Role Reference (`@aikdna/kdna-cli@0.47.12`)
+# Extended `kdna.draft/1` Schema & 16-Method Role Reference (`@aikdna/kdna-cli@0.48.0`)
 
-Use this reference when authoring or validating `kdna.draft/1` JSON with `@aikdna/kdna-cli@0.47.12`. All extensions below are **100% optional and backward-compatible** — a minimal 1–15 judgment Tier 1 draft needs only `format`, `asset`, `scope`, `actors`, `highest_question`, `boundaries`, and `judgments[]`.
+Use this reference when authoring or validating `kdna.draft/1` JSON with `@aikdna/kdna-cli@0.48.0`. All extensions below are **100% optional and backward-compatible** — a minimal 1–15 judgment Tier 1 draft needs only `format`, `asset`, `scope`, `actors`, `highest_question`, `boundaries`, and `judgments[]`.
 
 The compiler owns all synthetic Core IDs, `{term}` / `{state, value}` wrappers, `owner_ref` wiring, bidirectional `boundary_ref` ↔ `exception_refs` links, and dynamic `asset_capability`. Never hand-code raw Core IR envelopes when `kdna.draft/1` expresses the work cleanly.
 
@@ -8,7 +8,7 @@ The compiler owns all synthetic Core IDs, `{term}` / `{state, value}` wrappers, 
 
 ## 1. Top-Level `kdna.draft/1` Fields
 
-| Field | Required | Shape & Compiler Behavior (`0.47.12`) |
+| Field | Required | Shape & Compiler Behavior (`0.48.0`) |
 | --- | --- | --- |
 | `format` | Yes | Exact string `"kdna.draft/1"`. |
 | `asset` | Yes | `{ id, type, title, summary, description?, keywords?, language, version, license? }`. `asset.type` must be one of `"domain"`, `"cluster"`, `"tool"`, `"sample"`, `"fixture"`, `"bundle"`. Bump `asset.version` on every revision. |
@@ -30,16 +30,16 @@ The compiler owns all synthetic Core IDs, `{term}` / `{state, value}` wrappers, 
 
 ## 2. Per-Judgment `judgments[]` Fields
 
-| Field | Required | Shape & Compiler Behavior (`0.47.12`) |
+| Field | Required | Shape & Compiler Behavior (`0.48.0`) |
 | --- | --- | --- |
 | `id` | Yes | Unique stable identifier (e.g., `"edit:lead-claim"`). |
-| `focus` | Yes | Specific, catalog-blind-readable decision question (embed key scope cues; no vague topic labels or unexplained private jargon). |
+| `focus` | Yes | Natural single human question within `kdna.quality-contract/1` limits (`zh`: `10–28` target, error `>38` units or `>64` chars; `en`: `6–16` words target, error `>24` words or `>150` chars; punctuation/whitespace excluded). Put routing/trigger context in `applies_when`, not crammed into `focus`. |
 | `form` | Optional | `"conclusion"` (default) or `"rule"`. Compiler automatically computes `payload.asset_capability` (`asserted_answers`, `result_forming_rules`, or `mixed`). |
 | `statement` | Yes | Authored conclusion (with accepted cost) or rule summary (`core_expression.statement`). For `form: "rule"`, Core omits `result` and encodes `formation_rule`. |
 | `formation_rule` | Conditional | Required when `form: "rule"`: either a string or `{ statement, conditions?: string[] }`. |
 | `answer_kind` | Optional | Defaults to `"preference"`. Valid Core enum values: `"determination"`, `"classification"`, `"evaluation"`, `"status"`, `"diagnosis"`, `"estimate"`, `"prediction"`, `"applicability"`, `"ranking"`, `"selection"`, `"adjustment"`, `"interpretation"`, `"stance"`, `"preference"`, `"guidance"`, `"other"`. Use `"other"` for genuinely undecided in-domain questions. |
 | `answer_other` | Conditional | Required **only** when `answer_kind: "other"` (rejected otherwise). Accepts a shorthand string (auto-expanded to `{ name, definition, exclusion_reason }`) or the explicit 3-key object. |
-| `applies_when` | Yes | Concrete task, actor, operating phase (`prep`/`review`/`live`), and conditions where this judgment applies. |
+| `applies_when` | Yes | Concrete task, actor, operating phase (`prep`/`review`/`live`), and trigger conditions (projects into Step 1 `catalog[].when` routing cues so `focus` stays natural and short). |
 | `boundaries` | Recommended | Explicit stop-limit or threshold where this judgment yields or stays silent: non-empty string (or `null`). Required whenever judgment-level `exceptions` are declared. |
 | `exceptions` | Optional | Conditional carve-outs: `[{ when, statement?, then?: "waive" \| "replace_boundary", replace_boundary? }]`. Compiler creates `payload.conditions[]` (`interpreted`) with `owner_ref: {kind: "judgment", id}` (for `KDNA Reader v0.3.11` and historical `KDNA Reader v0.3.4` compatibility) and wires `boundary_ref` ↔ `exception_refs` bidirectionally. |
 | `misuse` | Optional | Foreseeable misapplications for this specific judgment (`string[]`). |
@@ -52,13 +52,13 @@ The compiler owns all synthetic Core IDs, `{term}` / `{state, value}` wrappers, 
 
 ## 3. `KDNA Reader v0.3.11` Target & Historical `v0.3.4` Compatibility Notes
 
-CLI `0.47.12` targets Core `0.37.18` / Container `0.6.0` and active desktop **`KDNA Reader v0.3.11`**.
+CLI `0.48.0` targets Core `0.38.0` / Container `0.6.0` and active desktop **`KDNA Reader v0.3.11`**.
 
 **KDNA Reader v0.3.11**: Active desktop Reader target. Its read and rendering path presents authored conclusions, attributions, shared declarations, relationships, exceptions, and sections directly; for `form: "rule"` and `answer_kind: "other"`, it displays the author's statement and flags the incompletely presented declaration — inspect the full declaration form through the CLI.
 
 **Historical `KDNA Reader v0.3.4` compatibility**: When an asset may also be opened in older desktop builds (historical `KDNA Reader v0.3.4` compatibility), note these exact rendering behaviors:
 
-| Extended Feature | CLI `0.47.12` (`read --format human` / `review`) | Historical `KDNA Reader v0.3.4` Compatibility |
+| Extended Feature | CLI `0.48.0` (`read --format human` / `review`) | Historical `KDNA Reader v0.3.4` Compatibility |
 | --- | --- | --- |
 | `creator` (`payload.attributions` + `manifest.creator`) | Full display | Clean display in header & File tab (zero banner) |
 | `worldview`, `value_order`, `sources`, `source_refs`, `misuse` | Full display | Clean display (zero banner) |
@@ -73,7 +73,7 @@ Across `KDNA Reader v0.3.11` (and historical `KDNA Reader v0.3.4` compatibility)
 
 ---
 
-## 4. Complete 16-Method Role Table (Core `0.37.18`)
+## 4. Complete 16-Method Role Table (Core `0.38.0`)
 
 Each role inside `method.roles` may appear **at most once** per judgment. If the author gives multiple points for the same role, merge them in order into one concise statement. Do not repeat `statement` verbatim inside a role.
 
@@ -100,14 +100,15 @@ Each role inside `method.roles` may appear **at most once** per judgment. If the
 
 ---
 
-## 5. Non-Blocking `validate-input` Advisories
+## 5. `validate-input` Advisories & `kdna lint` (`CRAFT_CHECKED`) Gate
 
-`kdna validate-input draft.json --format human` reports blocking structural errors (exit non-zero) separately from non-blocking craft advisories (exit `0`, never a numerical score):
-- `tautological_statement` / `method_repeats_statement`: `statement` echoes `focus` or `method` echoes `statement`.
-- `vague_or_short_focus` / `duplicate_focus`: `focus` lacks enough context for blind `catalog` selection or duplicates another issue.
-- `unbounded_judgment` / `overbroad_scope` / `unbounded_absolutism`: missing stop-limit, catch-all scope, or absolute guarantee lacking boundaries/exceptions.
-- `isolated_multi_judgment`: 6+ judgments with zero `relationships` (review whether genuine tensions or qualifications were omitted).
-- `research_provenance_mismatch`: `sources` present alongside `feeling` method or missing `source_refs`.
+- **`kdna validate-input draft.json --format human`**: Reports blocking structural errors (exit non-zero) separately from non-blocking craft advisories (exit `0`, never a numerical score), plus a `CRAFT_CHECKED` summary:
+  - `tautological_statement` / `method_repeats_statement`: `statement` echoes `focus` or `method` echoes `statement`.
+  - `vague_or_short_focus` / `duplicate_focus`: `focus` lacks enough context or duplicates another issue.
+  - `unbounded_judgment` / `overbroad_scope` / `unbounded_absolutism`: missing stop-limit, catch-all scope, or absolute guarantee lacking boundaries/exceptions.
+  - `isolated_multi_judgment`: 6+ judgments with zero `relationships` (review whether genuine tensions or qualifications were omitted).
+  - `research_provenance_mismatch`: `sources` present alongside `feeling` method or missing `source_refs`.
+- **Three-tier compiled gates**: `kdna validate` checks `FORMAT_VALID` only; `kdna lint <file.kdna> --allow-read --closure` enforces `CRAFT_CHECKED` deterministically (`kdna.quality-contract/1`, default exit `1` on blocking errors — `--format-only` is strictly diagnostic and never substitutes for passing lint); `HUMAN_APPROVED` requires explicit named human sign-off outside Runtime (never sibling AI scores).
 
 ---
 
@@ -135,7 +136,7 @@ Each role inside `method.roles` may appear **at most once** per judgment. If the
   "judgments": [
     {
       "id": "light:keep-shadows",
-      "focus": "Whether harsh midday street edits preserve deep unrecovered shadows or lift shadow detail for balanced exposure",
+      "focus": "Should midday street edits keep deep shadows or recover detail?",
       "statement": "Preserve deep unrecovered shadows in harsh midday light to keep graphic tension; accept losing texture in dark clothing.",
       "applies_when": "High-contrast outdoor daylight street frames where light geometry is the primary subject.",
       "boundaries": "Stops applying when the human expression inside the shadow is the frame's sole story.",
@@ -210,7 +211,7 @@ Each role inside `method.roles` may appear **at most once** per judgment. If the
   "judgments": [
     {
       "id": "edit:lead-claim",
-      "focus": "Whether analytical essays state the central contested claim in the opening paragraph or build chronologically",
+      "focus": "Should analytical essays lead with the claim or build up?",
       "statement": "Put the central contested claim in the opening paragraph before unpacking evidence; accept losing narrative suspense.",
       "applies_when": "Pre-publication structural edits of analytical essays over 800 words.",
       "boundaries": "Stops applying when the piece is an investigative profile whose framing depends on reconstructing events in sequence.",
@@ -237,7 +238,7 @@ Each role inside `method.roles` may appear **at most once** per judgment. If the
     },
     {
       "id": "edit:bound-metrics",
-      "focus": "Whether cited quantitative claims in analytical essays may omit sample size or date scope for smoother prose",
+      "focus": "May cited metrics omit sample size or date scope?",
       "statement": "Attach date range and sample scope to every quantitative claim cited in an analytical essay; cut the number if scope cannot be verified.",
       "applies_when": "Pre-publication fact-check of any essay citing benchmarks, surveys, or financial figures.",
       "boundaries": "Stops applying only to well-established physical constants or mathematical identities.",
@@ -263,7 +264,7 @@ Represent trace-mined before/after taste contrasts using native `0.6.0` `judgmen
   "judgments": [
     {
       "id": "edit:lead-claim",
-      "focus": "Whether analytical essays state the central contested claim in the opening paragraph or build chronologically",
+      "focus": "Should analytical essays lead with the claim or build up?",
       "statement": "Put the central contested claim in the opening paragraph before unpacking evidence; accept losing narrative suspense.",
       "applies_when": "Pre-publication structural edits of analytical essays over 800 words.",
       "boundaries": "Stops applying when the piece is an investigative profile whose framing depends on reconstructing events in sequence.",
@@ -280,7 +281,7 @@ Represent trace-mined before/after taste contrasts using native `0.6.0` `judgmen
     },
     {
       "id": "open:footnote-density-limit",
-      "focus": "Whether analytical essays should cap inline citations per paragraph or move links to endnotes",
+      "focus": "Should inline citation caps apply or move links to endnotes?",
       "answer_kind": "other",
       "answer_other": {
         "name": "open_question",

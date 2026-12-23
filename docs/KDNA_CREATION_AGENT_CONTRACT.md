@@ -11,13 +11,13 @@ not a second public parser, component interpreter, or compiler.
 
 ## Authoring & Compilation Boundary
 
-1. **Direct native CLI (`@aikdna/kdna-cli@0.47.12`)**: Creation, validation,
+1. **Direct native CLI (`@aikdna/kdna-cli@0.48.0`)**: Creation, validation,
    revision, diffing, and permanently account-free offline protection run
    through the official CLI (`init`, `validate-input`, `compile`,
    `create --draft`, `inspect`, `validate --system`, `read`, `review`, `diff`,
    `doctor`, `explain`, `protect`, `unprotect`, and `source-open` /
    `source-pack` for external `.kdna` files without a `draft.json`).
-2. **Read-only MCP stays separate**: `@aikdna/kdna-mcp-server@0.9.4` remains a
+2. **Read-only MCP stays separate**: `@aikdna/kdna-mcp-server@0.10.0` remains a
    strictly read-only OS-`argv`-bound local stdio adapter (supporting single
    `--asset` or explicit repeatable `--asset` allowlists). It does not expose
    compile, create, or write tools.
@@ -26,8 +26,25 @@ not a second public parser, component interpreter, or compiler.
    overwrites prior `.kdna` files; every revision writes a new sibling file and
    presents `kdna diff --format human` for fresh author confirmation.
 
-## Craft, Provenance & Honest Verification
+## Quality Contract, 3-Tier Gates, Provenance & Honest Verification
 
+- **Single-source quality contract (`kdna.quality-contract/1`)**: Punctuation
+  and whitespace are excluded from weighted units (`zh`: target `10–28`, warn
+  `>30`, error `>38` units or `>64` total characters; `en`: target `6–16` words,
+  warn `>18` words or `>115` chars, error `>24` words or `>150` chars). Put
+  trigger context in `applies_when` (projected into Step 1 `catalog[].when`),
+  keep `focus` as a natural single human question, separate engineering terms
+  from natural domain voice, never slice Chinese by character index, never
+  fabricate edges when offline/empty, never inject system-jargon `value_order`,
+  and keep `auto_ready_clear: false`.
+- **Three distinct gates (never collapse)**: `FORMAT_VALID` (`kdna validate` —
+  container/digests/references only), `CRAFT_CHECKED` (`kdna lint --allow-read
+  --closure`, default exit `1` on blocking errors — `--format-only` is
+  diagnostic only and never bypasses release checks), and `HUMAN_APPROVED`
+  (explicit named human confirmation outside Runtime after mandatory `Stage A`
+  naked `{ id, focus, applies_when }` review; sibling AI agents or LLM rubric
+  scores never substitute). `kdna extract-trace` outputs raw draft labels that
+  must be rewritten by a human before passing `CRAFT_CHECKED`.
 - **Tier calibration**: Tier 1 light/taste assets (1–15 judgments) require only
   sharp `focus`, non-platitude `statement`, `applies_when`, and `boundaries`
   without forced sections or relationships. Tier 2/3 systems activate

@@ -206,12 +206,12 @@ test('install.sh --check detects legacy 0.42.0-rc.local-agent.1 drift/orphans an
     const upgradedLoader = fs.readFileSync(path.join(targetDir, 'kdna-loader', 'SKILL.md'), 'utf8');
     const sourceLoader = fs.readFileSync(path.join(REPO_ROOT, 'kdna-loader', 'SKILL.md'), 'utf8');
     assert.equal(upgradedLoader, sourceLoader);
-    assert.match(upgradedLoader, /^---\n[\s\S]*?\bversion:\s*0\.47\.12\b[\s\S]*?\bcli_target:\s*"@aikdna\/kdna-cli@0\.47\.12"[\s\S]*?\n---/);
+    assert.match(upgradedLoader, /^---\n[\s\S]*?\bversion:\s*0\.48\.0\b[\s\S]*?\bcli_target:\s*"@aikdna\/kdna-cli@0\.48\.0"[\s\S]*?\n---/);
 
     const upgradedCreator = fs.readFileSync(path.join(targetDir, 'kdna-creator', 'SKILL.md'), 'utf8');
     const sourceCreator = fs.readFileSync(path.join(REPO_ROOT, 'kdna-creator', 'SKILL.md'), 'utf8');
     assert.equal(upgradedCreator, sourceCreator);
-    assert.match(upgradedCreator, /^---\n[\s\S]*?\bversion:\s*0\.47\.12\b[\s\S]*?\bcli_target:\s*"@aikdna\/kdna-cli@0\.47\.12"[\s\S]*?\n---/);
+    assert.match(upgradedCreator, /^---\n[\s\S]*?\bversion:\s*0\.48\.0\b[\s\S]*?\bcli_target:\s*"@aikdna\/kdna-cli@0\.48\.0"[\s\S]*?\n---/);
 
     // 3. Post-upgrade --check exits 0 cleanly
     const checkAfter = runInstall(['--dir', targetDir, '--check']);
@@ -338,6 +338,62 @@ test('install.sh --antigravity works alongside legacy ~/.gemini/antigravity/skil
       assert.match(res.stderr, /Destination skills root is a symlink \(refused\)/);
       assert.deepEqual(fs.readdirSync(outsideVictim), []);
     }
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test('install.sh --check detects 0.47.3 and unversioned ancient kdna-loader copies, and --upgrade replaces them cleanly while preserving unrelated skills', () => {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'kdna-install-drift-'));
+  try {
+    // 1. Simulate 0.47.3 bulky single-file kdna-loader + unrelated user skill
+    const claudeHome = path.join(tmpRoot, 'claude-home');
+    const claudeLoader = path.join(claudeHome, '.claude', 'skills', 'kdna-loader');
+    const otherSkill = path.join(claudeHome, '.claude', 'skills', 'custom-user-skill');
+    fs.mkdirSync(claudeLoader, { recursive: true });
+    fs.mkdirSync(otherSkill, { recursive: true });
+    fs.writeFileSync(
+      path.join(claudeLoader, 'SKILL.md'),
+      '---\nname: kdna-loader\nversion: 0.47.3\ncli_target: "@aikdna/kdna-cli@0.47.3"\n---\n# old 0.47.3\n' + 'x'.repeat(30000),
+      'utf8',
+    );
+    fs.writeFileSync(path.join(otherSkill, 'SKILL.md'), '# Keep me\n', 'utf8');
+
+    const checkOld = runInstall(['--claude', '--check'], { HOME: claudeHome });
+    assert.equal(checkOld.status, 2, checkOld.stdout + checkOld.stderr);
+    assert.match(checkOld.stderr, /version drift detected/);
+    assert.match(checkOld.stderr, /0\.47\.3/);
+
+    const upgradeOld = runInstall(['--claude', '--upgrade'], { HOME: claudeHome });
+    assert.equal(upgradeOld.status, 0, upgradeOld.stdout + upgradeOld.stderr);
+    assert.equal(runInstall(['--claude', '--check'], { HOME: claudeHome }).status, 0);
+    assert.doesNotMatch(fs.readFileSync(path.join(claudeLoader, 'SKILL.md'), 'utf8'), /version:\s*0\.47\.3/);
+    assert.equal(fs.readFileSync(path.join(otherSkill, 'SKILL.md'), 'utf8'), '# Keep me\n');
+
+    // 2. Simulate unversioned ancient kdna-loader (kdna available / plan-load) with missing kdna-creator
+    const cursorHome = path.join(tmpRoot, 'cursor-home');
+    const cursorLoader = path.join(cursorHome, '.cursor', 'skills', 'kdna-loader');
+    const cursorOther = path.join(cursorHome, '.cursor', 'skills', 'ecosystem-audit');
+    fs.mkdirSync(cursorLoader, { recursive: true });
+    fs.mkdirSync(cursorOther, { recursive: true });
+    fs.writeFileSync(
+      path.join(cursorLoader, 'SKILL.md'),
+      '---\nname: kdna-loader\ndescription: ancient\n---\n```bash\nkdna available --json\nkdna plan-load\n```\n',
+      'utf8',
+    );
+    fs.writeFileSync(path.join(cursorOther, 'SKILL.md'), '# Keep audit\n', 'utf8');
+
+    const checkAncient = runInstall(['--cursor', '--check'], { HOME: cursorHome });
+    assert.equal(checkAncient.status, 2, checkAncient.stdout + checkAncient.stderr);
+    assert.match(checkAncient.stderr, /version=<missing>/);
+
+    const upgradeAncient = runInstall(['--cursor', '--upgrade'], { HOME: cursorHome });
+    assert.equal(upgradeAncient.status, 0, upgradeAncient.stdout + upgradeAncient.stderr);
+    assert.equal(runInstall(['--cursor', '--check'], { HOME: cursorHome }).status, 0);
+    const updatedCursorLoader = fs.readFileSync(path.join(cursorLoader, 'SKILL.md'), 'utf8');
+    assert.doesNotMatch(updatedCursorLoader, /kdna available|kdna plan-load/);
+    assert.equal(fs.existsSync(path.join(cursorHome, '.cursor', 'skills', 'kdna-creator', 'SKILL.md')), true);
+    assert.equal(fs.readFileSync(path.join(cursorOther, 'SKILL.md'), 'utf8'), '# Keep audit\n');
   } finally {
     fs.rmSync(tmpRoot, { recursive: true, force: true });
   }
