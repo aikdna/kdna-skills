@@ -85,6 +85,7 @@ jobs:
           node ../scripts/publish-verified-artifact.js
           --evidence "$RUNNER_TEMP/kdna-mcp-release-evidence.json"
           --artifact "$RUNNER_TEMP/kdna-mcp-release.tgz"
+          --skip-npmmirror-sync
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
       - name: Confirm the public commit and artifact digests
@@ -93,6 +94,34 @@ jobs:
           --evidence "$RUNNER_TEMP/kdna-mcp-release-evidence.json"
           --artifact "$RUNNER_TEMP/kdna-mcp-release.tgz"
           --require-published
+      - name: Trigger npmmirror sync (fail-soft)
+        continue-on-error: true
+        run: |
+          PACKAGE_NAME=$(node -e '
+            const fs = require("node:fs");
+            const { buildNpmmirrorSyncUrl } = require("../scripts/publish-verified-artifact");
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            buildNpmmirrorSyncUrl(pkg.name);
+            process.stdout.write(pkg.name);
+          ')
+          test -n "$PACKAGE_NAME"
+          SYNC_URL="https://registry-direct.npmmirror.com/${PACKAGE_NAME}/sync"
+          HTTP_STATUS=$(curl --silent --show-error --max-time 15 --proto '=https' \
+            --request PUT \
+            --header 'Accept: application/json' \
+            --header 'User-Agent: kdna-skills-publisher' \
+            --output /dev/null \
+            --write-out '%{http_code}' \
+            "$SYNC_URL" || true)
+          HTTP_STATUS="${HTTP_STATUS:-000}"
+          case "$HTTP_STATUS" in
+            2??)
+              echo "npmmirror sync queued: ${SYNC_URL} (HTTP ${HTTP_STATUS})"
+              ;;
+            *)
+              echo "::warning::npmmirror sync returned HTTP ${HTTP_STATUS} for ${SYNC_URL}; primary npmjs publication succeeded"
+              ;;
+          esac
       - name: Remove transient release artifacts
         if: always()
         working-directory: .
