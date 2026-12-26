@@ -11,6 +11,30 @@ const object = value => value !== null && typeof value === "object" && !Array.is
 const keys = (value, expected) => object(value) && Object.keys(value).length === expected.length && expected.every(key => Object.hasOwn(value, key));
 export { REALITY_PRECEDENCE_HEADER };
 const HEADER_OVERHEAD_BYTES = Buffer.byteLength(JSON.stringify({ precedence_notice: REALITY_PRECEDENCE_HEADER }), "utf8");
+const COMPACT_HEADER_OVERHEAD_CACHE = new WeakMap();
+function compactHeaderOverheadFor(viewModule) {
+  if (!viewModule || typeof viewModule.compactReadResult !== "function") return HEADER_OVERHEAD_BYTES;
+  if (COMPACT_HEADER_OVERHEAD_CACHE.has(viewModule)) return COMPACT_HEADER_OVERHEAD_CACHE.get(viewModule);
+  let overhead = HEADER_OVERHEAD_BYTES;
+  try {
+    const probed = viewModule.compactReadResult({
+      view_contract: "kdna.read.model-view/0.2.0",
+      view: "body",
+      status: "catalog_only",
+      fingerprint: {
+        request_id: "mcp:probe",
+        snapshot_id: "section-snapshot:probe",
+        asset: { asset_id: "asset:probe", asset_version: "1.0.0", judgment_version: "1.0.0" },
+      },
+      content: { catalog: [] },
+    }, { includeHandles: false });
+    if (probed && typeof probed === "object" && Object.hasOwn(probed, "precedence_notice")) overhead = 0;
+  } catch {
+    overhead = HEADER_OVERHEAD_BYTES;
+  }
+  COMPACT_HEADER_OVERHEAD_CACHE.set(viewModule, overhead);
+  return overhead;
+}
 const LEGACY_SWE_REALITY_PRECEDENCE_HEADER =
   "Reality > File: verified live facts (current codebase, tests, logs, security advisories) take precedence over stale factual premises in this file; note any stale premise explicitly while keeping human priorities, boundaries, and conflict brakes intact.";
 function withRealityPrecedenceHeader(value) {
@@ -1410,8 +1434,9 @@ if (binding) {
             throw new AdapterError("MCP_ASSET_SELECTION_REQUIRED", "Multiple assets are bound; call kdna.overview_all or specify asset_id (and optional artifact_digest) on kdna.overview.");
           }
           const callerBudget = Object.hasOwn(args, "budget_bytes") ? args.budget_bytes : DEFAULT_CATALOG_BUDGET_BYTES;
-          const overviewBudget = budgetStrategy === "degrade" && callerBudget > HEADER_OVERHEAD_BYTES
-            ? callerBudget - HEADER_OVERHEAD_BYTES
+          const overviewHeaderOverhead = compactHeaderOverheadFor(compactView);
+          const overviewBudget = budgetStrategy === "degrade" && overviewHeaderOverhead > 0 && callerBudget > overviewHeaderOverhead
+            ? callerBudget - overviewHeaderOverhead
             : callerBudget;
           const value = await withSlotRead(slot, operation.controller.signal, async opGeneration => {
             if (requestedDigest) assertSlotDigestMatches(slot, requestedDigest);
@@ -1510,8 +1535,11 @@ if (binding) {
                     return { response: { ...text(buildDegradeBudgetRejection({ requiredBytes: projectedBytes, floorBytes: wrapperOverhead + slots.length }, callerBudget, "catalog_all")), isError: true } };
                   }
                   const perSlotCap = Math.max(1, Math.floor(available / slots.length));
-                  try {
-                    for (let i = 0; i < entries.length; i++) {
+                  const slotFloorBytes = [];
+                  let firstTruncationDiag = null;
+                  let degradedAllSucceeded = true;
+                  for (let i = 0; i < entries.length; i++) {
+                    try {
                       entries[i].catalog = compactView.compactReadResult(rawBodies[i], {
                         maxBytes: perSlotCap,
                         budgetStrategy: "degrade",
@@ -1519,14 +1547,37 @@ if (binding) {
                         includeCatalogSection: true,
                         envelope: rawEnvelopes[i],
                       });
+                      slotFloorBytes.push(Buffer.byteLength(JSON.stringify(entries[i].catalog), "utf8"));
+                    } catch (err) {
+                      if (err?.code === "READ_BUDGET_INSUFFICIENT") {
+                        degradedAllSucceeded = false;
+                        if (!firstTruncationDiag && err.truncation_diagnostic) firstTruncationDiag = err.truncation_diagnostic;
+                        const fBytes = Number.isSafeInteger(err.floorBytes)
+                          ? err.floorBytes
+                          : (Number.isSafeInteger(err.requiredBytes) ? err.requiredBytes : Buffer.byteLength(JSON.stringify(entries[i].catalog), "utf8"));
+                        slotFloorBytes.push(fBytes);
+                      } else {
+                        throw err;
+                      }
                     }
-                    degradedCatalogAll = true;
-                  } catch (err) {
-                    if (err?.code === "READ_BUDGET_INSUFFICIENT") {
-                      return { response: { ...text(buildDegradeBudgetRejection(err, callerBudget, "catalog_all")), isError: true } };
-                    }
-                    throw err;
                   }
+                  if (!degradedAllSucceeded) {
+                    const totalFloorBytes = Math.max(
+                      callerBudget + 1,
+                      wrapperOverhead + slotFloorBytes.reduce((sum, n) => sum + n, 0),
+                    );
+                    return {
+                      response: {
+                        ...text(buildDegradeBudgetRejection({
+                          requiredBytes: projectedBytes,
+                          floorBytes: totalFloorBytes,
+                          ...(firstTruncationDiag ? { truncation_diagnostic: firstTruncationDiag } : {}),
+                        }, callerBudget, "catalog_all")),
+                        isError: true,
+                      },
+                    };
+                  }
+                  degradedCatalogAll = true;
                   const degradedBytes = Buffer.byteLength(JSON.stringify(aggregated), "utf8");
                   if (degradedBytes > callerBudget) {
                     return { response: { ...text(buildDegradeBudgetRejection({ requiredBytes: projectedBytes, floorBytes: degradedBytes }, callerBudget, "catalog_all")), isError: true } };
@@ -1788,7 +1839,8 @@ if (binding) {
           }
           if (success && isTargetScopedExpand && isBodyOrCompact && compactView) {
             const resolvedTarget = rawTargetSpec ? resolveDeliveredTarget(value, rawTargetSpec) : null;
-            const compactBudget = Math.max(0, callerBudget - HEADER_OVERHEAD_BYTES);
+            const headerOverhead = compactHeaderOverheadFor(compactView);
+            const compactBudget = Math.max(0, callerBudget - headerOverhead);
             try {
               presentation = moveVolatileKeysToTail(withRealityPrecedenceHeader(compactView.compactReadResult(presentation, {
                 maxBytes: compactBudget,
@@ -1802,8 +1854,8 @@ if (binding) {
                 if (budgetStrategy === "degrade") {
                   const adjustedErr = {
                     ...err,
-                    ...(Number.isSafeInteger(err.requiredBytes) ? { requiredBytes: err.requiredBytes + HEADER_OVERHEAD_BYTES } : {}),
-                    ...(Number.isSafeInteger(err.floorBytes) ? { floorBytes: err.floorBytes + HEADER_OVERHEAD_BYTES } : {}),
+                    ...(Number.isSafeInteger(err.requiredBytes) ? { requiredBytes: err.requiredBytes + headerOverhead } : {}),
+                    ...(Number.isSafeInteger(err.floorBytes) ? { floorBytes: err.floorBytes + headerOverhead } : {}),
                   };
                   return { response: { ...text(buildDegradeBudgetRejection(adjustedErr, callerBudget, "expand")), isError: true } };
                 }
@@ -1812,7 +1864,8 @@ if (binding) {
               throw err;
             }
           } else if (success && isCompactMode) {
-            const compactBudget = Math.max(0, callerBudget - HEADER_OVERHEAD_BYTES);
+            const headerOverhead = compactHeaderOverheadFor(compactView);
+            const compactBudget = Math.max(0, callerBudget - headerOverhead);
             const kindLabel = name === "kdna.catalog" ? "catalog" : name === "kdna.expand" ? "expand" : "read";
             try {
               presentation = moveVolatileKeysToTail(withRealityPrecedenceHeader(compactView.compactReadResult(presentation, {
@@ -1828,8 +1881,8 @@ if (binding) {
                 if (budgetStrategy === "degrade") {
                   const adjustedErr = {
                     ...err,
-                    ...(Number.isSafeInteger(err.requiredBytes) ? { requiredBytes: err.requiredBytes + HEADER_OVERHEAD_BYTES } : {}),
-                    ...(Number.isSafeInteger(err.floorBytes) ? { floorBytes: err.floorBytes + HEADER_OVERHEAD_BYTES } : {}),
+                    ...(Number.isSafeInteger(err.requiredBytes) ? { requiredBytes: err.requiredBytes + headerOverhead } : {}),
+                    ...(Number.isSafeInteger(err.floorBytes) ? { floorBytes: err.floorBytes + headerOverhead } : {}),
                   };
                   return { response: { ...text(buildDegradeBudgetRejection(adjustedErr, callerBudget, kindLabel)), isError: true } };
                 }
@@ -1840,7 +1893,8 @@ if (binding) {
           } else if (success && selectedPresentation === "body" && budgetStrategy === "degrade" && compactView) {
             const projectedBytes = Buffer.byteLength(JSON.stringify(presentation), "utf8");
             if (projectedBytes > callerBudget) {
-              const compactBudget = Math.max(0, callerBudget - HEADER_OVERHEAD_BYTES);
+              const headerOverhead = compactHeaderOverheadFor(compactView);
+              const compactBudget = Math.max(0, callerBudget - headerOverhead);
               try {
                 presentation = moveVolatileKeysToTail(withRealityPrecedenceHeader(compactView.compactReadResult(presentation, {
                   maxBytes: compactBudget,
@@ -1854,8 +1908,8 @@ if (binding) {
                 if (err?.code === "READ_BUDGET_INSUFFICIENT") {
                   const adjustedErr = {
                     ...err,
-                    ...(Number.isSafeInteger(err.requiredBytes) ? { requiredBytes: err.requiredBytes + HEADER_OVERHEAD_BYTES } : {}),
-                    ...(Number.isSafeInteger(err.floorBytes) ? { floorBytes: err.floorBytes + HEADER_OVERHEAD_BYTES } : {}),
+                    ...(Number.isSafeInteger(err.requiredBytes) ? { requiredBytes: err.requiredBytes + headerOverhead } : {}),
+                    ...(Number.isSafeInteger(err.floorBytes) ? { floorBytes: err.floorBytes + headerOverhead } : {}),
                   };
                   return { response: { ...text(buildDegradeBudgetRejection(adjustedErr, callerBudget, name === "kdna.catalog" ? "catalog" : name === "kdna.expand" ? "expand" : "read")), isError: true } };
                 }

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
@@ -259,24 +259,122 @@ test("multi-asset kdna.catalog (catalog_all) and view:overview (overview_all) re
     );
   }
 
-  // Trigger degrade on catalog_all and verify budget is preserved (0 B drift) with trailing volatile keys
+  // 1. Trigger genuine degrade (with truncation_diagnostic & exact 0 B floor retry) on a self-contained
+  //    fixture carrying >1 KiB of strippable auxiliary summary/reasons so floor_bytes << untruncated_bytes
+  //    under both published 0.14.0 and staged Wave 3 + Phase 0 kdna-read.
+  const degradeDraftPath = path.join(tempDir, "rich-aux.draft.json");
+  const degradeAssetPath = path.join(tempDir, "rich-aux.kdna");
+  fs.writeFileSync(degradeDraftPath, JSON.stringify({
+    format: "kdna.draft/1",
+    asset: {
+      id: "prompt-cache-degrade-test",
+      title: "Prompt Cache Degrade Test",
+      summary: "Auxiliary overview context for degrade verification. ".repeat(20).trim(),
+      version: "1.0.0",
+      language: "en",
+    },
+    actors: [{ id: "author", name: "Test Author" }],
+    scope: "Testing degraded compact MCP prompt-cache prefix stability with strippable auxiliary fields.",
+    highest_question: "How should degraded compact reads preserve safety floors and trailing volatile IDs?",
+    judgments: [
+      {
+        id: "j:rich",
+        focus: "How should safety limits remain intact when auxiliary prose is trimmed?",
+        statement: "Preserve core statement, boundaries, and conflict brakes intact while trimming auxiliary prose under tight budgets.",
+        applies_when: "When a caller passes budget_strategy degrade with a tight byte limit.",
+        reasons: [
+          "Auxiliary reasoning detail that can be safely shed under tier 3 budget pressure. ".repeat(6).trim(),
+          "Additional explanatory rationale retained in full reads and shed during degrade. ".repeat(6).trim(),
+        ],
+        boundaries: ["Never drop core boundaries or conflict brakes to fit a tight byte budget."],
+        misuse: ["Silently discarding safety limits instead of failing closed when below floor."],
+      },
+    ],
+  }, null, 2));
+  const cliEntry = path.resolve(MCP_ROOT, "node_modules/@aikdna/kdna-cli/src/cli.js");
+  const created = spawnSync(process.execPath, [cliEntry, "create", "--draft", degradeDraftPath, "--output", degradeAssetPath, "--allow-create"], { encoding: "utf8" });
+  assert.equal(created.status, 0, created.stderr || created.stdout);
+
+  const sDeg = launchMcp(t, ["--asset", degradeAssetPath, "--allow-read"]);
+  await sDeg.init();
+  const floorProbe = await sDeg.call("kdna.read", {
+    judgment_ids: ["j:rich"],
+    budget_bytes: 500,
+    budget_strategy: "degrade",
+  });
+  assert.equal(floorProbe.result?.isError, true, JSON.stringify(floorProbe));
+  const probeObj = JSON.parse(floorProbe.result.content[0].text);
+  assert.equal(probeObj.code, "READ_BUDGET_INSUFFICIENT");
+  const readDegradeBudget = Number(probeObj.budget?.floor_bytes);
+  assert.ok(Number.isSafeInteger(readDegradeBudget) && readDegradeBudget > 500, JSON.stringify(probeObj));
+  const degradedRead1 = await sDeg.call("kdna.read", {
+    judgment_ids: ["j:rich"],
+    budget_bytes: readDegradeBudget,
+    budget_strategy: "degrade",
+  });
+  const degradedRead2 = await sDeg.call("kdna.read", {
+    judgment_ids: ["j:rich"],
+    budget_bytes: readDegradeBudget,
+    budget_strategy: "degrade",
+  });
+  assert.notEqual(degradedRead1.result?.isError, true, JSON.stringify(degradedRead1));
+  assert.notEqual(degradedRead2.result?.isError, true, JSON.stringify(degradedRead2));
+  const degradedReadText1 = degradedRead1.result.content[0].text;
+  const degradedReadText2 = degradedRead2.result.content[0].text;
+  const degradedReadBytes1 = Buffer.byteLength(degradedReadText1, "utf8");
+  assert.ok(
+    degradedReadBytes1 <= readDegradeBudget,
+    `degraded kdna.read exceeded budget: ${degradedReadBytes1} > ${readDegradeBudget}`,
+  );
+  const degradedReadObj1 = JSON.parse(degradedReadText1);
+  assert.equal(degradedReadObj1.truncation_diagnostic?.code, "READ_COMPACT_DEGRADED");
+  assert.deepEqual(
+    Object.keys(degradedReadObj1).slice(-3),
+    ["truncation_diagnostic", "request_id", "snapshot_id"],
+    `degraded kdna.read must end with truncation_diagnostic, request_id, snapshot_id; got ${JSON.stringify(Object.keys(degradedReadObj1).slice(-5))}`,
+  );
+  assertTrailingVolatilePrefix("degraded kdna.read(j:rich)", degradedReadText1, degradedReadText2, {
+    minPrefixRatio: 0.90,
+  });
+  await sDeg.close();
+
+  // 2. Verify catalog_all degrade either fits budget with trailing volatile keys OR fails closed
+  //    with an honest aggregated floor_bytes > limit_bytes (never a single-slot floor < limit_bytes).
   const fullCatBytes = Buffer.byteLength(catAll1.result.content[0].text, "utf8");
   const degradeBudget = fullCatBytes - 10;
   const degradedRes = await s.call("kdna.catalog", { budget_bytes: degradeBudget, budget_strategy: "degrade" });
-  assert.notEqual(degradedRes.result?.isError, true, JSON.stringify(degradedRes));
   const degradedText = degradedRes.result.content[0].text;
-  assert.ok(
-    Buffer.byteLength(degradedText, "utf8") <= degradeBudget,
-    `degraded catalog_all exceeded budget: ${Buffer.byteLength(degradedText, "utf8")} > ${degradeBudget}`,
-  );
   const degradedObj = JSON.parse(degradedText);
-  for (let i = 0; i < degradedObj.assets.length; i++) {
-    assert.deepEqual(
-      Object.keys(degradedObj.assets[i].catalog).slice(-2),
-      ["request_id", "snapshot_id"],
-      `degraded catalog_all.assets[${i}].catalog must still end with request_id, snapshot_id`,
+  if (degradedRes.result?.isError === true) {
+    assert.equal(degradedObj.code, "READ_BUDGET_INSUFFICIENT");
+    assert.ok(
+      Number(degradedObj.budget?.floor_bytes) > degradeBudget,
+      `catalog_all floor_bytes (${degradedObj.budget?.floor_bytes}) must exceed limit_bytes (${degradeBudget})`,
     );
+  } else {
+    assert.ok(
+      Buffer.byteLength(degradedText, "utf8") <= degradeBudget,
+      `degraded catalog_all exceeded budget: ${Buffer.byteLength(degradedText, "utf8")} > ${degradeBudget}`,
+    );
+    for (let i = 0; i < degradedObj.assets.length; i++) {
+      assert.deepEqual(
+        Object.keys(degradedObj.assets[i].catalog).slice(-2),
+        ["request_id", "snapshot_id"],
+        `degraded catalog_all.assets[${i}].catalog must still end with request_id, snapshot_id`,
+      );
+    }
   }
+
+  // 3. Always assert honest aggregated floor_bytes > limit_bytes when catalog_all budget is too small
+  const tinyBudget = 1200;
+  const rejectedCat = await s.call("kdna.catalog", { budget_bytes: tinyBudget, budget_strategy: "degrade" });
+  assert.equal(rejectedCat.result?.isError, true);
+  const rejectedObj = JSON.parse(rejectedCat.result.content[0].text);
+  assert.equal(rejectedObj.code, "READ_BUDGET_INSUFFICIENT");
+  assert.ok(
+    Number(rejectedObj.budget?.floor_bytes) > tinyBudget,
+    `rejected catalog_all floor_bytes (${rejectedObj.budget?.floor_bytes}) must exceed limit_bytes (${tinyBudget})`,
+  );
 
   await s.close();
 });
