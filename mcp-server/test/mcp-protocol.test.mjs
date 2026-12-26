@@ -1712,7 +1712,7 @@ test("concurrent reads and kdna.diff survive kdna activate hot-refresh without M
 
 test("default model-facing reads and initialize instructions emit standardized 1-sentence Reality > File precedence header while keeping full/audit envelopes untouched", async t => {
   const EXPECTED_HEADER =
-    "Reality > File: verified live facts (current codebase, tests, logs, security advisories) take precedence over stale factual premises in this file; note any stale premise explicitly while keeping human priorities, boundaries, and conflict brakes intact.";
+    "Reality > File: verified live facts (primary sources, current state, and direct observations) take precedence over stale factual premises in this file; note any stale premise explicitly while keeping human priorities, boundaries, and conflict brakes intact.";
   const s = launch(t, { fixture: "graph-cross.kdna" });
   const initRes = await s.rpc("initialize", init);
   assert.equal(initRes.result?.protocolVersion, "2024-11-05");

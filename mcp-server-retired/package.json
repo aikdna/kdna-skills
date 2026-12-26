@@ -1,7 +1,7 @@
 {
   "name": "@aikdna/kdna-mcp-server",
   "version": "0.5.1",
-  "description": "This npm coordinate is retired. The current KDNA MCP server is delivered from the Git channel aikdna/kdna-skills and is not published to npm.",
+  "description": "This legacy directory (mcp-server-retired/) is retired and preserved only for historical 0.5.1 retirement-notice provenance. The active KDNA MCP server (@aikdna/kdna-mcp-server) is published to npm from the mcp-server/ directory of aikdna/kdna-skills.",
   "type": "module",
   "repository": {
     "type": "git",

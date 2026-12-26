@@ -1,0 +1,35 @@
+{
+  "name": "aikdna-kdna-skills",
+  "owner": {
+    "name": "AIKDNA",
+    "url": "https://aikdna.com"
+  },
+  "metadata": {
+    "description": "Official KDNA skills (kdna-loader, kdna-creator), warn-only lifecycle hooks, and explicit operator-bound local stdio MCP server.",
+    "version": "0.10.0"
+  },
+  "plugins": [
+    {
+      "name": "kdna",
+      "source": "./",
+      "description": "Co-create, selectively read, and evolve local 0.6.0 .kdna judgment assets with explicit operator file binding and warn-only default hooks.",
+      "version": "0.10.0",
+      "author": {
+        "name": "AIKDNA",
+        "url": "https://aikdna.com"
+      },
+      "homepage": "https://aikdna.com",
+      "repository": "https://github.com/aikdna/kdna-skills",
+      "license": "Apache-2.0",
+      "category": "productivity",
+      "keywords": [
+        "kdna",
+        "aikdna",
+        "judgment-assets",
+        "mcp",
+        "local-first"
+      ],
+      "strict": true
+    }
+  ]
+}

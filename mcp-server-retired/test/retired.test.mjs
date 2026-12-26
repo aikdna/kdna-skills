@@ -11,7 +11,7 @@ const root = path.join(here, "..");
 // The approved retirement text, pinned independently here so this test is a
 // witness of the two carriers instead of an echo of either one. Any edit to
 // the notice, in either carrier, must change this constant (and re-approval).
-const RETIREMENT = "This npm coordinate is retired. The current KDNA MCP server is delivered from the Git channel aikdna/kdna-skills and is not published to npm. The supported stable npm surface is the five stable packages (Core, Read, CLI, Studio Core, Studio CLI). This coordinate is not an install path and is not a sixth stable package.";
+const RETIREMENT = "This legacy directory (mcp-server-retired/) is retired and preserved only for historical 0.5.1 retirement-notice provenance. The active KDNA MCP server (@aikdna/kdna-mcp-server) is published to npm from the mcp-server/ directory of aikdna/kdna-skills. Do not install or publish from mcp-server-retired/; use @aikdna/kdna-mcp-server from npm or the mcp-server/ directory instead.";
 
 test("the README carries exactly the approved retirement text", () => {
   assert.equal(fs.readFileSync(path.join(root, "README.md"), "utf8"), RETIREMENT + "\n");
@@ -33,7 +33,7 @@ test("the package identity is the retirement coordinate", () => {
   assert.deepEqual(pkg.bin, { "kdna-mcp": "bin/kdna-mcp.mjs" });
   // The npm page description is exactly the first two sentences of the approved
   // text, so no sentence outside the approved notice reaches the registry page.
-  const firstTwo = "This npm coordinate is retired. The current KDNA MCP server is delivered from the Git channel aikdna/kdna-skills and is not published to npm.";
+  const firstTwo = "This legacy directory (mcp-server-retired/) is retired and preserved only for historical 0.5.1 retirement-notice provenance. The active KDNA MCP server (@aikdna/kdna-mcp-server) is published to npm from the mcp-server/ directory of aikdna/kdna-skills.";
   assert.equal(pkg.description, firstTwo);
   assert.ok(RETIREMENT.startsWith(firstTwo + " "));
 });

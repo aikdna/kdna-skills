@@ -45,6 +45,20 @@ npx -y @aikdna/kdna-mcp-server@0.10.0 --asset /absolute/path/to/code-review-syst
 
 ---
 
+## Native Plugin Manifests (Claude Code, Codex, Antigravity)
+
+This repository ships thin declarative plugin manifests that reuse the root [`kdna-loader/`](./kdna-loader/SKILL.md), [`kdna-creator/`](./kdna-creator/SKILL.md), warn-only lifecycle hooks, and explicit operator-bound MCP templates (zero duplicated skill files, zero new runtime, zero directory scanning):
+
+| Host | Repository Manifests | Repository-Based Commands / Usage |
+| --- | --- | --- |
+| **Claude Code** | [`.claude-plugin/marketplace.json`](./.claude-plugin/marketplace.json), [`.claude-plugin/plugin.json`](./.claude-plugin/plugin.json) | `claude plugin marketplace add aikdna/kdna-skills` then `claude plugin install kdna@aikdna-kdna-skills` |
+| **OpenAI Codex** | [`.agents/plugins/marketplace.json`](./.agents/plugins/marketplace.json), [`.codex-plugin/plugin.json`](./.codex-plugin/plugin.json) | `codex plugin marketplace add aikdna/kdna-skills` |
+| **Antigravity** | [`plugin.json`](./plugin.json) | Register/load this checkout as a native plugin (or install skills via `bash install.sh --antigravity`) |
+
+Security invariants across all three manifests: MCP templates require an explicit operator-selected `--asset /absolute/path/to/selected.kdna --allow-read` binding (never scanning directories or auto-binding paths), and shipped hooks default to warn-only (`exit 0`) so non-KDNA repositories are never blocked. These manifests are validated locally in this repository; external third-party directory/store listings are tracked separately.
+
+---
+
 ## Persistent Skills Install (`kdna-creator` + `kdna-loader`)
 
 Install both skills locally when you want persistent host skill discovery, multi-file `.kdna-work/` staging, and single-source revision workflows without fetching remote URLs each time:
@@ -155,7 +169,7 @@ The shipped [`integrations/claude-code/hooks.json`](./integrations/claude-code/h
 node scripts/check-current-names.mjs
 node scripts/validate-creation-agent.js
 node scripts/validate-agent-support.js
-node --test scripts/test-*.mjs
+node --test scripts/test-*.mjs evals/polishing-eval/polishing-eval.test.mjs
 ```
 
 </details>

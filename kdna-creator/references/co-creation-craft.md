@@ -21,6 +21,9 @@ A 4-rule aesthetic preference file and a 60-rule domain system do **not** share 
 | **Tier 2 — Domain Playbook** | 10–25 judgments (code review, editorial SOP, hiring rubric, negotiation playbook; cap focused operational playbooks at `<= 16–20` root-cause judgments) | Tier 1 + `creator`, `value_order`, selective `relationships` (`conflict`/`qualify` brakes + `complement` links), `exceptions`, `misuse` | Add edges only where genuine tension or qualification exists; merge symptom-level duplicates via 4-layer root-cause triage. |
 | **Tier 3 — Complex System / Multi-Source Work** | 25+ judgments or multi-source corpus (comprehensive domain methodologies, multi-work corpora, literature syntheses) | Tier 2 + `sections`, `worldview`, `sources` + `source_refs`, `.kdna-work/` staging, Stage A -> Stage B layered human review | Never treat `.kdna` as a prose "book" or runtime checklist: `sections` are reading chapters, not execution steps; preserve undecided questions honestly (`answer_kind: "other"`). |
 
+### Single-File Size Ceiling & Protected Plaintext Budget (`16 MiB` / `~12 MiB`)
+All native desktop and mobile clients enforce a unified **`16 MiB` (`16,777,216 B`) single-file `.kdna` ceiling**. Because password-protected envelopes (`kdna protect`, `kdna.envelope.aead` AES-256-GCM) Base64-encode the encrypted payload (`~1.33×` expansion plus envelope headers), authors intending to password-protect an asset should budget plaintext CBOR container size to **`~12 MiB` or less** so the protected `.kdna` artifact remains safely within the `16 MiB` client ceiling.
+
 ### Four-Factor Failure Diagnosis
 When an Agent produces a poor result using a `.kdna` asset, diagnose which of four distinct factors failed before rewriting the asset:
 1. **Distorted saving**: The `.kdna` file omitted a boundary, mangled the author's priority, or flattened provenance.
@@ -161,6 +164,37 @@ Before presenting the Stage A naked topic list or Stage B review table, verify e
    - Never inject system-jargon `value_order` entries the author never chose.
    - Never auto-adopt drafts silently (`auto_ready_clear` must always stay `false`).
 
+### 5D. Anti-Jargon Backflow, Meta-Evolution Separation & Clean-Language Banlists
+Empirical cross-model blind evaluations exposed two recurring authoring leaks that pass structural validation yet degrade real-world outputs:
+
+1. **Anti-Jargon Backflow (Natural Reader-Facing Voice)**:
+   - Internal authoring vocabulary, governance tier names, workshop slogans, or synthetic framework catchphrases MUST stay out of external-facing daily consumption prose (`statement`, `reasons`, `example`) and Step-1 `catalog` entries (`focus`, `applies_when`).
+   - Strong models reliably echo internal slogans verbatim to external readers when those phrases remain in judgment bodies. If an internal concept matters to the reader, express it in plain domain language that a first-time reader already understands.
+2. **Meta-Evolution Separation**:
+   - Keep meta-governance rules (*"how the author iterates, versions, or evaluates the next edition"*) OUT of daily consumption `.kdna` catalogs.
+   - Mixing authoring/evolution workflow rules into a daily decision `.kdna` bloats every round's Step-1 `catalog` and invites false-positive recalls during ordinary tasks. Store maintenance workflows in repository docs or a dedicated maintainer playbook instead.
+3. **Locking Project-Level Clean-Language Banlists (`kdna.test-suite/1.1`)**:
+   - Encode project-specific banned jargon or slogan lists as offline regression assertions in `kdna.test-suite/1.1` and run `kdna test <file.kdna> --suite <suite.json> --allow-read` on every revision.
+   - Use `"judgment_id": "*"` with default `"scope": "positive_prose"` so assertions scan affirmative prose (`focus`, `statement`, `applies_when`, `reasons`, `example`) across every judgment while excluding explicit `misuse` guardrail slots (preventing an anti-pattern warning that names a banned phrase from self-triggering a false failure):
+
+```json
+{
+  "schema": "kdna.test-suite/1.1",
+  "name": "clean-language-regression",
+  "asset_id": "asset:editorial-voice",
+  "content_assertions": [
+    {
+      "judgment_id": "*",
+      "scope": "positive_prose",
+      "must_not_contain": [
+        "internal_framework_slogan",
+        "author_revision_checklist"
+      ]
+    }
+  ]
+}
+```
+
 ---
 
 ## 6. Cross-Domain Examples (Beyond Software Engineering)
@@ -189,12 +223,16 @@ Avoid defaulting to software-engineering jargon when the author's domain is tast
 
 ---
 
-## 7. Mandatory `Stage A -> Stage B` Human Sign-Off, 3-Tier Gates & Honest 2-Tier Verification
+## 7. Mandatory `Stage A -> Stage B` Human Sign-Off, Four-Stage Verification Gate & Honest Verification
 
-### Three Distinct Verification Tiers (Never Collapse Them)
-1. **`FORMAT_VALID` (`kdna validate`)**: Proves container syntax, digests, encryption, and reference integrity only — **never** present it as a quality or approval badge.
-2. **`CRAFT_CHECKED` (`kdna lint --allow-read --closure`)**: Deterministic zero-LLM gate enforcing `kdna.quality-contract/1` (default exit `1` on blocking errors). Never use `--format-only` to sneak a failing draft toward release.
-3. **`HUMAN_APPROVED` (`human_only`)**: Explicit sign-off by a named human outside Runtime after reading real naked questions and boundaries. **Sibling AI agents or LLM rubric scores (for example, `"literary audit 94/100"`) can NEVER substitute for `HUMAN_APPROVED`.**
+### Four-Stage Authoring & Verification Gate (Never Collapse Stages)
+Treat structural checks, deterministic craft checks, empirical model polishing, and human sign-off as four distinct gates in order:
+
+1. **Stage 1 — `FORMAT_VALID` (`kdna validate --system`)**: Proves Container `0.6.0` structure, digests, encryption envelope, and reference integrity only — **never** present it as a quality or approval badge.
+2. **Stage 2 — `CRAFT_CHECKED` + Offline Regression (`kdna lint --allow-read --closure` + `kdna test --suite`)**: Deterministic zero-LLM gate enforcing `kdna.quality-contract/1` (default exit `1` on blocking errors; never bypass releases with `--format-only`) paired with slot-aware offline regression suites (`kdna.test-suite/1.1` verifying closure brakes and clean-language banlists).
+   - **Quality Tier Honesty**: `CRAFT_CHECKED [CLEAN]` (0 lint errors, 0 advisories) is **ONLY a deterministic structural and craft floor** — never a guarantee of high-signal judgment quality, domain discernment, or real-world behavioral improvement. High-signal judgment quality requires real author discernment plus empirical Stage 3 Track A testing before Stage 4 human sign-off.
+3. **Stage 3 — Track A Author Polishing Blind A/B (`evals/polishing-eval/`)**: Real autonomous 2-step CLI reading (`catalog` → model-selected IDs → `exact_selection`, strictly verifying `step2.selected_ids == parse(step1.raw_output)` and zero fabricated IDs) across **≥2 heterogeneous model families** comparing a bare baseline (`Arm 0`), prior edition (`Arm 1`), and candidate (`Arm 2`). Every polishing suite MUST include **`>= 2` out-of-domain negative controls with `expected_selection: []`** (measuring false-positive over-recall), explicit `baseline_mode` honesty (`stateless_http_bare` vs. `harness_delta_only` — never mislabeling a coding-agent harness as a bare model baseline), negation-aware jargon scanning with verbatim human review slices, and strict Track A watermarking (`track: "track_a_internal_polishing"`, `rl09_public_benchmark_eligible: false`, `eval_only_never_train: true`) so internal polishing runs are never conflated with Track B public scientific benchmarks.
+4. **Stage 4 — `HUMAN_APPROVED` (`human_only`)**: Explicit sign-off by a named human outside Runtime after reading naked Stage A questions, Stage B exception-first triage, and verbatim polishing slices. **Sibling AI agents or LLM rubric scores (for example, `"literary audit 94/100"`) can NEVER substitute for `HUMAN_APPROVED`.**
 
 ### Stage A (Naked Topic Gate) -> Stage B (Exception-First Triage)
 Never dump 20+ full judgment cards on an author at once:

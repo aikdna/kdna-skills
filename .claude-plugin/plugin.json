@@ -1,0 +1,41 @@
+{
+  "name": "kdna",
+  "displayName": "KDNA",
+  "version": "0.10.0",
+  "description": "Co-create, selectively read, and evolve local 0.6.0 .kdna judgment assets (kdna-loader, kdna-creator, warn-only lifecycle hooks, and explicit operator-bound stdio MCP template).",
+  "author": {
+    "name": "AIKDNA",
+    "url": "https://aikdna.com"
+  },
+  "homepage": "https://aikdna.com",
+  "repository": "https://github.com/aikdna/kdna-skills",
+  "license": "Apache-2.0",
+  "keywords": [
+    "kdna",
+    "aikdna",
+    "judgment-assets",
+    "mcp",
+    "local-first"
+  ],
+  "skills": [
+    "./kdna-loader",
+    "./kdna-creator"
+  ],
+  "hooks": "./integrations/claude-code/hooks.json",
+  "guide": "./integrations/claude-code/README.md",
+  "mcpTemplate": {
+    "note": "Explicit operator binding required: replace /absolute/path/to/selected.kdna with a local file you selected before enabling. Zero directory scanning; model tool calls cannot bind paths.",
+    "mcpServers": {
+      "kdna": {
+        "command": "npx",
+        "args": [
+          "-y",
+          "@aikdna/kdna-mcp-server@0.10.0",
+          "--asset",
+          "/absolute/path/to/selected.kdna",
+          "--allow-read"
+        ]
+      }
+    }
+  }
+}

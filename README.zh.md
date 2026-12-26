@@ -45,6 +45,20 @@ npx -y @aikdna/kdna-mcp-server@0.10.0 --asset /绝对路径/code-review-system.z
 
 ---
 
+## 原生插件清单（Claude Code、Codex、Antigravity）
+
+本仓库内置三套薄声明式插件清单，直接复用根目录既有 [`kdna-loader/`](./kdna-loader/SKILL.md)、[`kdna-creator/`](./kdna-creator/SKILL.md)、默认仅告警（warn-only）生命周期钩子与操作方显式绑定的本地 MCP 模板（零重复技能副本、零新运行时、零磁盘目录扫描）：
+
+| 宿主 | 仓库内清单文件 | 基于本仓库的安装/接入命令 |
+| --- | --- | --- |
+| **Claude Code** | [`.claude-plugin/marketplace.json`](./.claude-plugin/marketplace.json)、[`.claude-plugin/plugin.json`](./.claude-plugin/plugin.json) | `claude plugin marketplace add aikdna/kdna-skills` 后执行 `claude plugin install kdna@aikdna-kdna-skills` |
+| **OpenAI Codex** | [`.agents/plugins/marketplace.json`](./.agents/plugins/marketplace.json)、[`.codex-plugin/plugin.json`](./.codex-plugin/plugin.json) | `codex plugin marketplace add aikdna/kdna-skills` |
+| **Antigravity** | [`plugin.json`](./plugin.json) | 作为原生插件目录加载本仓库（或执行 `bash install.sh --antigravity` 安装技能） |
+
+三套清单共同遵守以下安全不变量：MCP 配置模板强制要求操作方显式传入 `--asset /绝对路径/selected.kdna --allow-read`（绝不扫描目录或允许模型自动选文件），且默认钩子保持仅告警（退出码 `0`），绝不阻断非 KDNA 仓库。以上清单目前随本仓库本地校验交付，不包含未实际完成的第三方商店上架声明。
+
+---
+
 ## 本地持久化安装 Skills（`kdna-creator` + `kdna-loader`）
 
 希望 Agent 长期内置本地技能发现、多文件语料暂存（`.kdna-work/`）与单真相源修订流程时，可克隆本仓库并按客户端安装：
@@ -155,7 +169,7 @@ npx --registry=https://registry.npmmirror.com -y @aikdna/kdna-cli@0.48.0 --help
 node scripts/check-current-names.mjs
 node scripts/validate-creation-agent.js
 node scripts/validate-agent-support.js
-node --test scripts/test-*.mjs
+node --test scripts/test-*.mjs evals/polishing-eval/polishing-eval.test.mjs
 ```
 
 </details>
