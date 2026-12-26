@@ -1,0 +1,47 @@
+{
+  "name": "kdna",
+  "displayName": "KDNA",
+  "version": "0.10.0",
+  "description": "Co-create, selectively read, and evolve local 0.6.0 .kdna judgment assets with explicit operator file binding and warn-only hooks.",
+  "suggestedPrompts": [
+    "Inspect the catalog of my selected .kdna asset and apply only the 1-5 judgments relevant to this task",
+    "Co-create a validated 0.6.0 .kdna judgment work from my real choices and authorized notes",
+    "Compare two versions of my .kdna work with kdna diff and summarize which boundaries or exceptions changed"
+  ],
+  "author": {
+    "name": "AIKDNA",
+    "url": "https://aikdna.com"
+  },
+  "homepage": "https://aikdna.com",
+  "repository": "https://github.com/aikdna/kdna-skills",
+  "license": "Apache-2.0",
+  "keywords": [
+    "kdna",
+    "aikdna",
+    "judgment-assets",
+    "mcp",
+    "local-first",
+    "skills"
+  ],
+  "skills": [
+    "./kdna-loader",
+    "./kdna-creator"
+  ],
+  "guide": "./integrations/antigravity/README.md",
+  "hookRunner": "./scripts/kdna-agent-hook.mjs",
+  "mcpTemplate": {
+    "note": "Explicit operator binding required: replace /absolute/path/to/selected.kdna with an explicit local file before adding to ~/.gemini/config/mcp_config.json. Zero directory scanning; model tool calls cannot bind paths.",
+    "mcpServers": {
+      "kdna": {
+        "command": "npx",
+        "args": [
+          "-y",
+          "@aikdna/kdna-mcp-server@0.10.0",
+          "--asset",
+          "/absolute/path/to/selected.kdna",
+          "--allow-read"
+        ]
+      }
+    }
+  }
+}

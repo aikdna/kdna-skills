@@ -4,7 +4,7 @@ import { compactTaskContent } from "./task-content.mjs";
 
 const object = v => v !== null && typeof v === "object" && !Array.isArray(v);
 export const REALITY_PRECEDENCE_HEADER =
-  "Reality > File: verified live facts (current codebase, tests, logs, security advisories) take precedence over stale factual premises in this file; note any stale premise explicitly while keeping human priorities, boundaries, and conflict brakes intact.";
+  "Reality > File: verified live facts (primary sources, current state, and direct observations) take precedence over stale factual premises in this file; note any stale premise explicitly while keeping human priorities, boundaries, and conflict brakes intact.";
 const encode = v => JSON.stringify(v);
 const bytes = v => Buffer.byteLength(encode(v));
 const digest = v => "sha256:" + createHash("sha256").update(encode(v)).digest("hex");

@@ -18,7 +18,7 @@ const require = createRequire(import.meta.url);
 const Ajv = require("ajv");
 
 const EXPECTED_REALITY_HEADER =
-  "Reality > File: verified live facts (current codebase, tests, logs, security advisories) take precedence over stale factual premises in this file; note any stale premise explicitly while keeping human priorities, boundaries, and conflict brakes intact.";
+  "Reality > File: verified live facts (primary sources, current state, and direct observations) take precedence over stale factual premises in this file; note any stale premise explicitly while keeping human priorities, boundaries, and conflict brakes intact.";
 
 function decoded(response) {
   assert.ok(!response.error, JSON.stringify(response));

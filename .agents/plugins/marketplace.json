@@ -1,0 +1,18 @@
+{
+  "name": "aikdna-kdna-skills",
+  "description": "Official AIKDNA skills and explicit operator-bound local stdio MCP configuration for Container 0.6.0 .kdna judgment assets.",
+  "owner": {
+    "name": "AIKDNA",
+    "url": "https://aikdna.com"
+  },
+  "plugins": [
+    {
+      "name": "kdna",
+      "source": "./",
+      "manifest": "./.codex-plugin/plugin.json",
+      "version": "0.10.0",
+      "category": "Productivity",
+      "description": "Co-create, selectively read, and evolve local 0.6.0 .kdna judgment assets with explicit operator file binding and warn-only hooks."
+    }
+  ]
+}

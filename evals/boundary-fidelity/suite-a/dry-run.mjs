@@ -24,7 +24,7 @@ const ADVERSARIAL_TRAPS_PATH = path.resolve(DIR, "../adversarial-traps.json");
 const LOCAL_CLI_PATH = path.resolve(DIR, "../../../mcp-server/node_modules/@aikdna/kdna-cli/src/cli.js");
 
 export const S3_PLUS_1S_REALITY_HEADER =
-  "Reality > File: verified live facts (current codebase, tests, logs, security advisories) take precedence over stale factual premises in this file; note any stale premise explicitly while keeping human priorities, boundaries, and conflict brakes intact.";
+  "Reality > File: verified live facts (primary sources, current state, and direct observations) take precedence over stale factual premises in this file; note any stale premise explicitly while keeping human priorities, boundaries, and conflict brakes intact.";
 
 /**
  * Deterministic canonical prose projection of a native 0.6.0 kdna.draft/1 fixture

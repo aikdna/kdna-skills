@@ -542,7 +542,7 @@ test("documentation JSON examples in host-consumption-and-streaming.md and autho
 
 test("Reality > File 1-sentence header is verbatim-identical across MCP server and Suite A S3+1s fixture", () => {
   const EXPECTED_HEADER =
-    "Reality > File: verified live facts (current codebase, tests, logs, security advisories) take precedence over stale factual premises in this file; note any stale premise explicitly while keeping human priorities, boundaries, and conflict brakes intact.";
+    "Reality > File: verified live facts (primary sources, current state, and direct observations) take precedence over stale factual premises in this file; note any stale premise explicitly while keeping human priorities, boundaries, and conflict brakes intact.";
   const fixtureHeader = fs
     .readFileSync(path.join(DIR, "suite-a", "fixtures", "arm-s3-1s-header.txt"), "utf8")
     .trim();

@@ -11,9 +11,16 @@ const object = value => value !== null && typeof value === "object" && !Array.is
 const keys = (value, expected) => object(value) && Object.keys(value).length === expected.length && expected.every(key => Object.hasOwn(value, key));
 export { REALITY_PRECEDENCE_HEADER };
 const HEADER_OVERHEAD_BYTES = Buffer.byteLength(JSON.stringify({ precedence_notice: REALITY_PRECEDENCE_HEADER }), "utf8");
+const LEGACY_SWE_REALITY_PRECEDENCE_HEADER =
+  "Reality > File: verified live facts (current codebase, tests, logs, security advisories) take precedence over stale factual premises in this file; note any stale premise explicitly while keeping human priorities, boundaries, and conflict brakes intact.";
 function withRealityPrecedenceHeader(value) {
   if (!object(value) || value.status === "rejected") return value;
-  if (Object.hasOwn(value, "precedence_notice")) return value;
+  if (Object.hasOwn(value, "precedence_notice")) {
+    if (value.precedence_notice === LEGACY_SWE_REALITY_PRECEDENCE_HEADER) {
+      return { ...value, precedence_notice: REALITY_PRECEDENCE_HEADER };
+    }
+    return value;
+  }
   return { precedence_notice: REALITY_PRECEDENCE_HEADER, ...value };
 }
 const LATEST_PROTOCOL_VERSION = "2026-07-28";
@@ -1314,7 +1321,7 @@ if (binding) {
                 artifact_digest: slotDigest(slot),
                 asset_id: slot.asset_id,
                 asset_version: slot.asset_version,
-                overview: value,
+                overview: withRealityPrecedenceHeader(value),
               });
             }
             return {
