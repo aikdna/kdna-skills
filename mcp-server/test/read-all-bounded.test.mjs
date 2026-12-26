@@ -146,7 +146,8 @@ test("kdna.read all:true succeeds in 1 turn for small assets (<=25 judgments & <
   assert.equal(validateRead({ all: true, path: "/etc/passwd" }), false);
 
   const cat = decoded(await s.call("kdna.catalog", {}));
-  const expectedIds = cat.content.catalog.map(entry => entry.judgment_id);
+  assert.equal(cat.compact, "kdna.read.compact/1.2.0");
+  const expectedIds = cat.catalog.map(entry => entry.judgment_id);
   assert.ok(expectedIds.length >= 1 && expectedIds.length <= 25);
 
   const readAllResp = await s.call("kdna.read", { all: true });

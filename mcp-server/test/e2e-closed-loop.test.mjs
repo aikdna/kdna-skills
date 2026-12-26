@@ -275,9 +275,11 @@ test("end-to-end closed loop: kdna.lock/1.0.0 -> session-start -> MCP resources 
 
   const catRes1 = await mcp.rpc("resources/read", { uri: catalogUri });
   const cat1 = JSON.parse(catRes1.result.contents[0].text);
+  assert.equal(cat1.compact, "kdna.read.compact/1.2.0");
   assert.equal(cat1.view_contract, "kdna.read.model-view/0.2.0");
-  assert.equal(cat1.fingerprint.asset.asset_version, "1.0.0");
-  assert.equal(cat1.content.catalog.length, 6);
+  assert.equal(cat1.asset.asset_version, "1.0.0");
+  assert.equal(cat1.catalog.length, 6);
+  assert.equal(cat1.catalog_routing_summary?.counts?.judgments, 6);
 
   // Select j:sanitize-public-surface-exports which has a mandatory conflict brake to j:preserve-verbatim-audit-evidence
   const selection = {
@@ -468,7 +470,8 @@ test("end-to-end closed loop: kdna.lock/1.0.0 -> session-start -> MCP resources 
 
   const catRes2 = await mcp.rpc("resources/read", { uri: catalogUri });
   const cat2 = JSON.parse(catRes2.result.contents[0].text);
-  assert.equal(cat2.fingerprint.asset.asset_version, "1.0.1");
+  assert.equal(cat2.compact, "kdna.read.compact/1.2.0");
+  assert.equal(cat2.asset.asset_version, "1.0.1");
 
   const readAfter = decoded(await mcp.call("kdna.read", {
     ...BUDGET,

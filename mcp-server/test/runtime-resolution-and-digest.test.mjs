@@ -276,7 +276,8 @@ test("artifact_digest disambiguates bilingual/same-(asset_id, asset_version) edi
 
   const catA = await proc.call("kdna.catalog", { asset_id: "asset:bytes", artifact_digest: digestA });
   assert.notEqual(catA.result.isError, true, JSON.stringify(catA));
-  assert.equal(decoded(catA).fingerprint.attested.A, digestA);
+  assert.equal(decoded(catA).compact, "kdna.read.compact/1.2.0");
+  assert.equal(decoded(catA).attested.A, digestA);
 
   const readATask = await proc.call("kdna.read", {
     budget_bytes: 1000000,

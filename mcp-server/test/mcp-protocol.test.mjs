@@ -20,14 +20,24 @@ const budget = { budget_bytes: 1000000 };
 const toolNames = JSON.parse(fs.readFileSync(path.join(root,"../docs/agent-support-matrix.json"),"utf8")).tool_surface;
 const decoded = response => { assert.ok(!response.error, JSON.stringify(response)); return JSON.parse(response.result.content[0].text); };
 const ready = response => { const value = decoded(response); assert.notEqual(response.result.isError, true, JSON.stringify(value)); assert.equal(value.envelope?.status, value.envelope?.mode === "catalog" ? "catalog_only" : "ready"); return value.envelope; };
-// The default presentation of catalog/expand is the projected body view;
-// the default presentation of kdna.read is the compact projection (kdna.read.compact/1.2.0).
+// The default presentation of kdna.catalog, kdna.catalog_all, resources/read .../catalog,
+// and kdna.read is the compact projection (kdna.read.compact/1.2.0); explicit
+// presentation: "body" returns kdna.read.model-view/0.2.0 (also the default for full-handle kdna.expand).
 const bodyView = response => {
   const value = decoded(response); assert.notEqual(response.result.isError, true, JSON.stringify(value));
   assert.equal(value.view_contract, "kdna.read.model-view/0.2.0");
   assert.equal(value.view, "body");
   assert.equal(value.status, value.fingerprint?.recovery?.mode === "catalog" ? "catalog_only" : "ready");
   assert.equal(value.fingerprint?.recovery?.view, "full");
+  return value;
+};
+const compactCatalogView = response => {
+  const value = decoded(response); assert.notEqual(response.result.isError, true, JSON.stringify(value));
+  assert.equal(value.compact, "kdna.read.compact/1.2.0");
+  assert.equal(value.view_contract, "kdna.read.model-view/0.2.0");
+  assert.equal(value.view, "body");
+  assert.equal(value.status, "catalog_only");
+  assert.ok(Array.isArray(value.catalog));
   return value;
 };
 const compactViewResult = response => {
@@ -234,16 +244,18 @@ test("malformed request metadata fails before initialization and on every ready 
 
 test("metadata leaves bound public Read and cancellation semantics unchanged", async t => {
   const s = launch(t, { fixture: "graph-cross.kdna" }); await s.initialize({ protocolVersion: "2025-06-18" });
-  const catalog = bodyView(await s.rpc("tools/call", { name: "kdna.catalog", arguments: budget, _meta: { progressToken: 0 } }));
-  assert.deepEqual(catalog.content, bodyReference("graph-cross.kdna").content);
-  const selection = { asset_id: catalog.fingerprint.asset.asset_id, asset_version: catalog.fingerprint.asset.asset_version, judgment_id: catalog.content.catalog[0].judgment_id };
+  const catalog = compactCatalogView(await s.rpc("tools/call", { name: "kdna.catalog", arguments: budget, _meta: { progressToken: 0 } }));
+  const catalogBody = bodyView(await s.rpc("tools/call", { name: "kdna.catalog", arguments: { ...budget, presentation: "body" }, _meta: { progressToken: 0 } }));
+  assert.deepEqual(catalogBody.content, bodyReference("graph-cross.kdna").content);
+  assert.equal(catalog.snapshot_id, catalogBody.fingerprint.snapshot_id);
+  const selection = { asset_id: catalog.asset.asset_id, asset_version: catalog.asset.asset_version, judgment_id: catalog.catalog[0].judgment_id };
   const selected = compactViewResult(await s.rpc("tools/call", { name: "kdna.read", arguments: { ...budget, selection }, _meta: { progressToken: "read" } }));
   assert.deepEqual(selected.judgments.map(j => j.id), [selection.judgment_id]);
-  assert.equal(selected.snapshot_id, catalog.fingerprint.snapshot_id);
+  assert.equal(selected.snapshot_id, catalog.snapshot_id);
   const selectedBody = bodyView(await s.rpc("tools/call", { name: "kdna.read", arguments: { ...budget, selection, presentation: "body" }, _meta: { progressToken: "read" } }));
   const expected = reference("graph-cross.kdna", selection);
   for (const field of ["declarations", "catalog", "selected", "closure", "references", "relationships", "missing", "provenance"]) assert.deepEqual(selectedBody.content[field], expected.content[field]);
-  assert.equal(selectedBody.fingerprint.snapshot_id, catalog.fingerprint.snapshot_id);
+  assert.equal(selectedBody.fingerprint.snapshot_id, catalog.snapshot_id);
   // Expansion handles are audit machinery the body view omits; the
   // fingerprint names that omission and the explicit full surface still
   // carries them in the same session.
@@ -259,30 +271,32 @@ test("metadata leaves bound public Read and cancellation semantics unchanged", a
   await s.close();
 });
 
-test("the default presentation is body for catalog and compact for kdna.read with body/full/raw recovery", async t => {
+test("the default presentation is compact for kdna.catalog and kdna.read with body/full/raw recovery", async t => {
   const s = launch(t, { fixture: "graph-cross.kdna" }); await s.initialize();
-  const catalog = bodyView(await s.call("kdna.catalog", budget));
-  assert.deepEqual(catalog.content, bodyReference("graph-cross.kdna").content, "the default catalog is exactly what the CLI prints with no view flag");
-  const selection = { asset_id: catalog.fingerprint.asset.asset_id, asset_version: catalog.fingerprint.asset.asset_version, judgment_id: catalog.content.catalog[0].judgment_id };
+  const catalog = compactCatalogView(await s.call("kdna.catalog", budget));
+  assert.ok(catalog.catalog_routing_summary, "default compact catalog carries catalog_routing_summary");
+  assert.ok(catalog.catalog.every(row => typeof row.when === "string" && row.when.length > 0), "default compact catalog carries when cues");
+  const explicitBody = bodyView(await s.call("kdna.catalog", { ...budget, presentation: "body" }));
+  assert.deepEqual(explicitBody.content, bodyReference("graph-cross.kdna").content, "explicit presentation:body matches CLI body view");
+  assert.equal(explicitBody.fingerprint.snapshot_id, catalog.snapshot_id);
+  const selection = { asset_id: catalog.asset.asset_id, asset_version: catalog.asset.asset_version, judgment_id: catalog.catalog[0].judgment_id };
   const selectedCompact = compactViewResult(await s.call("kdna.read", { ...budget, selection }));
   assert.deepEqual(selectedCompact.judgments.map(j => j.id), [selection.judgment_id]);
-  assert.equal(selectedCompact.snapshot_id, catalog.fingerprint.snapshot_id);
+  assert.equal(selectedCompact.snapshot_id, catalog.snapshot_id);
   const selectedBody = bodyView(await s.call("kdna.read", { ...budget, selection, presentation: "body" }));
   const normalizeHandles = value => JSON.parse(JSON.stringify(value).replace(/"retained-handle:[0-9a-f-]{36}"/gu, '"retained-handle:<minted>"'));
   assert.deepEqual(normalizeHandles(selectedBody.content), normalizeHandles(bodyReference("graph-cross.kdna", selection).content));
-  assert.equal(selectedBody.fingerprint.snapshot_id, catalog.fingerprint.snapshot_id);
+  assert.equal(selectedBody.fingerprint.snapshot_id, catalog.snapshot_id);
   assert.ok(JSON.stringify(selectedCompact).length < JSON.stringify(selectedBody).length, "default compact kdna.read must be smaller than body view");
-  const explicitBody = bodyView(await s.call("kdna.catalog", { ...budget, presentation: "body" }));
-  assert.deepEqual(explicitBody.content, catalog.content);
-  assert.equal(explicitBody.fingerprint.snapshot_id, catalog.fingerprint.snapshot_id);
   const enveloped = ready(await s.call("kdna.catalog", { ...budget, presentation: "full" }));
-  assert.deepEqual(enveloped.content.catalog, catalog.content.catalog);
+  assert.deepEqual(enveloped.content.catalog.map(c => c.judgment_id), catalog.catalog.map(c => c.judgment_id));
   // No second copy of the full object travels beside the projected one: the
-  // single text channel is the body view, measurably smaller than the envelope.
+  // single text channel is the compact view, measurably smaller than the envelope.
   assert.ok(JSON.stringify(catalog).length < JSON.stringify(enveloped).length);
   for (const key of ["channel", "envelope", "contract", "receipt", "verification", "digests"]) assert.equal(Object.hasOwn(catalog, key), false, key);
   const status = decoded(await s.call("kdna.binding-status"));
   assert.equal(status.presentation_default, "body");
+  assert.equal(status.catalog_presentation_default, "compact");
   assert.equal(status.read_presentation_default, "compact");
   assert.equal(status.body_view_contract, "kdna.read.model-view/0.2.0");
   await s.close();
@@ -293,8 +307,8 @@ test("the projected default carries the official reduced members and their handl
   // the body is deferred, and the entry names the official handle it expands
   // through. Both default compact and explicit body views preserve them.
   const s = launch(t, { fixture: "graph-dedup-support.kdna" }); await s.initialize();
-  const catalog = bodyView(await s.call("kdna.catalog", budget));
-  const selection = { asset_id: catalog.fingerprint.asset.asset_id, asset_version: catalog.fingerprint.asset.asset_version, judgment_id: catalog.content.catalog[0].judgment_id };
+  const catalog = compactCatalogView(await s.call("kdna.catalog", budget));
+  const selection = { asset_id: catalog.asset.asset_id, asset_version: catalog.asset.asset_version, judgment_id: catalog.catalog[0].judgment_id };
   const selectedCompact = compactViewResult(await s.call("kdna.read", { ...budget, selection }));
   const compactReduced = selectedCompact.related_judgments.filter(entry => entry.state === "reduced");
   assert.ok(compactReduced.length > 0, "compact default must carry reduced closure members");
@@ -448,14 +462,14 @@ test("overlapping and parallel reads queue safely per slot with identical snapsh
   const [ovResp, cat1Resp, cat2Resp, inspResp] = await Promise.all([ovP, cat1P, cat2P, inspP]);
   assert.notEqual(ovResp.result.isError, true, JSON.stringify(ovResp));
   assert.equal(decoded(ovResp).overview, "kdna.read.overview/1.0.0");
-  const cat1 = bodyView(cat1Resp);
-  const cat2 = bodyView(cat2Resp);
-  assert.equal(cat1.fingerprint.snapshot_id, cat2.fingerprint.snapshot_id);
+  const cat1 = compactCatalogView(cat1Resp);
+  const cat2 = compactCatalogView(cat2Resp);
+  assert.equal(cat1.snapshot_id, cat2.snapshot_id);
   assert.equal(decoded(inspResp).status, "accepted");
 
   // Parallel kdna.read where one fails (READ_SELECTION_NOT_FOUND) must not poison sibling reads
-  const validId = cat1.content.catalog[0].judgment_id;
-  const asset = { asset_id: cat1.fingerprint.asset.asset_id, asset_version: cat1.fingerprint.asset.asset_version };
+  const validId = cat1.catalog[0].judgment_id;
+  const asset = { asset_id: cat1.asset.asset_id, asset_version: cat1.asset.asset_version };
   const badReadP = s.call("kdna.read", { ...budget, selection: { ...asset, judgment_id: "j:missing-parallel" } });
   const goodReadP = s.call("kdna.read", { ...budget, selection: { ...asset, judgment_id: validId } });
   const ov2P = s.call("kdna.overview", { budget_strategy: "degrade" });
@@ -463,7 +477,7 @@ test("overlapping and parallel reads queue safely per slot with identical snapsh
   assert.equal(badResp.result.isError, true);
   assert.equal(decoded(badResp).diagnostic.code, "READ_SELECTION_NOT_FOUND");
   const goodRead = compactViewResult(goodResp);
-  assert.equal(goodRead.snapshot_id, cat1.fingerprint.snapshot_id);
+  assert.equal(goodRead.snapshot_id, cat1.snapshot_id);
   assert.equal(decoded(ov2Resp).status, "ready");
   await s.close();
 });
@@ -534,8 +548,8 @@ test("operator binding resolves valid symlinks safely while rejecting dangling l
   // Valid symlink to a real .kdna file succeeds safely via realpathSync + O_NOFOLLOW
   const ok = launch(t, { argv: ["--asset", validLink, "--allow-read"] });
   await ok.initialize();
-  const cat = bodyView(await ok.call("kdna.catalog", budget));
-  assert.ok(cat.content.catalog.length > 0);
+  const cat = compactCatalogView(await ok.call("kdna.catalog", budget));
+  assert.ok(cat.catalog.length > 0);
   await ok.close();
 
   for (const selected of [linkToJson, danglingLink, traversalPath, temporary, json, "./relative.kdna"]) {
@@ -606,7 +620,7 @@ test("all five guide command vectors launch the actual local stdio candidate",as
     assert.equal(args.shift(),server);
     const s=launch(t,{argv:args}); await s.initialize();
     assert.equal(decoded(await s.call("kdna.binding-status")).state,"bound");
-    bodyView(await s.call("kdna.catalog",budget)); await s.close();
+    compactCatalogView(await s.call("kdna.catalog",budget)); await s.close();
   });
 });
 
@@ -700,13 +714,13 @@ test("presentation and short-reference validation stays strict across core and l
       if (response.error) assert.equal(response.error.code, -32602);
     }
   }
-  const original = bodyView(await s.call("kdna.catalog", budget)), explicitBody = bodyView(await s.call("kdna.catalog", { ...budget, presentation: "body" }));
-  assert.deepEqual(original.content, explicitBody.content);
-  assert.equal(original.fingerprint.snapshot_id, explicitBody.fingerprint.snapshot_id);
+  const original = compactCatalogView(await s.call("kdna.catalog", budget)), explicitBody = bodyView(await s.call("kdna.catalog", { ...budget, presentation: "body" }));
+  assert.deepEqual(original.catalog.map(c => c.judgment_id), explicitBody.content.catalog.map(c => c.judgment_id));
+  assert.equal(original.snapshot_id, explicitBody.fingerprint.snapshot_id);
   const enveloped = ready(await s.call("kdna.catalog", { ...budget, presentation: "full" }));
-  assert.deepEqual(enveloped.content.catalog, original.content.catalog);
-  assert.equal(enveloped.snapshot_id, original.fingerprint.snapshot_id);
-  assert.ok(original.fingerprint.omitted.envelope.includes("states"));
+  assert.deepEqual(enveloped.content.catalog.map(c => c.judgment_id), original.catalog.map(c => c.judgment_id));
+  assert.equal(enveloped.snapshot_id, original.snapshot_id);
+  assert.ok(explicitBody.fingerprint.omitted.envelope.includes("states"));
   const low = decoded(await s.call("kdna.catalog", { budget_bytes: 0, presentation: "task", view_budget_bytes: 1000000 }));
   assert.equal(low.status, "rejected"); assert.equal(low.audit, null); assert.ok(low.official_result);
   assert.equal(decoded(await s.call("kdna.catalog", { ...budget, presentation: "task", view_budget_bytes: 0 })).code, "MCP_TASK_VIEW_BUDGET_EXCEEDED");
@@ -751,12 +765,14 @@ test("operator-bound --password-file unlocks password-protected .kdna assets acr
   const inspectUnlocked = decoded(await withPass.call("kdna.inspect"));
   assert.equal(inspectUnlocked.status, "accepted");
   assert.equal(inspectUnlocked.protection?.status ?? inspectUnlocked.states?.protection, "unlocked");
-  const catalog = bodyView(await withPass.call("kdna.catalog", budget));
-  assert.deepEqual(catalog.content, bodyReference("graph-cross.kdna").content);
+  const catalog = compactCatalogView(await withPass.call("kdna.catalog", budget));
+  assert.ok(catalog.catalog_routing_summary, "protected catalog preserves catalog_routing_summary");
+  const catalogBody = bodyView(await withPass.call("kdna.catalog", { ...budget, presentation: "body" }));
+  assert.deepEqual(catalogBody.content, bodyReference("graph-cross.kdna").content);
   const selection = {
-    asset_id: catalog.fingerprint.asset.asset_id,
-    asset_version: catalog.fingerprint.asset.asset_version,
-    judgment_id: catalog.content.catalog[0].judgment_id,
+    asset_id: catalog.asset.asset_id,
+    asset_version: catalog.asset.asset_version,
+    judgment_id: catalog.catalog[0].judgment_id,
   };
   const readCompact = compactViewResult(await withPass.call("kdna.read", { ...budget, selection }));
   assert.deepEqual(readCompact.judgments.map(j => j.id), [selection.judgment_id]);
@@ -822,8 +838,8 @@ test("operator credentials stay attached to each asset in a multi-asset binding"
     assert.equal(catalogs.status, "catalog_all");
     assert.deepEqual(catalogs.assets.map(asset => asset.asset_id), ["asset:bytes", "asset:teaching"]);
     for (const asset of catalogs.assets) {
-      const identity = asset.catalog.fingerprint.asset;
-      const selection = { asset_id: identity.asset_id, asset_version: identity.asset_version, judgment_id: asset.catalog.content.catalog[0].judgment_id };
+      const identity = asset.catalog.asset;
+      const selection = { asset_id: identity.asset_id, asset_version: identity.asset_version, judgment_id: asset.catalog.catalog[0].judgment_id };
       const response = compactViewResult(await session.call("kdna.read", { ...budget, selection }));
       assert.equal(response.judgments[0].id, selection.judgment_id);
       for (const { passFile, passphrase } of materials) {
@@ -897,15 +913,25 @@ test("kdna.catalog supports omitted budget_bytes and budgets default body view a
   assert.ok(fullBytes > 200000, `expected raw catalog > 200000 bytes, got ${fullBytes}`);
   assert.equal(fullEnvelope.content.catalog.length, 180);
 
-  // 1. Omitted budget_bytes succeeds in default body presentation
-  const bodyOmittedResp = await s.call("kdna.catalog", {});
+  // 1. Omitted budget_bytes succeeds in default compact presentation (and explicit body presentation)
+  const compactOmittedResp = await s.call("kdna.catalog", {});
+  const compactOmitted = compactCatalogView(compactOmittedResp);
+  const compactBytes = Buffer.byteLength(compactOmittedResp.result.content[0].text, "utf8");
+  assert.equal(compactOmitted.catalog.length, 180);
+  assert.ok(compactBytes < 200000, `expected projected compact < 200000 bytes, got ${compactBytes}`);
+
+  const bodyOmittedResp = await s.call("kdna.catalog", { presentation: "body" });
   const bodyOmitted = bodyView(bodyOmittedResp);
   const bodyBytes = Buffer.byteLength(bodyOmittedResp.result.content[0].text, "utf8");
   assert.equal(bodyOmitted.content.catalog.length, 180);
   assert.ok(bodyBytes < 200000, `expected projected body < 200000 bytes, got ${bodyBytes}`);
 
-  // 2. Explicit budget_bytes: 200000 succeeds in default body presentation even though raw > 200000
-  const body200kResp = await s.call("kdna.catalog", { budget_bytes: 200000 });
+  // 2. Explicit budget_bytes: 200000 succeeds in default compact & explicit body presentation even though raw > 200000
+  const compact200kResp = await s.call("kdna.catalog", { budget_bytes: 200000 });
+  const compact200k = compactCatalogView(compact200kResp);
+  assert.deepEqual(compact200k.catalog, compactOmitted.catalog);
+  assert.equal(compact200k.snapshot_id, compactOmitted.snapshot_id);
+  const body200kResp = await s.call("kdna.catalog", { budget_bytes: 200000, presentation: "body" });
   const body200k = bodyView(body200kResp);
   assert.deepEqual(body200k.content, bodyOmitted.content);
   assert.equal(body200k.fingerprint.snapshot_id, bodyOmitted.fingerprint.snapshot_id);
@@ -970,14 +996,20 @@ test("repeatable --asset explicit allowlist supports kdna.catalog_all, asset_id-
     assert.equal((await s.call("kdna.catalog_all", badArgs)).error.code, -32602);
   }
 
-  // 4. kdna.catalog_all returns both catalogs in default body presentation and matches CLI references
-  const allBodyResp = await s.call("kdna.catalog_all", {});
-  assert.notEqual(allBodyResp.result.isError, true, JSON.stringify(allBodyResp));
-  const allBody = decoded(allBodyResp);
-  assert.equal(allBody.status, "catalog_all");
-  assert.equal(allBody.bound_asset_count, 2);
-  assert.equal(allBody.action_authorized, false);
-  assert.deepEqual(allBody.assets.map(a => a.asset_id), ["asset:bytes", "asset:teaching"]);
+  // 4. kdna.catalog_all returns both catalogs in default compact presentation (and explicit body matches CLI references)
+  const allCompactResp = await s.call("kdna.catalog_all", {});
+  assert.notEqual(allCompactResp.result.isError, true, JSON.stringify(allCompactResp));
+  const allCompact = decoded(allCompactResp);
+  assert.equal(allCompact.status, "catalog_all");
+  assert.equal(allCompact.presentation, "compact");
+  assert.equal(allCompact.bound_asset_count, 2);
+  assert.equal(allCompact.action_authorized, false);
+  assert.deepEqual(allCompact.assets.map(a => a.asset_id), ["asset:bytes", "asset:teaching"]);
+  assert.equal(allCompact.assets[0].catalog.compact, "kdna.read.compact/1.2.0");
+  assert.equal(allCompact.assets[1].catalog.compact, "kdna.read.compact/1.2.0");
+  assert.deepEqual(allCompact.assets[0].catalog.catalog.map(c => c.judgment_id), bodyReference("graph-cross.kdna").content.catalog.map(c => c.judgment_id));
+  assert.deepEqual(allCompact.assets[1].catalog.catalog.map(c => c.judgment_id), bodyReference("graph-asset.kdna").content.catalog.map(c => c.judgment_id));
+  const allBody = decoded(await s.call("kdna.catalog_all", { presentation: "body" }));
   assert.deepEqual(allBody.assets[0].catalog.content, bodyReference("graph-cross.kdna").content);
   assert.deepEqual(allBody.assets[1].catalog.content, bodyReference("graph-asset.kdna").content);
 
@@ -988,8 +1020,10 @@ test("repeatable --asset explicit allowlist supports kdna.catalog_all, asset_id-
   assert.equal(decoded(smallAll).assets, undefined);
 
   // 6. kdna.catalog with explicit asset_id routes strictly to that asset; unknown asset_id fails closed
-  const catB = bodyView(await s.call("kdna.catalog", { asset_id: "asset:teaching" }));
-  assert.deepEqual(catB.content, bodyReference("graph-asset.kdna").content);
+  const catB = compactCatalogView(await s.call("kdna.catalog", { asset_id: "asset:teaching" }));
+  assert.deepEqual(catB.catalog.map(c => c.judgment_id), bodyReference("graph-asset.kdna").content.catalog.map(c => c.judgment_id));
+  const catBBody = bodyView(await s.call("kdna.catalog", { asset_id: "asset:teaching", presentation: "body" }));
+  assert.deepEqual(catBBody.content, bodyReference("graph-asset.kdna").content);
   const catUnknown = await s.call("kdna.catalog", { asset_id: "asset:not-bound" });
   assert.equal(catUnknown.result.isError, true);
   assert.equal(decoded(catUnknown).code, "MCP_ASSET_NOT_BOUND");
@@ -1005,8 +1039,8 @@ test("repeatable --asset explicit allowlist supports kdna.catalog_all, asset_id-
   assert.equal(inspectB.asset.asset_id, "asset:teaching");
 
   // 8. asset_id-routed kdna.read preserves independent per-asset snapshots and exact CLI parity (including parallel multi-asset reads)
-  const selA = { asset_id: "asset:bytes", asset_version: "1.0.0", judgment_ids: [allBody.assets[0].catalog.content.catalog[0].judgment_id] };
-  const selB = { asset_id: "asset:teaching", asset_version: "1.0.0", judgment_ids: [allBody.assets[1].catalog.content.catalog[0].judgment_id] };
+  const selA = { asset_id: "asset:bytes", asset_version: "1.0.0", judgment_ids: [allCompact.assets[0].catalog.catalog[0].judgment_id] };
+  const selB = { asset_id: "asset:teaching", asset_version: "1.0.0", judgment_ids: [allCompact.assets[1].catalog.catalog[0].judgment_id] };
   const [readAFullResp, readBFullResp, ovAResp, inspBParallelResp] = await Promise.all([
     s.call("kdna.read", { ...budget, selection: selA, presentation: "full" }),
     s.call("kdna.read", { ...budget, selection: selB, presentation: "full" }),
@@ -1017,8 +1051,8 @@ test("repeatable --asset explicit allowlist supports kdna.catalog_all, asset_id-
   const readBFull = ready(readBFullResp);
   assert.equal(decoded(ovAResp).asset.asset_id, "asset:bytes");
   assert.equal(decoded(inspBParallelResp).asset.asset_id, "asset:teaching");
-  assert.equal(readAFull.snapshot_id, allBody.assets[0].catalog.fingerprint.snapshot_id);
-  assert.equal(readBFull.snapshot_id, allBody.assets[1].catalog.fingerprint.snapshot_id);
+  assert.equal(readAFull.snapshot_id, allCompact.assets[0].catalog.snapshot_id);
+  assert.equal(readBFull.snapshot_id, allCompact.assets[1].catalog.snapshot_id);
   assert.notEqual(readAFull.snapshot_id, readBFull.snapshot_id);
   const pidA = Number(readAFull.receipt.host_epoch.split(":")[1]);
   const pidB = Number(readBFull.receipt.host_epoch.split(":")[1]);
@@ -1245,8 +1279,11 @@ test("MCP resources list, read, subscribe, unsubscribe, and ambiguity boundaries
   const catRes = await single.rpc("resources/read", { uri: "kdna://asset/asset:bytes/catalog" });
   assert.equal(catRes.error, undefined, JSON.stringify(catRes));
   const catPayload = JSON.parse(catRes.result.contents[0].text);
+  assert.equal(catPayload.compact, "kdna.read.compact/1.2.0");
   assert.equal(catPayload.view_contract, "kdna.read.model-view/0.2.0");
-  assert.deepEqual(catPayload.content, bodyReference("graph-cross.kdna").content);
+  assert.equal(catPayload.status, "catalog_only");
+  assert.ok(catPayload.catalog_routing_summary);
+  assert.deepEqual(catPayload.catalog.map(c => c.judgment_id), bodyReference("graph-cross.kdna").content.catalog.map(c => c.judgment_id));
 
   // Unknown/malformed URIs fail closed
   assert.equal((await single.rpc("resources/read", { uri: "kdna://asset/asset:missing/overview" })).error?.code, -32002);
@@ -1319,8 +1356,8 @@ test("kdna activate hot-refresh rotates snapshot generation, emits resource noti
   const statusBefore = decoded(await s.call("kdna.binding-status"));
   assert.equal(statusBefore.bound_assets[0].generation, 1);
 
-  const cat1 = bodyView(await s.call("kdna.catalog", budget));
-  const jid0 = cat1.content.catalog[0].judgment_id;
+  const cat1 = compactCatalogView(await s.call("kdna.catalog", budget));
+  const jid0 = cat1.catalog[0].judgment_id;
   const sel1 = { asset_id: "asset:bytes", asset_version: "1.0.0", judgment_id: jid0 };
   const full1 = ready(await s.call("kdna.read", { ...budget, selection: sel1, presentation: "full" }));
   const task1 = decoded(await s.call("kdna.read", { ...budget, selection: sel1, presentation: "task", view_budget_bytes: 1000000 }));
@@ -1358,10 +1395,10 @@ test("kdna activate hot-refresh rotates snapshot generation, emits resource noti
   // Read updated overview via resources/read and kdna.catalog
   const ovAfter = JSON.parse((await s.rpc("resources/read", { uri: "kdna://asset/asset:bytes/overview" })).result.contents[0].text);
   assert.equal(ovAfter.asset.asset_version, "1.0.1");
-  const cat2 = bodyView(await s.call("kdna.catalog", budget));
-  assert.equal(cat2.fingerprint.asset.asset_version, "1.0.1");
-  assert.notEqual(cat2.fingerprint.snapshot_id, cat1.fingerprint.snapshot_id);
-  assert.match(cat2.content.catalog[0].focus, /Updated focus after explicit kdna activate switch/);
+  const cat2 = compactCatalogView(await s.call("kdna.catalog", budget));
+  assert.equal(cat2.asset.asset_version, "1.0.1");
+  assert.notEqual(cat2.snapshot_id, cat1.snapshot_id);
+  assert.match(cat2.catalog[0].focus, /Updated focus after explicit kdna activate switch/);
 
   // Prior-generation handles and audits MUST NOT cross generations
   assert.equal(decoded(await s.call("kdna.audit", { ...budget, audit_ref: oldAuditRef })).code, "MCP_REFERENCE_UNAVAILABLE");
@@ -1470,8 +1507,8 @@ test("kdna.propose builds and validates kdna.proposal/1.0.0 non-destructively an
     proposals: [{ target_judgment_id: "j:0", proposed_action: "update", rationale: "Bypass attempt" }],
   }), false);
 
-  const cat = bodyView(await sNoDir.call("kdna.catalog", budget));
-  const jid = cat.content.catalog[0].judgment_id;
+  const cat = compactCatalogView(await sNoDir.call("kdna.catalog", budget));
+  const jid = cat.catalog[0].judgment_id;
   const propResp = await sNoDir.call("kdna.propose", {
     asset_id: "asset:bytes",
     summary: "Propose qualification boundary for edge case",
@@ -1605,7 +1642,7 @@ test("concurrent reads and kdna.diff survive kdna activate hot-refresh without M
   // Prime slot 0 & slot 1 and capture generation-1 task audit_ref & handle_ref
   const catAll1 = decoded(await s.call("kdna.catalog_all", {}));
   assert.equal(catAll1.status, "catalog_all");
-  const jid0 = catAll1.assets[0].catalog.content.catalog[0].judgment_id;
+  const jid0 = catAll1.assets[0].catalog.catalog[0].judgment_id;
   const selGen1 = { asset_id: "asset:bytes", asset_version: "1.0.0", judgment_id: jid0 };
   const task1 = decoded(await s.call("kdna.read", { ...budget, selection: selGen1, presentation: "task", view_budget_bytes: 1000000 }));
   assert.equal(task1.status, "ready");
@@ -1661,9 +1698,9 @@ test("concurrent reads and kdna.diff survive kdna activate hot-refresh without M
   assert.equal(statusAfter.bound_assets[0].generation, 2);
 
   // Generation 2 identity and content must be uncontaminated (version 1.0.1, NOT overwritten back to 1.0.0)
-  const catGen2 = bodyView(await s.call("kdna.catalog", { ...budget, asset_id: "asset:bytes" }));
-  assert.equal(catGen2.fingerprint.asset.asset_version, "1.0.1");
-  assert.match(catGen2.content.catalog[0].focus, /Hot-refreshed focus under concurrent read stress/);
+  const catGen2 = compactCatalogView(await s.call("kdna.catalog", { ...budget, asset_id: "asset:bytes" }));
+  assert.equal(catGen2.asset.asset_version, "1.0.1");
+  assert.match(catGen2.catalog[0].focus, /Hot-refreshed focus under concurrent read stress/);
   const ovGen2 = decoded(await s.call("kdna.overview", { asset_id: "asset:bytes" }));
   assert.equal(ovGen2.asset.asset_version, "1.0.1");
 
@@ -1682,17 +1719,19 @@ test("default model-facing reads and initialize instructions emit standardized 1
   assert.ok((initRes.result?.instructions ?? "").includes(EXPECTED_HEADER));
   s.notify("notifications/initialized");
 
-  const catalog = bodyView(await s.call("kdna.catalog", budget));
+  const catalog = compactCatalogView(await s.call("kdna.catalog", budget));
   assert.equal(catalog.precedence_notice, EXPECTED_HEADER);
-  assert.deepEqual(catalog.content, bodyReference("graph-cross.kdna").content);
+  const catalogBody = bodyView(await s.call("kdna.catalog", { ...budget, presentation: "body" }));
+  assert.equal(catalogBody.precedence_notice, EXPECTED_HEADER);
+  assert.deepEqual(catalogBody.content, bodyReference("graph-cross.kdna").content);
 
   const ov = decoded(await s.call("kdna.overview", {}));
   assert.equal(ov.precedence_notice, EXPECTED_HEADER);
 
   const selection = {
-    asset_id: catalog.fingerprint.asset.asset_id,
-    asset_version: catalog.fingerprint.asset.asset_version,
-    judgment_id: catalog.content.catalog[0].judgment_id,
+    asset_id: catalog.asset.asset_id,
+    asset_version: catalog.asset.asset_version,
+    judgment_id: catalog.catalog[0].judgment_id,
   };
   const readCompact = compactViewResult(await s.call("kdna.read", { ...budget, selection }));
   assert.equal(readCompact.precedence_notice, EXPECTED_HEADER);

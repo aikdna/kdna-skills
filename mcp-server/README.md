@@ -35,7 +35,7 @@ substantive choices are resolved by the Host before startup. The server cannot
 attest human identity, local-only model processing or another Host's entitlement.
 
 Each operator-supplied `--asset` path (1 to 16 explicit absolute
-non-traversal `.kdna` files, up to 64 MiB each; zero directory scanning) is
+non-traversal `.kdna` files, up to 16 MiB each; zero directory scanning) is
 safely resolved via `fs.realpathSync` (supporting macOS `/var/folders` aliases,
 POSIX symlinks, Windows Junctions, and drive-letter normalization), verified to
 target a regular `.kdna` file, opened read-only with `O_NOFOLLOW` and `dev`/`ino`
@@ -122,7 +122,7 @@ This adds no permitted tool argument or method parameter beyond request-level `_
 
 | Core Tool | Arguments | Result |
 | --- | --- | --- |
-| `kdna.catalog` | optional `asset_id`, optional `artifact_digest`, optional `view` (`"catalog"` \| `"overview"`, default `"catalog"`), optional `budget_bytes` (default 1000000), optional `budget_strategy`, optional `presentation` (`"compact"` \| `"body"` \| `"full"` \| `"raw"` \| `"task"`), optional `view_budget_bytes` | Lists catalog or overview of bound asset(s): omitting `asset_id` on a 1-asset binding returns that asset; omitting `asset_id` on a >1-asset binding returns all explicitly operator-bound assets (`catalog_all` or `overview_all`, zero directory scanning) |
+| `kdna.catalog` | optional `asset_id`, optional `artifact_digest`, optional `view` (`"catalog"` \| `"overview"`, default `"catalog"`), optional `budget_bytes` (default 1000000), optional `budget_strategy`, optional `presentation` (`"compact"` default \| `"body"` \| `"full"` \| `"raw"` \| `"task"`), optional `view_budget_bytes` | Lists catalog (compact by default with routing cues `when`, `section`, sparse brake flags, and `catalog_routing_summary`) or overview of bound asset(s): omitting `asset_id` on a 1-asset binding returns that asset; omitting `asset_id` on a >1-asset binding returns all explicitly operator-bound assets (`catalog_all` or `overview_all`, zero directory scanning) |
 | `kdna.read` | `judgment_ids` (1..64 unique IDs; auto-defaults `asset_id`, `asset_version`, and `budget_bytes` on a 1-asset binding), `judgment_id`, bounded `all: true` (single-turn read strictly capped at `<= 25` judgments AND `<= 32,768` UTF-8 bytes; fails closed with `KDNA_READ_ALL_TOO_LARGE` when exceeded), `expand_handle` (session `retained-handle:<uuid>`, task `handle:<uuid>`, or direct `"<kind>:<id>"`), OR legacy `selection`; optional `asset_id`, `asset_version`, `artifact_digest`, `budget_bytes` (default 1000000), `budget_strategy`, `presentation` (`"compact"` default \| `"body"` \| `"full"` \| `"raw"` \| `"task"`), `view_budget_bytes` | Exact selection (or bounded `all: true`) with mandatory closure in compact view by default (`kdna.read.compact/1.2.0`, `-75–85%` vs uncompacted body/full), or target-scoped expansion of an issued handle through the owning CLI session |
 | `kdna.diff` | `base_asset_id` / `target_asset_id` (or `base_artifact_digest` / `target_artifact_digest`, `base_slot_index` / `target_slot_index`; omitted on 2-asset binding compares slot 0 vs 1), optional `format` (`"json"` / `"human"`), optional `verbose` | Read-only structural comparison (`kdna.diff/1` or human diff) of two operator-bound assets via official CLI `diff` |
 | `kdna.propose` | `proposals` or `attribution` (plus optional `asset_id`, `artifact_digest`, `target_version`, `summary`, `rationale`, `trace_id`; `auto_apply_allowed` locked to `false`) | Builds and validates a non-destructive `kdna.proposal/1.0.0` artifact (`human_only`, never modifies `.kdna`). Writes `.proposal.json` only if `--proposal-out-dir` was set at startup; otherwise returns `written_path: null` |
@@ -153,11 +153,11 @@ Every operator-bound `--asset` is also exposed as read-only JSON MCP resources v
 When an operator-bound file is replaced atomically on disk (for example via `kdna activate`), both the background stat watcher and pre-call/`kdna.reload` checks stage and admit the replacement, bump `generation`, clear prior-generation handles/audits (`MCP_REFERENCE_UNAVAILABLE` / `READ_HANDLE_STALE`), and emit `notifications/resources/updated` (for subscribed URIs) plus `notifications/resources/list_changed`.
 
 For catalog/read/expand, `presentation` is `"compact"`, `"body"`, `"full"`, `"raw"`, or `"task"`.
-Omission defaults to `"compact"` (`kdna.read.compact/1.2.0`) on `kdna.read` and `"body"` on `kdna.catalog`/`kdna.catalog_all`/`kdna.expand` whenever the installed Read package provides those projections (the fixed combination below always does); on an installation without them, omission keeps `"full"` and explicit `"compact"`/`"body"` requests are refused with `MCP_MODEL_VIEW_UNAVAILABLE`. `"raw"` is an explicit alias of `"full"` returning the complete uncompacted official envelope. Task presentation requires `view_budget_bytes`; other presentations reject that additional field.
+Omission defaults to `"compact"` (`kdna.read.compact/1.2.0`) on `kdna.read`, `kdna.catalog`, `kdna.catalog_all`, and `resources/read .../catalog` (emitting routing cues `when`, `section`, sparse brake flags, and `catalog_routing_summary` on catalogs), and `"body"` on full-handle `kdna.expand`, whenever the installed Read package provides those projections (the fixed combination below always does); on an installation without them, omission keeps `"full"` and explicit `"compact"`/`"body"` requests are refused with `MCP_MODEL_VIEW_UNAVAILABLE`. `"raw"` is an explicit alias of `"full"` returning the complete uncompacted official envelope. Task presentation requires `view_budget_bytes`; other presentations reject that additional field.
 These presentation options are not accepted by binding-status, inspect, audit,
 or cancel, and `kdna.audit` always returns the exact full result it stored.
 
-`kdna.binding-status` reports `presentation_default`, `read_presentation_default`, `body_view_contract`,
+`kdna.binding-status` reports `presentation_default`, `catalog_presentation_default`, `read_presentation_default`, `body_view_contract`,
 `compact_view_contract`, and `overview_view_contract` so a consumer can detect
 the installed projections instead of assuming them.
 
@@ -284,7 +284,7 @@ official process's snapshot. Keep the first complete catalog for later selection
 Inspection uses a separate real CLI inspect child and does not assert read,
 writer, confirmation or action states from technical validity.
 
-Each read has a 30-second local timeout, CLI output is bounded to 8 MiB and
+Each read has a 30-second local timeout, CLI output is bounded to 25 MiB and
 stderr to 64 KiB. Cancellation, a matching notifications/cancelled requestId,
 closed output or a failed session terminates the affected child; normal EOF
 waits for already accepted work and closes stdin. Termination has a bounded

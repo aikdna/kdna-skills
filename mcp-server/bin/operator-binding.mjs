@@ -6,6 +6,7 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
 export const MAX_BOUND_ASSETS = 16;
+export const MAX_BOUND_ASSET_BYTES = 16 * 1024 * 1024;
 
 const defaultPackageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PASSWORD_SOURCE_FLAGS = new Set([
@@ -225,7 +226,7 @@ function readBoundedRegularAsset(selectedPath, { rejectDirectSymlink = false } =
   let descriptor;
   try {
     const before = fs.lstatSync(canonicalPath);
-    if (!before.isFile() || before.isSymbolicLink() || before.size > 64 * 1024 * 1024 || !sameCanonicalPath(fs.realpathSync(canonicalPath), canonicalPath)) {
+    if (!before.isFile() || before.isSymbolicLink() || before.size > MAX_BOUND_ASSET_BYTES || !sameCanonicalPath(fs.realpathSync(canonicalPath), canonicalPath)) {
       throw invalid();
     }
     descriptor = fs.openSync(canonicalPath, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0));
@@ -488,7 +489,7 @@ export function bindOperatorInput(argv, { passwordSources = null } = {}) {
             }
             canonicalPath = resolvePinnedRegularFile(this.sourcePath, { expectedExt: ".kdna", onError: invalid });
             curStat = fs.lstatSync(canonicalPath);
-            if (!curStat.isFile() || curStat.isSymbolicLink() || curStat.size > 64 * 1024 * 1024 || !sameCanonicalPath(fs.realpathSync(canonicalPath), canonicalPath)) {
+            if (!curStat.isFile() || curStat.isSymbolicLink() || curStat.size > MAX_BOUND_ASSET_BYTES || !sameCanonicalPath(fs.realpathSync(canonicalPath), canonicalPath)) {
               return { status: "unavailable" };
             }
           } catch {

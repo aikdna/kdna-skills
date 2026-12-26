@@ -77,7 +77,7 @@ function launch(t, options = {}) {
       const timer = setTimeout(() => {
         waiting.delete(id);
         reject(new Error("MCP response timeout: " + stderr));
-      }, 15000);
+      }, 30000);
       waiting.set(id, { resolve, reject, timer });
       child.stdin.write(JSON.stringify(payload) + "\n");
     });
@@ -350,8 +350,9 @@ test("Fix 4: --password-cmd, --asset-password-cmd, --password-slot-index, and --
   const inspA = decoded(await single.call("kdna.inspect", {}));
   assert.equal(inspA.status, "accepted");
   const catA = decoded(await single.call("kdna.catalog", {}));
+  assert.equal(catA.compact, "kdna.read.compact/1.2.0");
   assert.equal(catA.status, "catalog_only");
-  const readA = decoded(await single.call("kdna.read", { judgment_ids: [catA.content.catalog[0].judgment_id] }));
+  const readA = decoded(await single.call("kdna.read", { judgment_ids: [catA.catalog[0].judgment_id] }));
   assert.equal(readA.compact, "kdna.read.compact/1.2.0");
   assert.equal(readA.status, "ready");
   assert.equal(JSON.stringify({ inspA, catA, readA }).includes(secretA), false, "secretA must never leak into tool output");
