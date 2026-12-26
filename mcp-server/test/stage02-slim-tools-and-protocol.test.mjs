@@ -183,11 +183,12 @@ test("(b) backward-compatible tools/call dispatches all legacy tool names while 
   // Legacy catalog_all
   const catAll = decoded(await s.call("kdna.catalog_all", {}));
   assert.equal(catAll.status, "catalog_all");
+  assert.equal(catAll.presentation, "compact");
   assert.equal(catAll.bound_asset_count, 2);
 
   // Legacy task read + kdna.audit + kdna.expand
   const firstEntry = catAll.assets[0];
-  const jid = firstEntry.catalog.content.catalog[0].judgment_id;
+  const jid = firstEntry.catalog.catalog[0].judgment_id;
   const taskRead = decoded(await s.call("kdna.read", {
     budget_bytes: 1000000,
     presentation: "task",
@@ -237,10 +238,16 @@ test("(c) core kdna.catalog (single/multi/overview) and kdna.read auto-defaults 
   const single = launch(t, { fixture: "graph-dedup-support.kdna" });
   await single.initialize("2026-07-28");
 
-  const catBody = decoded(await single.call("kdna.catalog", {}));
-  assert.equal(catBody.view, "body");
-  assert.equal(catBody.status, "catalog_only");
-  const jid = catBody.content.catalog[0].judgment_id;
+  const catCompact = decoded(await single.call("kdna.catalog", {}));
+  assert.equal(catCompact.compact, "kdna.read.compact/1.2.0");
+  assert.equal(catCompact.view, "body");
+  assert.equal(catCompact.status, "catalog_only");
+  const jid = catCompact.catalog[0].judgment_id;
+
+  const catBodyExplicit = decoded(await single.call("kdna.catalog", { presentation: "body" }));
+  assert.equal(catBodyExplicit.view, "body");
+  assert.equal(catBodyExplicit.status, "catalog_only");
+  assert.equal(catBodyExplicit.content.catalog[0].judgment_id, jid);
 
   const ovSingle = decoded(await single.call("kdna.catalog", { view: "overview" }));
   assert.equal(ovSingle.overview, "kdna.read.overview/1.0.0");
@@ -326,7 +333,7 @@ test("(c) core kdna.catalog (single/multi/overview) and kdna.read auto-defaults 
   assert.equal(multiReadNoSelector.result.isError, true);
   assert.equal(decoded(multiReadNoSelector).code, "MCP_ASSET_SELECTION_REQUIRED");
 
-  const teachingJid = multiCat.assets[1].catalog.content.catalog[0].judgment_id;
+  const teachingJid = multiCat.assets[1].catalog.catalog[0].judgment_id;
   const multiReadRouted = decoded(await multi.call("kdna.read", {
     asset_id: "asset:teaching",
     judgment_ids: [teachingJid],
@@ -424,8 +431,9 @@ test("(d) protocol version negotiation (2026-07-28, 2025-*, 2024-11-05, unknown)
     // tools/call (kdna.catalog + auto-defaulted kdna.read) statelessly
     const catRes = await s.call("kdna.catalog", {}, { _meta: meta2026 });
     const cat = decoded(catRes);
+    assert.equal(cat.compact, "kdna.read.compact/1.2.0");
     assert.equal(cat.status, "catalog_only");
-    const jid = cat.content.catalog[0].judgment_id;
+    const jid = cat.catalog[0].judgment_id;
 
     const readRes = await s.call("kdna.read", { judgment_ids: [jid] }, { _meta: meta2026 });
     const readCompact = decoded(readRes);

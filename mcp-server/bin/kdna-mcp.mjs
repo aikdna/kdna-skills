@@ -141,7 +141,7 @@ function selectionIds(selection) {
 const tools = [
   {
     name: "kdna.catalog",
-    description: "List catalog or overview of bound .kdna asset(s); budget_bytes is optional. Omit asset_id to list all.",
+    description: "List catalog (compact by default) or overview of bound .kdna asset(s); budget_bytes is optional. Omit asset_id to list all.",
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -337,6 +337,7 @@ if (binding) {
   const cliSidecars = loadCliSidecars();
   const defaultPresentation = modelView ? "body" : "full";
   const defaultReadPresentation = modelView && compactView ? "compact" : defaultPresentation;
+  const defaultCatalogPresentation = modelView && compactView ? "compact" : defaultPresentation;
   const subscribedResources = new Map();
   const refreshAbortController = new AbortController();
   let refreshPromise = null;
@@ -1264,7 +1265,13 @@ if (binding) {
           return;
         }
         const budgetStrategy = args.budget_strategy ?? "strict";
-        const selectedPresentation = args.presentation ?? (name === "kdna.read" ? defaultReadPresentation : defaultPresentation);
+        const selectedPresentation = args.presentation ?? (
+          name === "kdna.read"
+            ? defaultReadPresentation
+            : (name === "kdna.catalog" || name === "kdna.catalog_all")
+              ? defaultCatalogPresentation
+              : defaultPresentation
+        );
         if (!["kdna.overview", "kdna.overview_all"].includes(name) && budgetStrategy === "degrade") {
           if (!["compact", "body"].includes(selectedPresentation)) {
             throw new AdapterError("MCP_BUDGET_STRATEGY_UNSUPPORTED", "budget_strategy:\"degrade\" is only supported with presentation:\"compact\" or \"body\".");
@@ -1428,6 +1435,7 @@ if (binding) {
                 bodyCopy = presentSlot(slot, value, args, "compact");
                 presented = withRealityPrecedenceHeader(compactView.compactReadResult(bodyCopy, {
                   includeHandles: true,
+                  includeCatalogSection: true,
                   envelope: value.envelope,
                 }));
               } else {
@@ -1471,6 +1479,7 @@ if (binding) {
                         maxBytes: perSlotCap,
                         budgetStrategy: "degrade",
                         includeHandles: false,
+                        includeCatalogSection: true,
                         envelope: rawEnvelopes[i],
                       });
                     }
@@ -1670,7 +1679,7 @@ if (binding) {
               mode: "catalog",
               selection: null,
               handle: null,
-            }, operation.controller.signal);
+            }, operation.controller.signal, { hydrateCatalogHints: false });
             if (operation.cancelled) throw cancelledError();
             observeSlotResult(slot, opGeneration, catalogValue, { observeViews: true });
             const catalogOk = catalogValue.channel === "read_envelope" && ["ready", "catalog_only"].includes(catalogValue.envelope.status);
@@ -1769,6 +1778,7 @@ if (binding) {
                 maxBytes: compactBudget,
                 budgetStrategy: budgetStrategy === "degrade" ? "degrade" : "reject",
                 includeHandles: name !== "kdna.expand",
+                ...(name === "kdna.catalog" ? { includeCatalogSection: true } : {}),
                 ...(handle?.target?.kind && handle?.target?.id ? { target: handle.target } : {}),
                 envelope: value.envelope,
               }));
@@ -1795,6 +1805,7 @@ if (binding) {
                   maxBytes: compactBudget,
                   budgetStrategy: "degrade",
                   includeHandles: name !== "kdna.expand",
+                  ...(name === "kdna.catalog" ? { includeCatalogSection: true } : {}),
                   ...(handle?.target?.kind && handle?.target?.id ? { target: handle.target } : {}),
                   envelope: value.envelope,
                 }));
@@ -1897,7 +1908,17 @@ if (binding) {
           if (value?.channel !== "read_envelope" || value.envelope?.status !== "catalog_only") {
             return { errorMessage: value?.message ?? value?.code ?? value?.reason ?? "Resource catalog unavailable." };
           }
-          return { projected: presentSlot(slot, value, {}) };
+          const bodyCopy = presentSlot(slot, value, {}, defaultCatalogPresentation);
+          if (defaultCatalogPresentation === "compact" && compactView) {
+            return {
+              projected: withRealityPrecedenceHeader(compactView.compactReadResult(bodyCopy, {
+                includeHandles: true,
+                includeCatalogSection: true,
+                envelope: value.envelope,
+              })),
+            };
+          }
+          return { projected: bodyCopy };
         });
         if (catalogRes.errorMessage) {
           await error(id, -32002, catalogRes.errorMessage);
@@ -2016,6 +2037,7 @@ if (binding) {
         proposal_output_configured: Boolean(binding.proposalOutDir),
         read_permission: binding.state === "bound" ? "operator_granted_for_this_process" : "not_granted",
         presentation_default: defaultPresentation,
+        catalog_presentation_default: defaultCatalogPresentation,
         read_presentation_default: defaultReadPresentation,
         body_view_contract: modelView?.MODEL_VIEW_CONTRACT ?? null,
         compact_view_contract: compactView?.COMPACT_READ_CONTRACT ?? null,

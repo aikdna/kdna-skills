@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
@@ -168,7 +169,239 @@ export function resolveNativeRuntime(mcpRoot = root) {
 export const resolvedRuntime = resolveNativeRuntime(root);
 export const packageInfo = resolvedRuntime.packageInfo;
 export const publicBinding = resolvedRuntime.publicBinding;
+export const MAX_CLI_STDOUT_BYTES = 25 * 1024 * 1024;
 const cliEntry = resolvedRuntime.cliEntry;
+
+function loadReadWeakMapHelpers() {
+  try {
+    const readRequire = createRequire(resolvedRuntime.read.pkgPath);
+    const util = readRequire("./src/util.js");
+    if (
+      typeof util.setCatalogRoutingHints === "function" &&
+      typeof util.setCatalogOrientation === "function"
+    ) {
+      return {
+        setCatalogRoutingHints: util.setCatalogRoutingHints,
+        setCatalogOrientation: util.setCatalogOrientation,
+        setAssetOverviewMetadata: typeof util.setAssetOverviewMetadata === "function"
+          ? util.setAssetOverviewMetadata
+          : null,
+        extractCatalogRoutingHints: typeof util.extractCatalogRoutingHints === "function"
+          ? util.extractCatalogRoutingHints
+          : null,
+        extractAssetOrientationFields: typeof util.extractAssetOrientationFields === "function"
+          ? util.extractAssetOrientationFields
+          : null,
+        extractAssetOverviewMetadata: typeof util.extractAssetOverviewMetadata === "function"
+          ? util.extractAssetOverviewMetadata
+          : null,
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+const readWeakMaps = loadReadWeakMapHelpers();
+
+export function extractSidecarFromSessionPayloads({ overviewPayload = null, exactEnvelope = null, catalogEnvelope = null } = {}, util = readWeakMaps) {
+  if (!util || typeof util.extractCatalogRoutingHints !== "function") return null;
+
+  const orientation = {};
+  if (overviewPayload && typeof overviewPayload === "object" && !Array.isArray(overviewPayload)) {
+    if (overviewPayload.asset && typeof overviewPayload.asset === "object" && !Array.isArray(overviewPayload.asset)) {
+      for (const key of ORIENTATION_ASSET_KEYS) {
+        if (overviewPayload.asset[key] !== undefined && overviewPayload.asset[key] !== null) {
+          orientation[key] = structuredClone(overviewPayload.asset[key]);
+        }
+      }
+    }
+    if (Array.isArray(overviewPayload.value_order) && overviewPayload.value_order.length > 0) {
+      const order = overviewPayload.value_order.filter(nonEmptyText);
+      if (order.length > 0) orientation.value_order = order;
+    }
+  }
+
+  let overviewMeta = null;
+  if (overviewPayload && typeof overviewPayload === "object" && !Array.isArray(overviewPayload)) {
+    const meta = {};
+    if (Object.keys(orientation).length > 0) meta.orientation = orientation;
+    for (const key of [
+      "highest_question",
+      "sections",
+      "worldview",
+      "value_order",
+      "boundaries",
+      "misuse",
+      "conflicts",
+      "revisions",
+      "shared_declarations",
+      "sources",
+      "examples",
+    ]) {
+      if (overviewPayload[key] !== undefined && overviewPayload[key] !== null) {
+        meta[key] = structuredClone(overviewPayload[key]);
+      }
+    }
+    if (Object.keys(meta).length > 0) overviewMeta = Object.freeze(meta);
+  }
+
+  let routingHints = null;
+  const exactContent = exactEnvelope?.content;
+  if (exactContent && typeof exactContent === "object" && !Array.isArray(exactContent)) {
+    const nodeMap = new Map();
+    const rawPool = [
+      ...(Array.isArray(exactContent.declarations) ? exactContent.declarations : []),
+      ...(Array.isArray(exactContent.closure) ? exactContent.closure : []),
+    ];
+    for (const node of rawPool) {
+      if (!node || typeof node !== "object") continue;
+      const key = typeof node.id === "string" && node.id.length > 0 ? node.id : Symbol();
+      if (!nodeMap.has(key)) nodeMap.set(key, node);
+    }
+    const nodes = [...nodeMap.values()];
+    const assetDecl = nodes.find(n => n?.role === "asset_declaration") ?? null;
+    const relationships = Array.isArray(exactContent.relationships) ? exactContent.relationships : [];
+    const catalogRows = Array.isArray(catalogEnvelope?.content?.catalog)
+      ? catalogEnvelope.content.catalog
+      : (Array.isArray(exactContent.catalog) ? exactContent.catalog : []);
+    const sections = Array.isArray(overviewPayload?.sections) ? overviewPayload.sections : undefined;
+    const extractedHints = util.extractCatalogRoutingHints({
+      ir: { nodes, relationships, catalog: catalogRows },
+      assetDecl,
+      relationships,
+      ...(sections ? { sections } : {}),
+      catalog: catalogRows,
+    });
+    if (Object.keys(extractedHints).length > 0) routingHints = Object.freeze(extractedHints);
+  }
+
+  return {
+    routingHints,
+    orientation: Object.keys(orientation).length > 0 ? Object.freeze(orientation) : null,
+    overviewMeta,
+  };
+}
+
+const ORIENTATION_ASSET_KEYS = [
+  "asset_uid",
+  "title",
+  "summary",
+  "purpose",
+  "scope",
+  "languages",
+  "creator",
+  "license",
+  "created_at",
+  "updated_at",
+  "history",
+];
+
+const nonEmptyText = value => typeof value === "string" && value.length > 0;
+
+export function extractSidecarFromCompactCatalog(compact) {
+  if (!compact || typeof compact !== "object" || Array.isArray(compact)) return null;
+  if (typeof compact.compact !== "string" || !Array.isArray(compact.catalog)) return null;
+
+  const sectionById = new Map();
+  if (Array.isArray(compact.sections)) {
+    for (let i = 0; i < compact.sections.length; i++) {
+      const sec = compact.sections[i];
+      const label = nonEmptyText(sec?.number)
+        ? sec.number
+        : (nonEmptyText(sec?.id) ? sec.id : String(i + 1));
+      for (const jid of sec?.judgment_ids ?? []) {
+        if (nonEmptyText(jid) && !sectionById.has(jid)) sectionById.set(jid, label);
+      }
+    }
+  }
+
+  const allHaveBoundary = compact.catalog_routing_summary?.all_have_boundary === true;
+  const routingHints = {};
+  for (const row of compact.catalog) {
+    const jid = row?.judgment_id;
+    if (!nonEmptyText(jid)) continue;
+    const entry = {};
+    if (nonEmptyText(row.when)) entry.when = row.when;
+    const section = nonEmptyText(row.section) ? row.section : sectionById.get(jid);
+    if (nonEmptyText(section)) entry.section = section;
+    if (row.has_conflict === true) entry.has_conflict = true;
+    if (row.has_qualify === true) entry.has_qualify = true;
+    if (row.has_boundary === true || allHaveBoundary) entry.has_boundary = true;
+    if (row.has_exception === true) entry.has_exception = true;
+    if (Object.keys(entry).length > 0) routingHints[jid] = Object.freeze(entry);
+  }
+
+  const orientation = {};
+  if (compact.asset && typeof compact.asset === "object" && !Array.isArray(compact.asset)) {
+    for (const key of ORIENTATION_ASSET_KEYS) {
+      if (compact.asset[key] !== undefined && compact.asset[key] !== null) {
+        orientation[key] = structuredClone(compact.asset[key]);
+      }
+    }
+  }
+  if (Array.isArray(compact.value_order) && compact.value_order.length > 0) {
+    const order = compact.value_order.filter(nonEmptyText);
+    if (order.length > 0) orientation.value_order = order;
+  }
+
+  return {
+    routingHints: Object.keys(routingHints).length > 0 ? Object.freeze(routingHints) : null,
+    orientation: Object.keys(orientation).length > 0 ? Object.freeze(orientation) : null,
+  };
+}
+
+export function createStdoutLineFraming({ maxBytes = MAX_CLI_STDOUT_BYTES, onLine, onOverflow }) {
+  let chunks = [];
+  let bufferedBytes = 0;
+  let closed = false;
+  return {
+    push(chunk) {
+      if (closed) return;
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      let offset = 0;
+      while (offset < buf.length) {
+        const nl = buf.indexOf(10, offset);
+        if (nl === -1) {
+          const tail = offset === 0 ? buf : buf.subarray(offset);
+          bufferedBytes += tail.length;
+          if (bufferedBytes > maxBytes) {
+            chunks = [];
+            bufferedBytes = 0;
+            closed = true;
+            onOverflow();
+            return;
+          }
+          chunks.push(tail);
+          return;
+        }
+        const part = buf.subarray(offset, nl);
+        const lineBytes = bufferedBytes + part.length;
+        if (lineBytes > maxBytes) {
+          chunks = [];
+          bufferedBytes = 0;
+          closed = true;
+          onOverflow();
+          return;
+        }
+        const line = chunks.length === 0 ? part : Buffer.concat([...chunks, part], lineBytes);
+        chunks = [];
+        bufferedBytes = 0;
+        offset = nl + 1;
+        if (onLine(line) === false) {
+          closed = true;
+          return;
+        }
+      }
+    },
+    reset() {
+      chunks = [];
+      bufferedBytes = 0;
+      closed = true;
+    },
+  };
+}
 
 const ALLOWED_CHILD_ENV_KEYS = new Set([
   "HOME",
@@ -257,6 +490,90 @@ function feedPasswordPipes(child, extraPipes) {
   }
 }
 
+function awaitWithSignal(promise, signal) {
+  if (!signal) return promise;
+  if (signal.aborted) return Promise.reject(cancelled());
+  return new Promise((resolve, reject) => {
+    const onAbort = () => reject(cancelled());
+    signal.addEventListener("abort", onAbort, { once: true });
+    promise.then(
+      value => { signal.removeEventListener("abort", onAbort); resolve(value); },
+      err => { signal.removeEventListener("abort", onAbort); reject(err); },
+    );
+  });
+}
+
+function fetchCatalogSidecar(binding, signal, sidecarChildren, sidecarExits) {
+  binding.assertReadable();
+  if (signal?.aborted) return Promise.reject(cancelled());
+  return new Promise((resolve, reject) => {
+    const pwConfig = prepareChildPassword(binding, { side: "shared", nextFd: 3 });
+    const args = [
+      cliEntry,
+      "read",
+      binding.file,
+      "--mode",
+      "catalog",
+      "--allow-read",
+      "--view",
+      "body",
+      "--compact",
+      "--budget",
+      String(MAX_CLI_STDOUT_BYTES),
+      ...pwConfig.args,
+    ];
+    const stdio = ["ignore", "pipe", "pipe", ...pwConfig.extraPipes.map(() => "pipe")];
+    const env = Object.keys(pwConfig.extraEnv).length > 0 ? { ...childEnv, ...pwConfig.extraEnv } : childEnv;
+    const child = spawn(process.execPath, args, { env, stdio, shell: false });
+    feedPasswordPipes(child, pwConfig.extraPipes);
+    sidecarChildren.add(child);
+    let resolveExit;
+    const exitDone = new Promise(r => { resolveExit = r; });
+    sidecarExits.add(exitDone);
+    const chunks = [];
+    let outputBytes = 0, errorBytes = 0, failure, killTimer;
+    const stop = error => {
+      failure ??= error;
+      try { child.kill("SIGTERM"); } catch { /* ignore */ }
+      killTimer ??= setTimeout(() => { try { child.kill("SIGKILL"); } catch { /* ignore */ } }, 1000);
+    };
+    const aborted = () => stop(cancelled());
+    if (signal) signal.addEventListener("abort", aborted, { once: true });
+    const timer = setTimeout(() => stop(new AdapterError("MCP_READ_TIMEOUT", "The bounded local CLI catalog metadata read timed out.")), 30000);
+    child.on("error", () => { failure ??= unavailable(); });
+    child.stdout.on("data", chunk => {
+      outputBytes += chunk.length;
+      if (outputBytes > MAX_CLI_STDOUT_BYTES) { stop(unavailable()); return; }
+      chunks.push(chunk);
+    });
+    child.stderr.on("data", chunk => { errorBytes += chunk.length; if (errorBytes > 65536) stop(unavailable()); });
+    child.once("close", code => {
+      clearTimeout(timer);
+      clearTimeout(killTimer);
+      sidecarChildren.delete(child);
+      sidecarExits.delete(exitDone);
+      resolveExit();
+      if (signal) signal.removeEventListener("abort", aborted);
+      if (failure) {
+        if (failure instanceof AdapterError && failure.code === "MCP_READ_CANCELLED") {
+          reject(failure);
+          return;
+        }
+        resolve(null);
+        return;
+      }
+      if (code !== 0) { resolve(null); return; }
+      try {
+        const parsed = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks, outputBytes)));
+        resolve(extractSidecarFromCompactCatalog(parsed));
+      } catch {
+        resolve(null);
+      }
+    });
+    if (signal?.aborted) aborted();
+  });
+}
+
 export class ReadSession {
   constructor(binding) {
     this.binding = binding;
@@ -265,6 +582,11 @@ export class ReadSession {
     this.queue = [];
     this.closing = null;
     this.stopped = false;
+    this.sidecarAbort = new AbortController();
+    this.sidecarChildren = new Set();
+    this.sidecarExits = new Set();
+    this.catalogSidecar = undefined;
+    this.catalogSidecarPromise = null;
   }
   start() {
     this.binding.assertReadable();
@@ -282,26 +604,114 @@ export class ReadSession {
     const env = Object.keys(pwConfig.extraEnv).length > 0 ? { ...childEnv, ...pwConfig.extraEnv } : childEnv;
     const child = spawn(process.execPath, sessionArgs, { env, stdio, shell: false });
     feedPasswordPipes(child, pwConfig.extraPipes);
-    this.child = child; this.buffer = Buffer.alloc(0); this.stderrBytes = 0;
+    this.child = child; this.stderrBytes = 0;
+    this.framing = createStdoutLineFraming({
+      maxBytes: MAX_CLI_STDOUT_BYTES,
+      onOverflow: () => {
+        this.rejectAll(unavailable());
+        void this.close(false);
+      },
+      onLine: bytes => {
+        const pending = this.pending;
+        if (!pending) { void this.close(false); return false; }
+        this.pending = null;
+        pending.cleanup();
+        try { pending.resolve(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes))); }
+        catch { pending.reject(unavailable()); this.rejectQueue(unavailable()); void this.close(false); return false; }
+        this.pump();
+        return !this.stopped;
+      },
+    });
     this.exited = new Promise(resolve => child.once("close", (code, signal) => { this.stopped = true; this.rejectAll(unavailable()); resolve({ code, signal }); }));
     child.on("error", () => { this.rejectAll(unavailable()); void this.close(false); });
     child.stdin.on("error", () => { this.rejectAll(unavailable()); void this.close(false); });
     child.stderr.on("data", chunk => { this.stderrBytes += chunk.length; if (this.stderrBytes > 65536) { this.rejectAll(unavailable()); void this.close(false); } });
-    child.stdout.on("data", chunk => {
-      this.buffer = Buffer.concat([this.buffer, chunk]);
-      if (this.buffer.length > 8 * 1024 * 1024) { this.rejectAll(unavailable()); void this.close(false); return; }
-      let newline;
-      while ((newline = this.buffer.indexOf(10)) !== -1) {
-        const bytes = this.buffer.subarray(0, newline); this.buffer = this.buffer.subarray(newline + 1);
-        const pending = this.pending;
-        if (!pending) { void this.close(false); return; }
-        this.pending = null;
-        pending.cleanup();
-        try { pending.resolve(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes))); }
-        catch { pending.reject(unavailable()); this.rejectQueue(unavailable()); void this.close(false); return; }
-        this.pump();
-      }
-    });
+    child.stdout.on("data", chunk => this.framing.push(chunk));
+  }
+  async ensureCatalogSidecar(signal = null, catalogEnvelope = null) {
+    if (!readWeakMaps) return null;
+    if (this.stopped) throw cancelled();
+    if (signal?.aborted) throw cancelled();
+    if (this.catalogSidecar !== undefined) return this.catalogSidecar;
+    if (!this.catalogSidecarPromise) {
+      const work = (async () => {
+        // Primary path: query overview + all-judgment exact_selection over the
+        // ALREADY-RUNNING --session child process (zero extra process spawns,
+        // zero duplicate KDF decrypts on encrypted assets) and extract all three
+        // WeakMaps via @aikdna/kdna-read's own util.js.
+        try {
+          const overviewPayload = await this._enqueueRawRequest({
+            request_id: "mcp-meta-ov:" + randomUUID(),
+            tuple: publicBinding.tuple,
+            budget_bytes: MAX_CLI_STDOUT_BYTES,
+            mode: "overview",
+          }, this.sidecarAbort.signal);
+          const overviewOk = Boolean(
+            overviewPayload &&
+            typeof overviewPayload === "object" &&
+            typeof overviewPayload.overview === "string" &&
+            overviewPayload.overview.startsWith("kdna.read.overview/") &&
+            ["ready", "catalog_only"].includes(overviewPayload.status),
+          );
+          const catalogRows = Array.isArray(catalogEnvelope?.content?.catalog)
+            ? catalogEnvelope.content.catalog
+            : [];
+          const allIds = catalogRows.map(row => row?.judgment_id).filter(nonEmptyText);
+          const assetId = catalogEnvelope?.asset?.asset_id ?? overviewPayload?.asset?.asset_id ?? null;
+          const assetVersion = catalogEnvelope?.asset?.asset_version ?? overviewPayload?.asset?.asset_version ?? null;
+
+          let exactEnvelope = null;
+          let exactOk = allIds.length === 0;
+          if (allIds.length > 0 && nonEmptyText(assetId) && nonEmptyText(assetVersion)) {
+            const exactRes = await this._enqueueRawRequest({
+              request_id: "mcp-meta-ex:" + randomUUID(),
+              tuple: publicBinding.tuple,
+              budget_bytes: MAX_CLI_STDOUT_BYTES,
+              mode: "exact_selection",
+              selection: {
+                asset_id: assetId,
+                asset_version: assetVersion,
+                judgment_ids: allIds,
+              },
+              handle: null,
+            }, this.sidecarAbort.signal);
+            if (exactRes?.channel === "read_envelope" && exactRes.envelope?.status === "ready") {
+              exactEnvelope = exactRes.envelope;
+              exactOk = true;
+            }
+          }
+          if (overviewOk && exactOk) {
+            const extracted = extractSidecarFromSessionPayloads(
+              { overviewPayload, exactEnvelope, catalogEnvelope },
+              readWeakMaps,
+            );
+            if (extracted) {
+              if (!this.stopped) this.catalogSidecar = extracted;
+              return extracted;
+            }
+          }
+        } catch (err) {
+          if (this.stopped || (err instanceof AdapterError && err.code === "MCP_READ_CANCELLED")) {
+            throw cancelled();
+          }
+        }
+        // Fallback path (e.g. if exact_selection exceeds 8 MiB clone cap or hits unresolved external):
+        // invoke one-shot official CLI --mode catalog --view body --compact.
+        if (this.stopped) throw cancelled();
+        const fallback = await fetchCatalogSidecar(
+          this.binding,
+          this.sidecarAbort.signal,
+          this.sidecarChildren,
+          this.sidecarExits,
+        );
+        if (!this.stopped) this.catalogSidecar = fallback;
+        return fallback;
+      })().finally(() => {
+        if (this.catalogSidecarPromise === work) this.catalogSidecarPromise = null;
+      });
+      this.catalogSidecarPromise = work;
+    }
+    return await awaitWithSignal(this.catalogSidecarPromise, signal);
   }
   rejectQueue(error) {
     while (this.queue.length > 0) {
@@ -346,7 +756,7 @@ export class ReadSession {
       return;
     }
   }
-  request(value, signal = null) {
+  _enqueueRawRequest(value, signal = null) {
     this.start();
     if (signal?.aborted) return Promise.reject(cancelled());
     return new Promise((resolve, reject) => {
@@ -379,15 +789,57 @@ export class ReadSession {
       this.pump();
     });
   }
+  async request(value, signal = null, { hydrateCatalogHints = true } = {}) {
+    const response = await this._enqueueRawRequest(value, signal);
+    if (
+      hydrateCatalogHints &&
+      readWeakMaps &&
+      value?.mode === "catalog" &&
+      response?.channel === "read_envelope" &&
+      response.envelope?.status === "catalog_only" &&
+      response.envelope?.content &&
+      typeof response.envelope.content === "object"
+    ) {
+      const sidecar = await this.ensureCatalogSidecar(signal, response.envelope);
+      if (sidecar?.routingHints) {
+        readWeakMaps.setCatalogRoutingHints(response.envelope.content, sidecar.routingHints);
+      }
+      if (sidecar?.orientation) {
+        readWeakMaps.setCatalogOrientation(response.envelope.content, sidecar.orientation);
+      }
+      if (sidecar?.overviewMeta && readWeakMaps.setAssetOverviewMetadata) {
+        readWeakMaps.setAssetOverviewMetadata(response.envelope.content, sidecar.overviewMeta);
+      }
+    } else if (
+      readWeakMaps?.setAssetOverviewMetadata &&
+      this.catalogSidecar?.overviewMeta &&
+      value?.mode === "exact_selection" &&
+      response?.channel === "read_envelope" &&
+      response.envelope?.status === "ready" &&
+      response.envelope?.content &&
+      typeof response.envelope.content === "object"
+    ) {
+      readWeakMaps.setAssetOverviewMetadata(response.envelope.content, this.catalogSidecar.overviewMeta);
+    }
+    return response;
+  }
   async close(graceful = true) {
     if (this.closing) return this.closing;
     this.stopped = true;
+    this.sidecarAbort.abort();
+    this.framing?.reset();
     this.closing = (async () => {
       this.rejectAll(cancelled());
-      if (!this.child) return;
-      if (graceful) this.child.stdin.end(); else this.child.kill("SIGTERM");
-      const timer = setTimeout(() => this.child.kill("SIGKILL"), 1000);
-      try { return await this.exited; } finally { clearTimeout(timer); }
+      for (const sidecarChild of this.sidecarChildren) {
+        try { sidecarChild.kill("SIGTERM"); } catch { /* ignore */ }
+      }
+      const waits = [...this.sidecarExits];
+      if (this.child) {
+        if (graceful) this.child.stdin.end(); else this.child.kill("SIGTERM");
+        const timer = setTimeout(() => this.child.kill("SIGKILL"), 1000);
+        waits.push(this.exited.finally(() => clearTimeout(timer)));
+      }
+      if (waits.length > 0) await Promise.allSettled(waits);
     })();
     return this.closing;
   }
@@ -452,13 +904,18 @@ export function diffBoundFiles(leftBinding, rightBinding, { format = "json", ver
     const env = Object.keys(extraEnv).length > 0 ? { ...childEnv, ...extraEnv } : childEnv;
     const child = spawn(process.execPath, diffArgs, { env, stdio, shell: false });
     feedPasswordPipes(child, allPipes);
-    let output = Buffer.alloc(0), errorBytes = 0, failure, killTimer;
+    const chunks = [];
+    let outputBytes = 0, errorBytes = 0, failure, killTimer;
     const stop = error => { failure ??= error; child.kill("SIGTERM"); killTimer ??= setTimeout(() => child.kill("SIGKILL"), 1000); };
     const aborted = () => stop(cancelled());
     if (signal) signal.addEventListener("abort", aborted, { once: true });
     const timer = setTimeout(() => stop(new AdapterError("MCP_READ_TIMEOUT", "The bounded local CLI diff timed out.")), 30000);
     child.on("error", () => { failure ??= unavailable(); });
-    child.stdout.on("data", chunk => { output = Buffer.concat([output, chunk]); if (output.length > 8 * 1024 * 1024) stop(unavailable()); });
+    child.stdout.on("data", chunk => {
+      outputBytes += chunk.length;
+      if (outputBytes > MAX_CLI_STDOUT_BYTES) { stop(unavailable()); return; }
+      chunks.push(chunk);
+    });
     child.stderr.on("data", chunk => { errorBytes += chunk.length; if (errorBytes > 65536) stop(unavailable()); });
     child.once("close", code => {
       clearTimeout(timer); clearTimeout(killTimer);
@@ -466,7 +923,7 @@ export function diffBoundFiles(leftBinding, rightBinding, { format = "json", ver
       if (failure) { reject(failure); return; }
       if (code !== 0 && code !== 1) { reject(unavailable()); return; }
       try {
-        const text = new TextDecoder("utf-8", { fatal: true }).decode(output);
+        const text = new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks, outputBytes));
         if (format === "human") {
           resolve({ ok: code === 0, format: "human", text });
         } else {
@@ -489,20 +946,25 @@ export function inspectBoundFile(binding, signal) {
     const env = Object.keys(pwConfig.extraEnv).length > 0 ? { ...childEnv, ...pwConfig.extraEnv } : childEnv;
     const child = spawn(process.execPath, inspectArgs, { env, stdio, shell: false });
     feedPasswordPipes(child, pwConfig.extraPipes);
-    let output = Buffer.alloc(0), errorBytes = 0, failure, killTimer;
+    const chunks = [];
+    let outputBytes = 0, errorBytes = 0, failure, killTimer;
     const stop = error => { failure ??= error; child.kill("SIGTERM"); killTimer ??= setTimeout(() => child.kill("SIGKILL"), 1000); };
     const aborted = () => stop(cancelled());
     if (signal) signal.addEventListener("abort", aborted, { once: true });
     const timer = setTimeout(() => stop(unavailable()), 30000);
     child.on("error", () => { failure ??= unavailable(); });
-    child.stdout.on("data", chunk => { output = Buffer.concat([output, chunk]); if (output.length > 8 * 1024 * 1024) stop(unavailable()); });
+    child.stdout.on("data", chunk => {
+      outputBytes += chunk.length;
+      if (outputBytes > MAX_CLI_STDOUT_BYTES) { stop(unavailable()); return; }
+      chunks.push(chunk);
+    });
     child.stderr.on("data", chunk => { errorBytes += chunk.length; if (errorBytes > 65536) stop(unavailable()); });
     child.once("close", code => {
       clearTimeout(timer); clearTimeout(killTimer);
       if (signal) signal.removeEventListener("abort", aborted);
       if (failure) { reject(failure); return; }
       if (code !== 0 && code !== 1) { reject(unavailable()); return; }
-      try { resolve(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(output))); } catch { reject(unavailable()); }
+      try { resolve(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks, outputBytes)))); } catch { reject(unavailable()); }
     });
     if (signal?.aborted) aborted();
   });
