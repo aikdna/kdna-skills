@@ -23,6 +23,35 @@ function withRealityPrecedenceHeader(value) {
   }
   return { precedence_notice: REALITY_PRECEDENCE_HEADER, ...value };
 }
+const VOLATILE_TAIL_KEYS = Object.freeze(["request_id", "snapshot_id"]);
+function moveVolatileKeysToTail(value) {
+  if (!object(value)) return value;
+  const out = {};
+  for (const [key, item] of Object.entries(value)) {
+    if (VOLATILE_TAIL_KEYS.includes(key)) continue;
+    if (key === "assets" && Array.isArray(item)) {
+      out[key] = item.map(entry => {
+        if (!object(entry)) return entry;
+        let updated = entry;
+        if (object(entry.overview)) {
+          updated = updated === entry ? { ...entry } : updated;
+          updated.overview = moveVolatileKeysToTail(entry.overview);
+        }
+        if (object(entry.catalog)) {
+          updated = updated === entry ? { ...entry } : updated;
+          updated.catalog = moveVolatileKeysToTail(entry.catalog);
+        }
+        return updated;
+      });
+    } else {
+      out[key] = item;
+    }
+  }
+  for (const key of VOLATILE_TAIL_KEYS) {
+    if (Object.hasOwn(value, key)) out[key] = value[key];
+  }
+  return out;
+}
 const LATEST_PROTOCOL_VERSION = "2026-07-28";
 const STATELESS_PROTOCOL_VERSION = "2026-07-28";
 const SUPPORTED_PROTOCOL_VERSIONS = Object.freeze([
@@ -1325,13 +1354,13 @@ if (binding) {
               });
             }
             return {
-              aggregated: {
+              aggregated: moveVolatileKeysToTail({
                 precedence_notice: REALITY_PRECEDENCE_HEADER,
                 status: "overview_all",
                 bound_asset_count: slots.length,
                 action_authorized: false,
                 assets: entries,
-              },
+              }),
             };
           });
           const initialPerSlot = callerBudget === 0 ? 0 : (budgetStrategy === "degrade" ? DEFAULT_CATALOG_BUDGET_BYTES : callerBudget);
@@ -1398,7 +1427,7 @@ if (binding) {
             return res;
           });
           const success = isOverviewPayload(value);
-          const payload = success ? withRealityPrecedenceHeader(value) : value;
+          const payload = success ? moveVolatileKeysToTail(withRealityPrecedenceHeader(value)) : value;
           await result(id, { ...text(payload), ...(success ? {} : { isError: true }) });
           return;
         }
@@ -1469,6 +1498,7 @@ if (binding) {
               action_authorized: false,
               assets: entries,
             };
+            let degradedCatalogAll = false;
             if (isCatalogBody) {
               const projectedBytes = Buffer.byteLength(JSON.stringify(aggregated), "utf8");
               if (projectedBytes > callerBudget) {
@@ -1490,6 +1520,7 @@ if (binding) {
                         envelope: rawEnvelopes[i],
                       });
                     }
+                    degradedCatalogAll = true;
                   } catch (err) {
                     if (err?.code === "READ_BUDGET_INSUFFICIENT") {
                       return { response: { ...text(buildDegradeBudgetRejection(err, callerBudget, "catalog_all")), isError: true } };
@@ -1512,7 +1543,10 @@ if (binding) {
               }
               for (const commit of pendingTaskCommits) commit();
             }
-            return { response: text(aggregated) };
+            const finalAggregated = selectedPresentation === "compact" || degradedCatalogAll
+              ? moveVolatileKeysToTail(aggregated)
+              : aggregated;
+            return { response: text(finalAggregated) };
           });
           await result(id, catalogOutcome.response);
           return;
@@ -1756,13 +1790,13 @@ if (binding) {
             const resolvedTarget = rawTargetSpec ? resolveDeliveredTarget(value, rawTargetSpec) : null;
             const compactBudget = Math.max(0, callerBudget - HEADER_OVERHEAD_BYTES);
             try {
-              presentation = withRealityPrecedenceHeader(compactView.compactReadResult(presentation, {
+              presentation = moveVolatileKeysToTail(withRealityPrecedenceHeader(compactView.compactReadResult(presentation, {
                 maxBytes: compactBudget,
                 budgetStrategy: budgetStrategy === "degrade" ? "degrade" : "reject",
                 includeHandles: false,
                 ...(resolvedTarget ? { target: resolvedTarget } : {}),
                 envelope: value.envelope,
-              }));
+              })));
             } catch (err) {
               if (err?.code === "READ_BUDGET_INSUFFICIENT") {
                 if (budgetStrategy === "degrade") {
@@ -1781,14 +1815,14 @@ if (binding) {
             const compactBudget = Math.max(0, callerBudget - HEADER_OVERHEAD_BYTES);
             const kindLabel = name === "kdna.catalog" ? "catalog" : name === "kdna.expand" ? "expand" : "read";
             try {
-              presentation = withRealityPrecedenceHeader(compactView.compactReadResult(presentation, {
+              presentation = moveVolatileKeysToTail(withRealityPrecedenceHeader(compactView.compactReadResult(presentation, {
                 maxBytes: compactBudget,
                 budgetStrategy: budgetStrategy === "degrade" ? "degrade" : "reject",
                 includeHandles: name !== "kdna.expand",
                 ...(name === "kdna.catalog" ? { includeCatalogSection: true } : {}),
                 ...(handle?.target?.kind && handle?.target?.id ? { target: handle.target } : {}),
                 envelope: value.envelope,
-              }));
+              })));
             } catch (err) {
               if (err?.code === "READ_BUDGET_INSUFFICIENT") {
                 if (budgetStrategy === "degrade") {
@@ -1808,14 +1842,14 @@ if (binding) {
             if (projectedBytes > callerBudget) {
               const compactBudget = Math.max(0, callerBudget - HEADER_OVERHEAD_BYTES);
               try {
-                presentation = withRealityPrecedenceHeader(compactView.compactReadResult(presentation, {
+                presentation = moveVolatileKeysToTail(withRealityPrecedenceHeader(compactView.compactReadResult(presentation, {
                   maxBytes: compactBudget,
                   budgetStrategy: "degrade",
                   includeHandles: name !== "kdna.expand",
                   ...(name === "kdna.catalog" ? { includeCatalogSection: true } : {}),
                   ...(handle?.target?.kind && handle?.target?.id ? { target: handle.target } : {}),
                   envelope: value.envelope,
-                }));
+                })));
               } catch (err) {
                 if (err?.code === "READ_BUDGET_INSUFFICIENT") {
                   const adjustedErr = {
@@ -1898,7 +1932,7 @@ if (binding) {
             await error(id, -32002, value?.message ?? value?.code ?? value?.reason ?? "Resource overview unavailable.");
             return;
           }
-          await result(id, { contents: [{ uri, mimeType: "application/json", text: JSON.stringify(withRealityPrecedenceHeader(value)) }] });
+          await result(id, { contents: [{ uri, mimeType: "application/json", text: JSON.stringify(moveVolatileKeysToTail(withRealityPrecedenceHeader(value))) }] });
           return;
         }
         const catalogRes = await withSlotRead(slot, operation.controller.signal, async opGeneration => {
@@ -1918,11 +1952,11 @@ if (binding) {
           const bodyCopy = presentSlot(slot, value, {}, defaultCatalogPresentation);
           if (defaultCatalogPresentation === "compact" && compactView) {
             return {
-              projected: withRealityPrecedenceHeader(compactView.compactReadResult(bodyCopy, {
+              projected: moveVolatileKeysToTail(withRealityPrecedenceHeader(compactView.compactReadResult(bodyCopy, {
                 includeHandles: true,
                 includeCatalogSection: true,
                 envelope: value.envelope,
-              })),
+              }))),
             };
           }
           return { projected: bodyCopy };
