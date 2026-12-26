@@ -315,7 +315,11 @@ test("the projected default carries the official reduced members and their handl
   for (const entry of compactReduced) {
     assert.equal(typeof entry.handle_id, "string");
     assert.ok(entry.handle_id.startsWith("retained-handle:"));
-    assert.deepEqual(Object.keys(entry.body.markers).sort(), ["answer_kind", "boundaries", "exceptions", "form", "method_term", "undecided"]);
+    if (entry.deferred === true && entry.relation === "support") {
+      assert.equal(entry.body, undefined);
+    } else {
+      assert.deepEqual(Object.keys(entry.body.markers).sort(), ["answer_kind", "boundaries", "exceptions", "form", "method_term", "undecided"]);
+    }
   }
   const selected = bodyView(await s.call("kdna.read", { ...budget, selection, presentation: "body" }));
   const reduced = selected.content.closure.filter(entry => entry.state === "reduced");
