@@ -1,7 +1,7 @@
 {
   "name": "kdna",
   "displayName": "KDNA",
-  "version": "0.10.0",
+  "version": "0.10.1",
   "description": "Co-create, selectively read, and evolve local 0.6.0 .kdna judgment assets (kdna-loader, kdna-creator, warn-only lifecycle hooks, and explicit operator-bound stdio MCP template).",
   "author": {
     "name": "AIKDNA",
@@ -30,7 +30,7 @@
         "command": "npx",
         "args": [
           "-y",
-          "@aikdna/kdna-mcp-server@0.10.0",
+          "@aikdna/kdna-mcp-server@0.10.1",
           "--asset",
           "/absolute/path/to/selected.kdna",
           "--allow-read"
