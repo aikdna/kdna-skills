@@ -185,9 +185,13 @@ export async function callStatelessModelHttp(modelCfg, { system = "", prompt, ti
     throw new Error("Global fetch implementation is unavailable (Node.js >= 22 required).");
   }
   const provider = modelCfg.provider;
-  const apiKey = modelCfg.api_key_env ? process.env[modelCfg.api_key_env] : null;
+  const envVarName =
+    typeof modelCfg.api_key_env === "string" && /^[A-Z_][A-Z0-9_]*$/u.test(modelCfg.api_key_env)
+      ? modelCfg.api_key_env
+      : null;
+  const apiKey = envVarName ? process.env[envVarName] : null;
   if (provider !== "ollama" && !apiKey) {
-    throw new Error(`Missing required environment variable ${modelCfg.api_key_env} for model ${modelCfg.id}.`);
+    throw new Error(`Missing required credential environment variable for model ${modelCfg.id} (check api_key_env in suite config).`);
   }
 
   const controller = new AbortController();
