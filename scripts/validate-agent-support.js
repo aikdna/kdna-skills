@@ -7,24 +7,24 @@ const ROOT = path.resolve(__dirname, "..");
 const tools = ["kdna.catalog", "kdna.read", "kdna.diff", "kdna.propose"];
 const legacyTools = ["kdna.binding-status", "kdna.binding_status", "kdna.inspect", "kdna.overview", "kdna.overview_all", "kdna.catalog_all", "kdna.expand", "kdna.audit", "kdna.reload", "kdna.cancel"];
 const runtime = {
-  mcp: "0.10.0",
-  cli: "0.48.0",
-  core: "0.38.0",
-  read: "0.14.0",
+  mcp: "0.10.1",
+  cli: "0.48.1",
+  core: "0.38.1",
+  read: "0.14.1",
   read_contract: "kdna.read/0.7.0-candidate",
   private: false,
   publication: "candidate_local",
-  publication_scope: "Local release candidate @aikdna/kdna-mcp-server@0.10.0 pins exact live published companion CLI 0.48.0, Core 0.38.0, and Read 0.14.0 (kdna.read/0.7.0-candidate). Same-minor forward compatibility accepts CLI 0.48.x+ (MIN_RUNTIME_VERSIONS.cli is 0.48.0; CLI 0.47.x downgrades and 0.49.x minor jumps are excluded). 0.10.0 aligns kdna-creator with single-source kdna.quality-contract/1, upgrades kdna-loader and MCP catalog views to preserve Step 1 routing cues (when, section, sparse brake flags, catalog_routing_summary), and hardens install.sh legacy drift cleanup while retaining bounded all: true, default compactReadResult, 4-tool tools/list (< 3,200 B), and zero-disk password sources.",
+  publication_scope: "Local release candidate @aikdna/kdna-mcp-server@0.10.1 pins exact live published companion CLI 0.48.1, Core 0.38.1, and Read 0.14.1 (kdna.read/0.7.0-candidate). Same-minor forward compatibility accepts CLI 0.48.x+ (MIN_RUNTIME_VERSIONS.cli stays 0.48.0; CLI 0.47.x downgrades and 0.49.x minor jumps are excluded). 0.10.1 preserves Step 1 catalog routing cues across ReadSession IPC, defaults kdna.catalog to compact, moves volatile request_id/snapshot_id to JSON tail for prompt caching, eliminates compact degrade header double-counting, aligns 16/25 MiB bounds, adds F4/F5/KF-4 craft rules, Track A polishing-eval, and G1 native plugin manifests while retaining bounded all: true, 4-tool tools/list (< 3,200 B), and zero-disk password sources.",
 };
 const expectedLocalVerification = {
-  date: "2026-12-23",
+  date: "2026-12-27",
   node_version: "26.5.0",
-  mcp_version: "0.10.0",
-  cli_version: "0.48.0",
+  mcp_version: "0.10.1",
+  cli_version: "0.48.1",
   assets_exercised: ["graph-cross.kdna"],
   stdio_tools_verified: [...tools, ...legacyTools],
   skill_installer_verified: true,
-  scope: "Local stdio MCP 0.10.0 server (Step 1 catalog routing cues pass-through when/section/sparse brake flags/catalog_routing_summary, default compact kdna.read, bounded all: true <= 25 judgments & <= 32 KiB with KDNA_READ_ALL_TOO_LARGE fail-closed guard, 4-tool tools/list < 3,200 B with complete runtime schemas, --help/--version exit 0 + readable stderr, zero-disk --password-keychain/--password-cmd/--asset-password-* unlock, legacy tools/call dispatch, MCP 2026-07-28 negotiation + stateless mode + server/discover, and default Reality > File precedence notice), direct CLI 0.48.0 read/inspect/validate/lint, warn-only default hooks / opt-in --strict regression suite, and cross-platform skill placement (incl. Antigravity ~/.gemini/config/skills, OpenCode mcp.servers.kdna & legacy drift cleanup) verified; named interactive Host model-turn behavior remains governed by separate date-stamped Host observations.",
+  scope: "Local stdio MCP 0.10.1 server (Step 1 catalog routing cues preserved across subprocess IPC, default compact kdna.catalog & kdna.read, tail volatile request_id/snapshot_id prompt-cache prefix stability, 0 B compact degrade header overhead + honest aggregated catalog_all floor, 16/25 MiB bounds, bounded all: true <= 25 judgments & <= 32 KiB with KDNA_READ_ALL_TOO_LARGE fail-closed guard, 4-tool tools/list < 3,200 B with complete runtime schemas, --help/--version exit 0 + readable stderr, zero-disk --password-keychain/--password-cmd/--asset-password-* unlock, legacy tools/call dispatch, MCP 2026-07-28 negotiation + stateless mode + server/discover, and generalized Reality > File precedence notice), direct CLI 0.48.1 read/inspect/validate/lint, G1 native plugin manifests, warn-only default hooks / opt-in --strict regression suite, and cross-platform skill placement (incl. Antigravity ~/.gemini/config/skills, OpenCode mcp.servers.kdna & legacy drift cleanup) verified; named interactive Host model-turn behavior remains governed by separate date-stamped Host observations.",
 };
 const binding = {control_channel:"operator_or_trusted_launcher_OS_argv",model_tools_can_bind:false,initialize_can_bind:false,finite_assets:"bounded_explicit_argv_allowlist",max_finite_assets:16,directory_scanning:false,persistent_permission:false,transport:"local_stdio_only"};
 const dimensions = {"named_host_delivery":"observed_codex_cli_full_and_task_cases_only","semantic_adoption":"observed_codex_cli_full_and_task_cases_only","task_presentation_named_host_delivery":"observed_codex_cli_task_case_only","task_presentation_semantic_adoption":"observed_codex_cli_task_case_only","audit_named_model_use":"not_run","real_human_acceptance":"not_run"};
@@ -223,18 +223,20 @@ function validateAgentSupport(root = ROOT, supplied) {
   assert.equal(matrix.schema_version,14);
   assert.equal(matrix.overall_status,"local_stdio_adapter");
   assert.deepEqual(matrix.candidate_runtime,runtime);
-  assert.equal(pkg.version, "0.10.0");
+  assert.equal(pkg.version, "0.10.1");
   assert.equal(pkg.private, undefined);
   assert.deepEqual(matrix.local_stdio_cli_verification,expectedLocalVerification);
   assert.deepEqual(matrix.tool_surface,tools); assert.deepEqual(matrix.binding,binding);
   assert.deepEqual(matrix.protocol_capabilities,{
-    release_stage:"candidate_0.10.0",
-    published_baseline_mcp:"0.9.4",
+    release_stage:"candidate_0.10.1",
+    published_baseline_mcp:"0.10.0",
     published_0_9_0_additions:["kdna.diff","kdna.propose","kdna.reload","resources"],
     release_0_9_1_additions:["reality_precedence_header"],
     release_0_9_2_additions:["slim_4_tool_list","legacy_tools_call_dispatch","kdna_read_auto_defaults","mcp_protocol_2026_07_28_stateless_and_discover"],
     release_0_9_3_additions:["cli_help_version_and_readable_stderr","kdna_read_default_compact_with_raw_full_opt_out","complete_core_tool_input_schemas_under_3200b","zero_disk_keychain_and_cmd_password_sources"],
     release_0_9_4_additions:["kdna_read_bounded_all_25j_32kib","antigravity_canonical_config_skills_root","opencode_mcp_servers_kdna_schema"],
+    release_0_10_0_additions:["quality_contract_1_creator_alignment","step1_catalog_routing_cues_passthrough","install_sh_legacy_drift_cleanup"],
+    release_0_10_1_additions:["ipc_routing_hints_preservation","kdna_catalog_compact_default","tail_volatile_ids_prompt_cache","unified_16_25mib_bounds","g1_native_plugin_manifests"],
     mcp_protocol_version:"2026-07-28",
     supported_protocol_versions:["2026-07-28","2025-11-25","2025-06-18","2025-03-26","2024-11-05"],
     stateless_2026_07_28:true,
@@ -326,7 +328,7 @@ function validateAgentSupport(root = ROOT, supplied) {
     return {id:agent.id,guide:agent.guide,vector};
   });
   const loader=fs.readFileSync(path.join(root,"kdna-loader/SKILL.md"),"utf8");
-  assert.match(loader, /^---\n[\s\S]*?\bname:\s*kdna-loader\b[\s\S]*?\bversion:\s*0\.48\.0\b[\s\S]*?\bcli_target:\s*"?@aikdna\/kdna-cli@0\.48\.0"?[\s\S]*?\n---/);
+  assert.match(loader, /^---\n[\s\S]*?\bname:\s*kdna-loader\b[\s\S]*?\bversion:\s*0\.48\.1\b[\s\S]*?\bcli_target:\s*"?@aikdna\/kdna-cli@0\.48\.1"?[\s\S]*?\n---/);
   for (const token of ["argv","mandatory","not_evaluated","kdna.cancel","--session --allow-read","--asset-password-file"]) assert.ok(loader.includes(token),token);
   const contract=fs.readFileSync(path.join(root,"docs/KDNA_LOADER_CONTRACT.md"),"utf8");
   assert.match(contract,/not a second public/);
