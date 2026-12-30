@@ -1,8 +1,8 @@
 # KDNA with Claude Desktop
 
-Runtime coordinates: `@aikdna/kdna-mcp-server@0.10.1` / `@aikdna/kdna-cli@0.48.1` / Core `0.38.1` / Read `0.14.1` (contract `kdna.read/0.7.0-candidate`). Claude Desktop GUI MCP sessions remain unassessed in [`docs/agent-support-matrix.json`](../../docs/agent-support-matrix.json).
+Runtime coordinates: `@aikdna/kdna-mcp-server@0.10.2` / `@aikdna/kdna-cli@0.49.0` / Core `0.39.0` / Read `0.15.0` (contract `kdna.read/0.7.0-candidate`). Claude Desktop GUI MCP sessions remain unassessed in [`docs/agent-support-matrix.json`](../../docs/agent-support-matrix.json).
 
-Claude Desktop connects to local `.kdna` judgment works through the operator-bound stdio MCP server (`@aikdna/kdna-mcp-server@0.10.1`), requiring **Node.js >= 22** and zero online account sign-in.
+Claude Desktop connects to local `.kdna` judgment works through the operator-bound stdio MCP server (`@aikdna/kdna-mcp-server@0.10.2`), requiring **Node.js >= 22** and zero online account sign-in.
 
 ## 1. Configure `claude_desktop_config.json`
 
@@ -20,7 +20,7 @@ Edit Claude Desktop's config file and restart Claude Desktop after saving:
       "command": "npx",
       "args": [
         "-y",
-        "@aikdna/kdna-mcp-server@0.10.1",
+        "@aikdna/kdna-mcp-server@0.10.2",
         "--asset",
         "/absolute/path/to/selected.kdna",
         "--allow-read"
@@ -39,7 +39,7 @@ Edit Claude Desktop's config file and restart Claude Desktop after saving:
       "command": "npx.cmd",
       "args": [
         "-y",
-        "@aikdna/kdna-mcp-server@0.10.1",
+        "@aikdna/kdna-mcp-server@0.10.2",
         "--asset",
         "C:\\Users\\<you>\\Documents\\selected.kdna",
         "--allow-read"
