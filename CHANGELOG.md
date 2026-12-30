@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.2 (2026-12-30)
+
+- Release `@aikdna/kdna-mcp-server@0.10.2` pinned to live published `@aikdna/kdna-cli@0.49.0`, `@aikdna/kdna-core@0.39.0`, and `@aikdna/kdna-read@0.15.0` (`kdna.read/0.7.0-candidate`), advancing `MIN_RUNTIME_VERSIONS` to `cli: "0.49.0"`, `core: "0.39.0"`, and `read: "0.15.0"` (same-minor forward compatibility accepts `0.49.x+` while excluding `0.48.x` downgrades and `0.50.x` minor jumps). Refresh `mcp-server/vendor/` with the exact live published npm archives.
+- Align `kdna-creator`, `kdna-loader`, cross-platform installers (`install.sh`, `install.ps1`, `scripts/install-cross-platform.mjs`), G1 native plugin manifests, and integration guides to `@aikdna/kdna-cli@0.49.0` (Option C+ default RFC-0024 Tier-1 plaintext containers, verified local index cache, `quality-contract 1.1.0`, Phase 1A R4 offline authoring tools, and super-user U1-1..U1-4 fixes) while keeping `kdna-creator/SKILL.md` (`7,090 B`) strictly within the `7,168 B` budget.
+
 ## 0.10.1 (2026-12-27)
 
 - Release `@aikdna/kdna-mcp-server@0.10.1` pinned to live published `@aikdna/kdna-cli@0.48.1`, `@aikdna/kdna-core@0.38.1`, and `@aikdna/kdna-read@0.14.1` (`kdna.read/0.7.0-candidate`), keeping `MIN_RUNTIME_VERSIONS` at `cli: "0.48.0"`, `core: "0.38.0"`, and `read: "0.14.0"` so same-minor patch updates remain forward-compatible while excluding `0.47.x` downgrades and `0.49.x` minor jumps. Refresh `mcp-server/vendor/` with the exact live published npm archives.

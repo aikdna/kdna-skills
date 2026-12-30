@@ -1,7 +1,7 @@
 {
   "name": "kdna",
   "displayName": "KDNA",
-  "version": "0.10.1",
+  "version": "0.10.2",
   "description": "Co-create, selectively read, and evolve local 0.6.0 .kdna judgment assets with explicit operator file binding and warn-only hooks.",
   "suggestedPrompts": [
     "Inspect the catalog of my selected .kdna asset and apply only the 1-5 judgments relevant to this task",
@@ -36,7 +36,7 @@
         "command": "npx",
         "args": [
           "-y",
-          "@aikdna/kdna-mcp-server@0.10.1",
+          "@aikdna/kdna-mcp-server@0.10.2",
           "--asset",
           "/absolute/path/to/selected.kdna",
           "--allow-read"

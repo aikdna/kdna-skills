@@ -269,7 +269,7 @@ test("negative controls: validator rejects missing --allow-read, auto-scan flags
   const noAllowRead = structuredClone(base);
   noAllowRead.mcpTemplate.mcpServers.kdna.args = [
     "-y",
-    "@aikdna/kdna-mcp-server@0.10.1",
+    "@aikdna/kdna-mcp-server@0.10.2",
     "--asset",
     "/abs/work.kdna",
   ];
@@ -284,7 +284,7 @@ test("negative controls: validator rejects missing --allow-read, auto-scan flags
   const globAsset = structuredClone(base);
   globAsset.mcpTemplate.mcpServers.kdna.args = [
     "-y",
-    "@aikdna/kdna-mcp-server@0.10.1",
+    "@aikdna/kdna-mcp-server@0.10.2",
     "--asset",
     "/abs/*.kdna",
     "--allow-read",
@@ -298,7 +298,7 @@ test("negative controls: validator rejects missing --allow-read, auto-scan flags
 
   // 5. Auto-starting live mcpServers on plugin enable
   const liveMcp = structuredClone(base);
-  liveMcp.mcpServers = { kdna: { command: "npx", args: ["-y", "@aikdna/kdna-mcp-server@0.10.1"] } };
+  liveMcp.mcpServers = { kdna: { command: "npx", args: ["-y", "@aikdna/kdna-mcp-server@0.10.2"] } };
   assert.equal(validatePluginManifestObject(liveMcp, { relPath: "test.json" }).valid, false);
 
   // 6. Private repository URL leak
