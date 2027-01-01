@@ -123,21 +123,21 @@ test("npm 11 global co-install layout with isolated nested Core/Read starts clea
   const patched = buildGlobalCoInstallLayout(patchTemp, { includeNestedMcpCopies: false });
   const cliPkgPath = path.join(patched.cliDir, "package.json");
   const cliPkg = JSON.parse(fs.readFileSync(cliPkgPath, "utf8"));
-  cliPkg.version = "0.49.1";
+  cliPkg.version = "0.49.2";
   fs.writeFileSync(cliPkgPath, JSON.stringify(cliPkg, null, 2) + "\n");
   const bindingPath = path.join(patched.cliDir, "public-contract-binding.json");
   const cliBinding = JSON.parse(fs.readFileSync(bindingPath, "utf8"));
-  cliBinding.implementation.version = "0.49.1";
+  cliBinding.implementation.version = "0.49.2";
   cliBinding.source_binding_note = "Patch-forward compatibility test (changed bindingBytes SHA-256).";
   fs.writeFileSync(bindingPath, JSON.stringify(cliBinding, null, 2) + "\n");
   const patchRuntime = resolveNativeRuntime(patched.mcpDir);
-  assert.equal(patchRuntime.cli.value.version, "0.49.1");
+  assert.equal(patchRuntime.cli.value.version, "0.49.2");
 
   // 3. Real stdio MCP process spawned from global co-install layout completes handshake + catalog + cancel.
   const asset = path.join(fixturesDir, "graph-cross.kdna");
   const proc = launchMcp(t, path.join(mcpDir, "bin", "kdna-mcp.mjs"), ["--asset", asset, "--allow-read"]);
   const init = await proc.initialize();
-  assert.equal(init.serverInfo.version, "0.10.3");
+  assert.equal(init.serverInfo.version, "0.11.0");
   const status = decoded(await proc.call("kdna.binding-status"));
   assert.equal(status.state, "bound");
   assert.equal(status.body_view_contract, "kdna.read.model-view/0.2.0");
@@ -150,11 +150,11 @@ test("npm 11 global co-install layout with isolated nested Core/Read starts clea
 });
 
 test("runtime guard still fails closed with MCP_RUNTIME_INVALID on diamond Core split, downgrades, untrusted symlinks, and tuple drift", async (t) => {
-  assert.equal(isCompatibleSameMinor("0.49.1", "0.49.1"), true);
-  assert.equal(isCompatibleSameMinor("0.49.1", "0.49.1"), true);
-  assert.equal(isCompatibleSameMinor("0.48.1", "0.49.1"), false);
-  assert.equal(isCompatibleSameMinor("0.50.0", "0.49.1"), false);
-  assert.equal(isCompatibleSameMinor("0.49.1-rc.1", "0.49.1"), false);
+  assert.equal(isCompatibleSameMinor("0.49.2", "0.49.2"), true);
+  assert.equal(isCompatibleSameMinor("0.49.2", "0.49.2"), true);
+  assert.equal(isCompatibleSameMinor("0.48.1", "0.49.2"), false);
+  assert.equal(isCompatibleSameMinor("0.50.0", "0.49.2"), false);
+  assert.equal(isCompatibleSameMinor("0.49.2-rc.1", "0.49.2"), false);
 
   // (a) Real diamond Core split: Read has its own nested shadow Core copy distinct from CLI's Core.
   await t.test("real diamond Core split between CLI and Read", async () => {

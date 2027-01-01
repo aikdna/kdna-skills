@@ -1055,8 +1055,10 @@ test("repeatable --asset explicit allowlist supports kdna.catalog_all, asset_id-
   const readBFull = ready(readBFullResp);
   assert.equal(decoded(ovAResp).asset.asset_id, "asset:bytes");
   assert.equal(decoded(inspBParallelResp).asset.asset_id, "asset:teaching");
-  assert.equal(readAFull.snapshot_id, allCompact.assets[0].catalog.snapshot_id);
-  assert.equal(readBFull.snapshot_id, allCompact.assets[1].catalog.snapshot_id);
+  assert.equal(readAFull.snapshot_id, allCompact.snapshot_ids[0]);
+  assert.equal(readBFull.snapshot_id, allCompact.snapshot_ids[1]);
+  assert.equal(Object.hasOwn(allCompact.assets[0].catalog, "snapshot_id"), false);
+  assert.equal(Object.hasOwn(allCompact.assets[1].catalog, "snapshot_id"), false);
   assert.notEqual(readAFull.snapshot_id, readBFull.snapshot_id);
   const pidA = Number(readAFull.receipt.host_epoch.split(":")[1]);
   const pidB = Number(readBFull.receipt.host_epoch.split(":")[1]);

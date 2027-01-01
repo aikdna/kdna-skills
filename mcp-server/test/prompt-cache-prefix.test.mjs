@@ -106,14 +106,14 @@ function sharedPrefixByteCount(textA, textB) {
   return { prefixBytes: idx, totalBytesA: bufA.length, totalBytesB: bufB.length };
 }
 
-function assertTrailingVolatilePrefix(label, textA, textB, { minPrefixRatio = 0.9, requireByteIdenticalUpToRequestId = true } = {}) {
+function assertTrailingVolatilePrefix(label, textA, textB, { minPrefixRatio = 0.9, requireByteIdenticalUpToRequestId = true, expectedTailKeys = ["request_id", "snapshot_id"] } = {}) {
   const objA = JSON.parse(textA);
   const objB = JSON.parse(textB);
   const keysA = Object.keys(objA);
   const keysB = Object.keys(objB);
 
-  assert.deepEqual(keysA.slice(-2), ["request_id", "snapshot_id"], `${label}: request_id and snapshot_id must be the very last keys (got ${keysA.slice(-4).join(",")})`);
-  assert.deepEqual(keysB.slice(-2), ["request_id", "snapshot_id"], `${label}: request_id and snapshot_id must be the very last keys on call 2`);
+  assert.deepEqual(keysA.slice(-expectedTailKeys.length), expectedTailKeys, `${label}: ${expectedTailKeys.join(",")} must be the very last keys (got ${keysA.slice(-4).join(",")})`);
+  assert.deepEqual(keysB.slice(-expectedTailKeys.length), expectedTailKeys, `${label}: ${expectedTailKeys.join(",")} must be the very last keys on call 2`);
   assert.notEqual(objA.request_id, objB.request_id, `${label}: calls must emit distinct request_id values`);
 
   const reqIdxA = textA.indexOf('"request_id"');
@@ -212,7 +212,7 @@ test("kdna.overview, kdna.expand, and resources/read emit trailing volatile UUID
   await s.close();
 });
 
-test("multi-asset kdna.catalog (catalog_all) and view:overview (overview_all) recurse into assets[] with 0 B budget drift under degrade", async t => {
+test("multi-asset kdna.catalog (catalog_all) and view:overview (overview_all) hoist volatile keys to trailing tail with 0 B budget drift under degrade", async t => {
   const tempDir = makeCanonicalTempRoot("prompt-cache-multi-");
   t.after(() => fs.rmSync(tempDir, { recursive: true, force: true }));
   const assetA = path.join(tempDir, "graph-cross.kdna");
@@ -227,36 +227,45 @@ test("multi-asset kdna.catalog (catalog_all) and view:overview (overview_all) re
   const catAll2 = await s.call("kdna.catalog", {});
   assert.notEqual(catAll1.result?.isError, true, JSON.stringify(catAll1));
   assert.notEqual(catAll2.result?.isError, true, JSON.stringify(catAll2));
-  const parsedCat1 = JSON.parse(catAll1.result.content[0].text);
-  const parsedCat2 = JSON.parse(catAll2.result.content[0].text);
+  const catText1 = catAll1.result.content[0].text;
+  const catText2 = catAll2.result.content[0].text;
+  const parsedCat1 = JSON.parse(catText1);
   assert.equal(parsedCat1.status, "catalog_all");
-  assert.equal(Object.hasOwn(parsedCat1, "request_id"), false);
-  assert.equal(Object.hasOwn(parsedCat1, "snapshot_id"), false);
   assert.equal(parsedCat1.assets.length, 2);
+  assert.equal(parsedCat1.snapshot_ids.length, 2);
+  assert.ok(parsedCat1.routing_summary?.routing_guidance?.multi_asset_safety_gate);
+  assert.deepEqual(
+    parsedCat1.routing_summary?.routing_guidance?.zero_selection_states,
+    ["out_of_domain", "asset_metadata_only"],
+  );
+  assertTrailingVolatilePrefix("catalog_all (whole payload)", catText1, catText2, {
+    minPrefixRatio: 0.9,
+    expectedTailKeys: ["request_id", "snapshot_ids"],
+  });
   for (let i = 0; i < parsedCat1.assets.length; i++) {
-    assertTrailingVolatilePrefix(
-      `catalog_all.assets[${i}].catalog`,
-      JSON.stringify(parsedCat1.assets[i].catalog),
-      JSON.stringify(parsedCat2.assets[i].catalog),
-    );
+    assert.equal(Object.hasOwn(parsedCat1.assets[i].catalog, "request_id"), false);
+    assert.equal(Object.hasOwn(parsedCat1.assets[i].catalog, "snapshot_id"), false);
+    assert.equal(Object.hasOwn(parsedCat1.assets[i].catalog, "precedence_notice"), false);
   }
 
   const ovAll1 = await s.call("kdna.catalog", { view: "overview" });
   const ovAll2 = await s.call("kdna.catalog", { view: "overview" });
   assert.notEqual(ovAll1.result?.isError, true, JSON.stringify(ovAll1));
   assert.notEqual(ovAll2.result?.isError, true, JSON.stringify(ovAll2));
-  const parsedOv1 = JSON.parse(ovAll1.result.content[0].text);
-  const parsedOv2 = JSON.parse(ovAll2.result.content[0].text);
+  const ovText1 = ovAll1.result.content[0].text;
+  const ovText2 = ovAll2.result.content[0].text;
+  const parsedOv1 = JSON.parse(ovText1);
   assert.equal(parsedOv1.status, "overview_all");
-  assert.equal(Object.hasOwn(parsedOv1, "request_id"), false);
-  assert.equal(Object.hasOwn(parsedOv1, "snapshot_id"), false);
   assert.equal(parsedOv1.assets.length, 2);
+  assert.equal(parsedOv1.snapshot_ids.length, 2);
+  assertTrailingVolatilePrefix("overview_all (whole payload)", ovText1, ovText2, {
+    minPrefixRatio: 0.9,
+    expectedTailKeys: ["request_id", "snapshot_ids"],
+  });
   for (let i = 0; i < parsedOv1.assets.length; i++) {
-    assertTrailingVolatilePrefix(
-      `overview_all.assets[${i}].overview`,
-      JSON.stringify(parsedOv1.assets[i].overview),
-      JSON.stringify(parsedOv2.assets[i].overview),
-    );
+    assert.equal(Object.hasOwn(parsedOv1.assets[i].overview, "request_id"), false);
+    assert.equal(Object.hasOwn(parsedOv1.assets[i].overview, "snapshot_id"), false);
+    assert.equal(Object.hasOwn(parsedOv1.assets[i].overview, "precedence_notice"), false);
   }
 
   // 1. Trigger genuine degrade (with truncation_diagnostic & exact 0 B floor retry) on a self-contained
@@ -356,12 +365,14 @@ test("multi-asset kdna.catalog (catalog_all) and view:overview (overview_all) re
       Buffer.byteLength(degradedText, "utf8") <= degradeBudget,
       `degraded catalog_all exceeded budget: ${Buffer.byteLength(degradedText, "utf8")} > ${degradeBudget}`,
     );
+    assert.deepEqual(
+      Object.keys(degradedObj).slice(-2),
+      ["request_id", "snapshot_ids"],
+      "degraded catalog_all must end with trailing request_id, snapshot_ids",
+    );
     for (let i = 0; i < degradedObj.assets.length; i++) {
-      assert.deepEqual(
-        Object.keys(degradedObj.assets[i].catalog).slice(-2),
-        ["request_id", "snapshot_id"],
-        `degraded catalog_all.assets[${i}].catalog must still end with request_id, snapshot_id`,
-      );
+      assert.equal(Object.hasOwn(degradedObj.assets[i].catalog, "request_id"), false);
+      assert.equal(Object.hasOwn(degradedObj.assets[i].catalog, "snapshot_id"), false);
     }
   }
 
@@ -403,6 +414,119 @@ test("cross-session kdna.catalog and kdna.read stay 100% byte-identical up to re
   const readText2 = read2.result.content[0].text;
   assert.notEqual(JSON.parse(readText1).snapshot_id, JSON.parse(readText2).snapshot_id);
   assertTrailingVolatilePrefix("cross-session kdna.read(j:1)", readText1, readText2);
+
+  await s1.close();
+  await s2.close();
+});
+
+test("F-10 multi-asset MCP kdna.catalog achieves >=99.0% cross-session shared prefix vs <50% naive concat and passes 16-way concurrency", async t => {
+  const realFiles = (process.env.KDNA_TEST_REAL_TRIO || "")
+    .split(",")
+    .map(p => p.trim())
+    .filter(Boolean);
+  const hasRealTrio = realFiles.length === 3 && realFiles.every(f => fs.existsSync(f));
+  const tempDir = makeCanonicalTempRoot("prompt-cache-f10-3asset-");
+  t.after(() => fs.rmSync(tempDir, { recursive: true, force: true }));
+  let boundFiles;
+  if (hasRealTrio) {
+    boundFiles = realFiles.map((src, idx) => {
+      const dst = path.join(tempDir, `real-${idx}-${path.basename(src)}`);
+      fs.copyFileSync(src, dst);
+      return dst;
+    });
+  } else {
+    const cliEntry = path.resolve(MCP_ROOT, "node_modules/@aikdna/kdna-cli/src/cli.js");
+    boundFiles = [0, 1, 2].map(idx => {
+      const draftPath = path.join(tempDir, `synth-${idx}.draft.json`);
+      const outPath = path.join(tempDir, `synth-${idx}.kdna`);
+      const judgments = Array.from({ length: 42 }, (_, j) => ({
+        id: j === 0 ? `bound:safety-${idx}` : `j:${idx}-${j}`,
+        focus: j === 0 ? `When should safety brake ${idx} stop execution?` : `How should asset ${idx} resolve case ${j}?`,
+        statement: `Deterministic authoritative policy text for asset ${idx} item ${j} providing realistic catalog sizing. `.repeat(2).trim(),
+        applies_when: j === 0
+          ? `When a turn triggers a safety boundary or hard stop in asset ${idx}.`
+          : `When handling standard scenario ${j} in asset ${idx}.`,
+        ...(j === 0 ? { boundaries: ["Never bypass this safety brake."] } : {}),
+      }));
+      fs.writeFileSync(draftPath, JSON.stringify({
+        format: "kdna.draft/1",
+        asset: {
+          id: `f10-synth-${idx}`,
+          title: `F10 Synth Asset ${idx}`,
+          summary: `Deterministic synthetic asset ${idx} for F-10 multi-asset catalog prefix verification.`,
+          version: "1.0.0",
+          language: "en",
+        },
+        actors: [{ id: "author", name: "Synth Author" }],
+        scope: `Authoritative scope for F10 synthetic asset ${idx}.`,
+        highest_question: `What governs F10 synthetic asset ${idx}?`,
+        judgments,
+      }));
+      const created = spawnSync(process.execPath, [cliEntry, "create", "--draft", draftPath, "--output", outPath, "--allow-create"], { encoding: "utf8" });
+      assert.equal(created.status, 0, created.stderr || created.stdout);
+      return outPath;
+    });
+  }
+
+  const argv = boundFiles.flatMap(f => ["--asset", f]).concat(["--allow-read"]);
+  const s1 = launchMcp(t, argv);
+  const s2 = launchMcp(t, argv);
+  await s1.init();
+  await s2.init();
+
+  const unified1 = await s1.call("kdna.catalog", {});
+  const unified2 = await s2.call("kdna.catalog", {});
+  assert.notEqual(unified1.result?.isError, true, JSON.stringify(unified1));
+  assert.notEqual(unified2.result?.isError, true, JSON.stringify(unified2));
+  const uText1 = unified1.result.content[0].text;
+  const uText2 = unified2.result.content[0].text;
+  const uObj1 = JSON.parse(uText1);
+  const uObj2 = JSON.parse(uText2);
+  assert.equal(uObj1.status, "catalog_all");
+  assert.equal(uObj1.assets.length, 3);
+  assert.equal(uObj1.snapshot_ids.length, 3);
+  assert.notDeepEqual(uObj1.snapshot_ids, uObj2.snapshot_ids);
+  assertTrailingVolatilePrefix("F-10 3-asset cross-session kdna.catalog", uText1, uText2, {
+    minPrefixRatio: 0.99,
+    expectedTailKeys: ["request_id", "snapshot_ids"],
+  });
+
+  // Negative control: naive concatenation of 3 separate single-asset catalogs breaks prefix at asset 0 tail (< 50%)
+  const assetIds = uObj1.assets.map(a => a.asset_id);
+  const naiveParts1 = [];
+  const naiveParts2 = [];
+  for (const aid of assetIds) {
+    const r1 = await s1.call("kdna.catalog", { asset_id: aid });
+    const r2 = await s2.call("kdna.catalog", { asset_id: aid });
+    assert.notEqual(r1.result?.isError, true, JSON.stringify(r1));
+    assert.notEqual(r2.result?.isError, true, JSON.stringify(r2));
+    naiveParts1.push(r1.result.content[0].text);
+    naiveParts2.push(r2.result.content[0].text);
+  }
+  const naiveConcat1 = naiveParts1.join("\n");
+  const naiveConcat2 = naiveParts2.join("\n");
+  const naivePrefix = sharedPrefixByteCount(naiveConcat1, naiveConcat2);
+  const naiveRatio = naivePrefix.prefixBytes / naivePrefix.totalBytesA;
+  assert.ok(
+    naiveRatio < 0.50,
+    `naive 3-asset concatenation should drop below 50% shared prefix, got ${(naiveRatio * 100).toFixed(2)}%`,
+  );
+
+  // 16-way concurrent multi-asset kdna.catalog stress test: 0 errors, 0 cross-bleed, identical static prefix
+  const concurrent = await Promise.all(Array.from({ length: 16 }, () => s1.call("kdna.catalog", {})));
+  const seenReqIds = new Set();
+  const expectedPrefix = uText1.slice(0, uText1.indexOf('"request_id"'));
+  for (let i = 0; i < concurrent.length; i++) {
+    assert.notEqual(concurrent[i].result?.isError, true, `concurrent call ${i} failed`);
+    const txt = concurrent[i].result.content[0].text;
+    const obj = JSON.parse(txt);
+    assert.equal(obj.assets.length, 3);
+    assert.deepEqual(obj.assets.map(a => a.asset_id), assetIds);
+    assert.deepEqual(Object.keys(obj).slice(-2), ["request_id", "snapshot_ids"]);
+    assert.equal(seenReqIds.has(obj.request_id), false, `duplicate request_id on concurrent call ${i}`);
+    seenReqIds.add(obj.request_id);
+    assert.equal(txt.slice(0, txt.indexOf('"request_id"')), expectedPrefix, `concurrent call ${i} prefix drift`);
+  }
 
   await s1.close();
   await s2.close();

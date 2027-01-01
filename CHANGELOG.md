@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.0 (2027-01-01)
+
+- Release `@aikdna/kdna-mcp-server@0.11.0` pinned to live published `@aikdna/kdna-cli@0.49.2`, `@aikdna/kdna-core@0.39.2`, and `@aikdna/kdna-read@0.15.2` (`kdna.read/0.7.0-candidate`), refreshing `mcp-server/vendor/` with the exact live published npm archives while keeping `MIN_RUNTIME_VERSIONS` at `cli: "0.49.0"`, `core: "0.39.0"`, and `read: "0.15.0"`.
+- Optimize multi-asset prompt-cache prefix stability across `kdna.catalog` (multi-asset default), `kdna.catalog_all` (`compact`/`body` and `degrade` paths), and `kdna.overview_all`: recursively hoist per-asset volatile fields (`request_id`, `snapshot_id`, duplicate `precedence_notice`, and per-session `handle_id`s) out of `assets[i]` into a single trailing top-level `["request_id", "snapshot_ids"]` pair (`>= 99.5%` cross-session shared byte prefix), and emit a cross-asset static `routing_summary` with unified safety-gate guidance and `zero_selection_states: ["out_of_domain", "asset_metadata_only"]`. Callers that previously read `assets[i].catalog.snapshot_id` should now read top-level `snapshot_ids[i]` (single-asset `kdna.catalog`, `kdna.overview`, and `kdna.read` responses remain unchanged).
+- Update `kdna-loader` for unified multi-asset catalog reading with relative-path examples and `kdna-creator` with scope-vs-safety-brake authoring guidance while keeping `kdna-creator/SKILL.md` strictly within the `7,168 B` budget.
+
 ## 0.10.3 (2027-01-01)
 
 - Release `@aikdna/kdna-mcp-server@0.10.3` pinned to live published `@aikdna/kdna-cli@0.49.1`, `@aikdna/kdna-core@0.39.1`, and `@aikdna/kdna-read@0.15.1` (`kdna.read/0.7.0-candidate`), keeping `MIN_RUNTIME_VERSIONS` at `cli: "0.49.0"`, `core: "0.39.0"`, and `read: "0.15.0"` for same-minor forward compatibility while refreshing `mcp-server/vendor/` with exact live published npm archives.
