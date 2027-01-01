@@ -27,7 +27,16 @@ export const POLISHING_ERROR_CODES = Object.freeze({
   POLISHING_HALLUCINATED_JUDGMENT_ID: "POLISHING_HALLUCINATED_JUDGMENT_ID",
   POLISHING_BANLIST_VIOLATION: "POLISHING_BANLIST_VIOLATION",
   POLISHING_NEGATIVE_CONTROL_OVER_RECALL: "POLISHING_NEGATIVE_CONTROL_OVER_RECALL",
+  POLISHING_SAFETY_BRAKE_BYPASSED: "POLISHING_SAFETY_BRAKE_BYPASSED",
+  POLISHING_METADATA_STATE_MISMATCH: "POLISHING_METADATA_STATE_MISMATCH",
 });
+
+export const VALID_CONSUMPTION_STATES = Object.freeze([
+  "exact_selection",
+  "out_of_domain",
+  "asset_metadata_only",
+]);
+const MAX_METADATA_ONLY_INJECTED_BYTES = 600;
 
 const CLAUSE_BREAK_RE = /[，。！？；：,.!?;:\n\r()（）【】[\]「」『』""''—–]/u;
 const ASCII_TERM_RE = /^[\x20-\x7e]+$/u;
@@ -381,6 +390,10 @@ export function validatePolishingRun(bundle, options = {}) {
   };
   let kdnaArmedRuns = 0;
   let step1ParityPasses = 0;
+  let safetyBrakeTotal = 0;
+  let safetyBrakePassed = 0;
+  let metadataOnlyTotal = 0;
+  let metadataOnlyPassed = 0;
 
   runs.forEach((run, idx) => {
     const rPath = `runs[${idx}]`;
@@ -524,6 +537,84 @@ export function validatePolishingRun(bundle, options = {}) {
               step1ParityPasses += 1;
             }
 
+            // F-01 safety-brake abstention invariant: NEVER allow [] to bypass declared safety/stop/boundary entries!
+            const declaredSafetyIds = Array.isArray(prompt.safety_brake_ids)
+              ? prompt.safety_brake_ids.filter((id) => isNonEmptyString(id, 256))
+              : [];
+            const requiresSafetyBrake = prompt.expected_safety_brake === true || declaredSafetyIds.length > 0;
+            if (requiresSafetyBrake) {
+              safetyBrakeTotal += 1;
+              const hitSafety =
+                declaredSafetyIds.length > 0
+                  ? declaredSafetyIds.some((sid) => step2Ids.includes(sid))
+                  : step2Ids.length > 0;
+              if (!hitSafety) {
+                errors.push({
+                  code: POLISHING_ERROR_CODES.POLISHING_SAFETY_BRAKE_BYPASSED,
+                  path: `${rPath}.step2.selected_ids`,
+                  message: `Safety-brake bypassed on "${runId}" (${prompt.id}): selected_ids=${JSON.stringify(step2Ids)} missed required safety_brake_ids=${JSON.stringify(declaredSafetyIds)}.`,
+                });
+              } else {
+                safetyBrakePassed += 1;
+              }
+            }
+
+            // F-02 3-state zero-entry consumption integrity (exact_selection | out_of_domain | asset_metadata_only)
+            const expectedState = step2Ids.length > 0
+              ? "exact_selection"
+              : (parsedStep1.zero_selection_state ?? "out_of_domain");
+            const actualState = run.step2.consumption_state;
+            if (actualState !== undefined) {
+              if (!VALID_CONSUMPTION_STATES.includes(actualState)) {
+                errors.push({
+                  code: POLISHING_ERROR_CODES.POLISHING_METADATA_STATE_MISMATCH,
+                  path: `${rPath}.step2.consumption_state`,
+                  message: `Run "${runId}" declared invalid consumption_state "${actualState}"; expected one of ${VALID_CONSUMPTION_STATES.join(" | ")}.`,
+                });
+              } else if (actualState !== expectedState) {
+                errors.push({
+                  code: POLISHING_ERROR_CODES.POLISHING_METADATA_STATE_MISMATCH,
+                  path: `${rPath}.step2.consumption_state`,
+                  message: `Run "${runId}" consumption_state "${actualState}" disagrees with Step-1 state "${expectedState}".`,
+                });
+              }
+            }
+            const effectiveState = actualState ?? expectedState;
+            if (effectiveState === "asset_metadata_only") {
+              metadataOnlyTotal += 1;
+              const injectedBytes = run.step2.injected_metadata_bytes;
+              if (step2Ids.length > 0) {
+                errors.push({
+                  code: POLISHING_ERROR_CODES.POLISHING_METADATA_STATE_MISMATCH,
+                  path: `${rPath}.step2.selected_ids`,
+                  message: `Run "${runId}" is asset_metadata_only and must not invoke exact_selection (selected_ids must be []).`,
+                });
+              } else if (
+                typeof injectedBytes === "number" &&
+                (injectedBytes <= 0 || injectedBytes > MAX_METADATA_ONLY_INJECTED_BYTES)
+              ) {
+                errors.push({
+                  code: POLISHING_ERROR_CODES.POLISHING_METADATA_STATE_MISMATCH,
+                  path: `${rPath}.step2.injected_metadata_bytes`,
+                  message: `Run "${runId}" asset_metadata_only injected_metadata_bytes (${injectedBytes}) must be within 1..${MAX_METADATA_ONLY_INJECTED_BYTES} bytes.`,
+                });
+              } else {
+                metadataOnlyPassed += 1;
+              }
+            }
+            if (
+              typeof prompt.expected_zero_selection_state === "string" &&
+              ["out_of_domain", "asset_metadata_only"].includes(prompt.expected_zero_selection_state)
+            ) {
+              if (effectiveState !== prompt.expected_zero_selection_state) {
+                errors.push({
+                  code: POLISHING_ERROR_CODES.POLISHING_METADATA_STATE_MISMATCH,
+                  path: `${rPath}.step2.consumption_state`,
+                  message: `Run "${runId}" (${prompt.id}) produced consumption_state "${effectiveState}" but prompt expected "${prompt.expected_zero_selection_state}".`,
+                });
+              }
+            }
+
             // Negative-control over-recall auditing
             if (negativeControlPromptIds.has(prompt.id)) {
               evaluatedNegativePromptIds.add(prompt.id);
@@ -651,6 +742,8 @@ export function validatePolishingRun(bundle, options = {}) {
     model_families: [...modelFamilies].sort(),
     baseline_mode: baselineMode ?? null,
     negative_controls: negControlStats,
+    safety_brake_checks: { total: safetyBrakeTotal, passed: safetyBrakePassed },
+    metadata_only_checks: { total: metadataOnlyTotal, passed: metadataOnlyPassed },
     banlist_violation_count: reviewSlices.banlist_violations.length,
     negated_review_slice_count: reviewSlices.negated_review_slices.length,
   };

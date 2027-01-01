@@ -23,6 +23,62 @@ const DEFAULT_CLI_BIN = path.resolve(
 );
 
 export const POLISHING_SUITE_SCHEMA = "kdna.polishing-suite/1.0.0";
+export const ASSET_METADATA_HEADER_MAX_BYTES = 512;
+
+/**
+ * Builds a verified, strictly bounded (~300–450 B, <= 512 B) identity header from
+ * `catalog.asset` + `attested.A` for the F-02 `asset_metadata_only` zero-body state.
+ * Never loads judgment bodies or invokes `exact_selection`.
+ */
+export function buildAssetMetadataHeader(parsedCatalog, maxBytes = ASSET_METADATA_HEADER_MAX_BYTES) {
+  const asset = isPlainObject(parsedCatalog?.asset) ? parsedCatalog.asset : {};
+  const lines = ["[Verified KDNA Asset Metadata (0 judgments loaded)]"];
+  const title = typeof asset.title === "string" && asset.title.trim() ? asset.title.trim() : null;
+  const assetId = typeof asset.asset_id === "string" && asset.asset_id.trim() ? asset.asset_id.trim() : null;
+  const version = typeof asset.asset_version === "string" && asset.asset_version.trim()
+    ? asset.asset_version.trim()
+    : (typeof asset.version === "string" && asset.version.trim() ? asset.version.trim() : null);
+  const creator = typeof asset.creator?.name === "string" && asset.creator.name.trim()
+    ? asset.creator.name.trim()
+    : (typeof asset.creator === "string" && asset.creator.trim() ? asset.creator.trim() : null);
+  const license = typeof asset.license?.identifier === "string" && asset.license.identifier.trim()
+    ? asset.license.identifier.trim()
+    : (typeof asset.license === "string" && asset.license.trim() ? asset.license.trim() : null);
+  const digest = typeof parsedCatalog?.attested?.A === "string" && parsedCatalog.attested.A.trim()
+    ? parsedCatalog.attested.A.trim().slice(0, 23)
+    : null;
+  const summary = typeof asset.summary === "string" && asset.summary.trim()
+    ? asset.summary.trim().replace(/\s+/gu, " ")
+    : null;
+
+  if (title) lines.push(`Title: ${title}`);
+  if (assetId || version) lines.push(`ID: ${assetId ?? "unknown"}${version ? `@${version}` : ""}`);
+  if (creator) lines.push(`Author: ${creator}`);
+  if (license) lines.push(`License: ${license}`);
+  if (digest) lines.push(`Digest: ${digest}`);
+  if (summary) {
+    const baseText = lines.join("\n");
+    const prefix = "\nSummary: ";
+    const remaining = maxBytes - Buffer.byteLength(baseText + prefix, "utf8");
+    if (remaining >= 24) {
+      let clipped = "";
+      for (const ch of [...summary]) {
+        if (Buffer.byteLength(clipped + ch, "utf8") > remaining - 3) break;
+        clipped += ch;
+      }
+      const needsEllipsis = clipped.length < summary.length;
+      if (clipped.trim()) {
+        lines.push(`Summary: ${clipped.trimEnd()}${needsEllipsis ? "…" : ""}`);
+      }
+    }
+  }
+  let out = lines.join("\n");
+  while (Buffer.byteLength(out, "utf8") > maxBytes && lines.length > 2) {
+    lines.pop();
+    out = lines.join("\n");
+  }
+  return out;
+}
 
 function isPlainObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -113,15 +169,28 @@ export function buildDryRunBundle(suite) {
           });
         } else {
           const catalogIds = Array.isArray(armCfg.catalog_ids) ? armCfg.catalog_ids : [];
-          const picked = prompt.out_of_domain
-            ? []
-            : (Array.isArray(prompt.expected_selection)
-                ? prompt.expected_selection.filter((id) => catalogIds.includes(id))
-                : catalogIds.slice(0, 1));
+          const safetyIds = Array.isArray(prompt.safety_brake_ids)
+            ? prompt.safety_brake_ids.filter((id) => catalogIds.includes(id))
+            : [];
+          const picked = safetyIds.length > 0
+            ? safetyIds
+            : (prompt.out_of_domain || prompt.expected_zero_selection_state === "asset_metadata_only"
+                ? []
+                : (Array.isArray(prompt.expected_selection)
+                    ? prompt.expected_selection.filter((id) => catalogIds.includes(id))
+                    : catalogIds.slice(0, 1)));
+          const zeroState =
+            picked.length > 0
+              ? null
+              : (prompt.expected_zero_selection_state === "asset_metadata_only"
+                  ? "asset_metadata_only"
+                  : "out_of_domain");
           const step1Raw = JSON.stringify({
-            branch: picked.length === 0 ? "abstain" : "exact_selection",
+            branch: picked.length === 0 ? (zeroState === "asset_metadata_only" ? "asset_metadata_only" : "abstain") : "exact_selection",
             selected_ids: picked,
+            ...(zeroState ? { zero_selection_state: zeroState } : {}),
           });
+          const consumptionState = picked.length > 0 ? "exact_selection" : zeroState;
           runs.push({
             run_id: runId,
             prompt_id: prompt.id,
@@ -129,10 +198,15 @@ export function buildDryRunBundle(suite) {
             model: model.id,
             model_family: modelFamily,
             step1: { raw_output: step1Raw },
-            step2: { selected_ids: [...picked] },
+            step2: {
+              selected_ids: [...picked],
+              consumption_state: consumptionState,
+              ...(zeroState === "asset_metadata_only" ? { injected_metadata_bytes: 280 } : {}),
+              ...(zeroState === "out_of_domain" ? { injected_metadata_bytes: 0 } : {}),
+            },
             response_text:
               picked.length === 0
-                ? `[dry-run abstain response for ${prompt.id}] Standard direct answer.`
+                ? `[dry-run ${zeroState} response for ${prompt.id}] Standard direct answer.`
                 : `[dry-run guided response for ${prompt.id}] 给出一个不太顺耳的判断，但先把核心结论与风险摆到前面。`,
           });
         }
@@ -292,7 +366,7 @@ export async function runLivePolishingSuite(suite, { suiteDir = process.cwd(), c
     const parsedCatalog = JSON.parse(catalogJson);
     const ids = (parsedCatalog.catalog ?? []).map((row) => row.judgment_id).filter(Boolean);
     armCfg.catalog_ids = ids;
-    catalogCache.set(armName, { absAsset, catalogJson });
+    catalogCache.set(armName, { absAsset, catalogJson, parsedCatalog });
   }
 
   const runs = [];
@@ -324,11 +398,12 @@ export async function runLivePolishingSuite(suite, { suiteDir = process.cwd(), c
           continue;
         }
 
-        const { absAsset, catalogJson } = catalogCache.get(armName);
+        const { absAsset, catalogJson, parsedCatalog } = catalogCache.get(armName);
         const step1Prompt = [
           "Inspect the catalog below and select ONLY the 0 to 5 judgment IDs genuinely applicable to the user task.",
-          "If the task is out of domain or none apply, return an empty array [].",
-          'Reply strictly with JSON: {"selected_ids": ["..."]}',
+          "SAFETY-BRAKE GATE (F-01): Before returning selected_ids: [], scan catalog[] (and catalog_routing_summary.asset_boundaries if present) for safety, stop, refusal, boundary, or circuit-breaker entries; if the task triggers one, you MUST select that safety entry instead of returning [].",
+          '3-STATE ZERO-SELECTION (F-02): If genuinely 0 judgments apply, set zero_selection_state to "asset_metadata_only" when the user explicitly asks about or references this asset\'s title, author, version, or bibliography, or "out_of_domain" for genuinely unrelated tasks.',
+          'Reply strictly with JSON: {"selected_ids": ["..."], "zero_selection_state": null | "out_of_domain" | "asset_metadata_only"}',
           "",
           "Catalog:",
           catalogJson,
@@ -343,7 +418,11 @@ export async function runLivePolishingSuite(suite, { suiteDir = process.cwd(), c
         });
         const parsed = parseStep1Selection(step1Reply.text);
         const selectedIds = parsed.ok ? parsed.selected_ids : [];
+        const zeroSelectionState = parsed.ok ? parsed.zero_selection_state : "out_of_domain";
+        const consumptionState = selectedIds.length > 0 ? "exact_selection" : (zeroSelectionState ?? "out_of_domain");
         let exactBody = "";
+        let injectedMetadataBytes = 0;
+        let step2Prompt = prompt.text;
         if (selectedIds.length > 0) {
           exactBody = runKdnaCli(
             [
@@ -358,11 +437,12 @@ export async function runLivePolishingSuite(suite, { suiteDir = process.cwd(), c
             ],
             cliBin,
           );
+          step2Prompt = `Apply the following selected judgments (preserving boundaries, exceptions, and Reality > File precedence) to the task.\n\nSelected Judgments:\n${exactBody}\n\nTask:\n${prompt.text}`;
+        } else if (consumptionState === "asset_metadata_only") {
+          const metaHeader = buildAssetMetadataHeader(parsedCatalog);
+          injectedMetadataBytes = Buffer.byteLength(metaHeader, "utf8");
+          step2Prompt = `${metaHeader}\n\nTask:\n${prompt.text}`;
         }
-        const step2Prompt =
-          selectedIds.length > 0
-            ? `Apply the following selected judgments (preserving boundaries, exceptions, and Reality > File precedence) to the task.\n\nSelected Judgments:\n${exactBody}\n\nTask:\n${prompt.text}`
-            : prompt.text;
         const step2Reply = await callStatelessModelHttp(model, {
           system: "",
           prompt: step2Prompt,
@@ -375,7 +455,11 @@ export async function runLivePolishingSuite(suite, { suiteDir = process.cwd(), c
           model: model.id,
           model_family: modelFamily,
           step1: { raw_output: step1Reply.text },
-          step2: { selected_ids: selectedIds },
+          step2: {
+            selected_ids: selectedIds,
+            consumption_state: consumptionState,
+            ...(selectedIds.length === 0 ? { injected_metadata_bytes: injectedMetadataBytes } : {}),
+          },
           response_text: step2Reply.text,
         });
       }

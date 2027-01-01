@@ -137,7 +137,7 @@ test("npm 11 global co-install layout with isolated nested Core/Read starts clea
   const asset = path.join(fixturesDir, "graph-cross.kdna");
   const proc = launchMcp(t, path.join(mcpDir, "bin", "kdna-mcp.mjs"), ["--asset", asset, "--allow-read"]);
   const init = await proc.initialize();
-  assert.equal(init.serverInfo.version, "0.10.2");
+  assert.equal(init.serverInfo.version, "0.10.3");
   const status = decoded(await proc.call("kdna.binding-status"));
   assert.equal(status.state, "bound");
   assert.equal(status.body_view_contract, "kdna.read.model-view/0.2.0");
@@ -150,11 +150,11 @@ test("npm 11 global co-install layout with isolated nested Core/Read starts clea
 });
 
 test("runtime guard still fails closed with MCP_RUNTIME_INVALID on diamond Core split, downgrades, untrusted symlinks, and tuple drift", async (t) => {
-  assert.equal(isCompatibleSameMinor("0.49.0", "0.49.0"), true);
-  assert.equal(isCompatibleSameMinor("0.49.1", "0.49.0"), true);
-  assert.equal(isCompatibleSameMinor("0.48.1", "0.49.0"), false);
-  assert.equal(isCompatibleSameMinor("0.50.0", "0.49.0"), false);
-  assert.equal(isCompatibleSameMinor("0.49.0-rc.1", "0.49.0"), false);
+  assert.equal(isCompatibleSameMinor("0.49.1", "0.49.1"), true);
+  assert.equal(isCompatibleSameMinor("0.49.1", "0.49.1"), true);
+  assert.equal(isCompatibleSameMinor("0.48.1", "0.49.1"), false);
+  assert.equal(isCompatibleSameMinor("0.50.0", "0.49.1"), false);
+  assert.equal(isCompatibleSameMinor("0.49.1-rc.1", "0.49.1"), false);
 
   // (a) Real diamond Core split: Read has its own nested shadow Core copy distinct from CLI's Core.
   await t.test("real diamond Core split between CLI and Read", async () => {
