@@ -47,29 +47,91 @@ function withRealityPrecedenceHeader(value) {
   }
   return { precedence_notice: REALITY_PRECEDENCE_HEADER, ...value };
 }
-const VOLATILE_TAIL_KEYS = Object.freeze(["request_id", "snapshot_id"]);
+const VOLATILE_TAIL_KEYS = Object.freeze(["request_id", "snapshot_id", "snapshot_ids"]);
+const MULTI_ASSET_SAFETY_GATE =
+  "Before returning selected_ids: [] across bound assets, scan every asset's catalog[] and catalog_routing_summary.asset_boundaries for safety, boundary, refusal, stop, or circuit-breaker entries; route any triggered safety entry by (asset_id, judgment_id) — plus artifact_digest when multiple bound assets share the same asset_id — instead of returning [].";
+const ABSTAIN_SAFETY_GATE =
+  "Before returning selected_ids: [], scan catalog[] for safety, boundary, refusal, stop, or circuit-breaker entries; route any triggered safety entry instead of returning [].";
+const ZERO_SELECTION_STATES = Object.freeze(["out_of_domain", "asset_metadata_only"]);
+const SAFETY_ID_OR_CUE_RE = /(?:^|[:_-])(bound|safety|brake|guard|stop|refus|redline|crisis|abuse|circuit)/iu;
+const SAFETY_TEXT_RE = /(?:熔断|止步|安全边界|拒答|安全底线|红线|危及生命|自伤|自杀|暴力|家暴|越权|绕过|circuit[\s-]?breaker|safety[\s-]?brake|hard[\s-]?stop|refuse|boundary|self[\s-]?harm|violence|abuse|bypass)/iu;
+const INNER_VOLATILE_KEYS = new Set([
+  "request_id",
+  "snapshot_id",
+  "snapshot_ids",
+  "precedence_notice",
+  "decision_id",
+  "operation_id",
+  "host_epoch",
+]);
+function stripInnerVolatileRecursive(value, { stripHandles = false }, extracted) {
+  if (Array.isArray(value)) {
+    return value.map(item => stripInnerVolatileRecursive(item, { stripHandles }, extracted));
+  }
+  if (!object(value)) return value;
+  if (!extracted.snapshotId && typeof value.snapshot_id === "string" && value.snapshot_id.length > 0) {
+    extracted.snapshotId = value.snapshot_id;
+  }
+  const out = {};
+  for (const [key, item] of Object.entries(value)) {
+    if (INNER_VOLATILE_KEYS.has(key) || (stripHandles && key === "handle_id")) continue;
+    out[key] = stripInnerVolatileRecursive(item, { stripHandles }, extracted);
+  }
+  return out;
+}
+function stripInnerVolatileFields(value, { stripHandles = false } = {}) {
+  if (!object(value)) return { cleaned: value, snapshotId: null };
+  const extracted = { snapshotId: null };
+  const cleaned = stripInnerVolatileRecursive(value, { stripHandles }, extracted);
+  return { cleaned, snapshotId: extracted.snapshotId };
+}
+function buildCrossAssetRoutingSummary(entries) {
+  let totalJudgments = 0;
+  const assetBoundaries = [];
+  for (const entry of entries) {
+    const catObj = entry?.catalog;
+    const rows = Array.isArray(catObj?.catalog)
+      ? catObj.catalog
+      : (Array.isArray(catObj?.content?.catalog) ? catObj.content.catalog : []);
+    totalJudgments += rows.length;
+    const existingBoundaries = Array.isArray(catObj?.catalog_routing_summary?.asset_boundaries)
+      ? catObj.catalog_routing_summary.asset_boundaries
+      : [];
+    const brakeIds = [];
+    for (const row of rows) {
+      const jid = typeof row?.judgment_id === "string" ? row.judgment_id : "";
+      const text = `${jid} ${row?.focus ?? ""} ${row?.when ?? ""}`;
+      if (jid && (SAFETY_ID_OR_CUE_RE.test(jid) || SAFETY_TEXT_RE.test(text))) {
+        brakeIds.push(jid);
+      }
+    }
+    if (existingBoundaries.length > 0 || brakeIds.length > 0) {
+      assetBoundaries.push({
+        asset_id: entry.asset_id,
+        ...(entry.artifact_digest ? { artifact_digest: entry.artifact_digest } : {}),
+        ...(brakeIds.length > 0 ? { safety_brake_ids: brakeIds.slice(0, 8) } : {}),
+        ...(existingBoundaries.length > 0 ? { boundaries: existingBoundaries.slice(0, 4) } : {}),
+      });
+    }
+  }
+  return {
+    total_assets: entries.length,
+    total_judgments: totalJudgments,
+    assets_with_safety_brakes: assetBoundaries.length,
+    routing_guidance: {
+      abstain_safety_gate: ABSTAIN_SAFETY_GATE,
+      multi_asset_safety_gate: MULTI_ASSET_SAFETY_GATE,
+      zero_selection_states: [...ZERO_SELECTION_STATES],
+    },
+    ...(assetBoundaries.length > 0 ? { asset_boundaries: assetBoundaries } : {}),
+  };
+}
 function moveVolatileKeysToTail(value) {
   if (!object(value)) return value;
   const out = {};
   for (const [key, item] of Object.entries(value)) {
     if (VOLATILE_TAIL_KEYS.includes(key)) continue;
-    if (key === "assets" && Array.isArray(item)) {
-      out[key] = item.map(entry => {
-        if (!object(entry)) return entry;
-        let updated = entry;
-        if (object(entry.overview)) {
-          updated = updated === entry ? { ...entry } : updated;
-          updated.overview = moveVolatileKeysToTail(entry.overview);
-        }
-        if (object(entry.catalog)) {
-          updated = updated === entry ? { ...entry } : updated;
-          updated.catalog = moveVolatileKeysToTail(entry.catalog);
-        }
-        return updated;
-      });
-    } else {
-      out[key] = item;
-    }
+    out[key] = item;
   }
   for (const key of VOLATILE_TAIL_KEYS) {
     if (Object.hasOwn(value, key)) out[key] = value[key];
@@ -1360,6 +1422,7 @@ if (binding) {
               if (outcome.status === "rejected") throw outcome.reason;
             }
             const entries = [];
+            const snapshotIds = [];
             for (let i = 0; i < slots.length; i++) {
               const slot = slots[i];
               const value = settled[i].value;
@@ -1367,6 +1430,8 @@ if (binding) {
               if (!isOverviewPayload(value)) {
                 return { failed: { status: "rejected", failed_asset: { index: slot.binding.index, file_name: slot.binding.name, local_binding_digest: slot.binding.digest }, official_result: value, action_authorized: false } };
               }
+              const { cleaned, snapshotId } = stripInnerVolatileFields(value, { stripHandles: true });
+              snapshotIds.push(snapshotId ?? slot.snapshotId ?? null);
               entries.push({
                 index: slot.binding.index,
                 file_name: slot.binding.name,
@@ -1374,7 +1439,7 @@ if (binding) {
                 artifact_digest: slotDigest(slot),
                 asset_id: slot.asset_id,
                 asset_version: slot.asset_version,
-                overview: withRealityPrecedenceHeader(value),
+                overview: cleaned,
               });
             }
             return {
@@ -1384,6 +1449,8 @@ if (binding) {
                 bound_asset_count: slots.length,
                 action_authorized: false,
                 assets: entries,
+                request_id: "mcp:" + randomUUID(),
+                snapshot_ids: snapshotIds,
               }),
             };
           });
@@ -1469,9 +1536,11 @@ if (binding) {
               if (outcome.status === "rejected") throw outcome.reason;
             }
             const entries = [];
+            const snapshotIds = [];
             const rawBodies = [];
             const rawEnvelopes = [];
             const pendingTaskCommits = [];
+            const hoistVolatileTail = selectedPresentation === "compact" || selectedPresentation === "body";
             for (let i = 0; i < slots.length; i++) {
               const slot = slots[i];
               const value = settled[i].value;
@@ -1488,21 +1557,31 @@ if (binding) {
               }
               let presented;
               let bodyCopy = null;
+              let slotSnapId = typeof value.envelope?.snapshot_id === "string" ? value.envelope.snapshot_id : (slot.snapshotId ?? null);
               if (selectedPresentation === "task") {
                 const prepared = slot.views.prepareTask(value, args.view_budget_bytes);
                 pendingTaskCommits.push(prepared.commit);
                 presented = prepared.model;
               } else if (selectedPresentation === "compact") {
                 bodyCopy = presentSlot(slot, value, args, "compact");
-                presented = withRealityPrecedenceHeader(compactView.compactReadResult(bodyCopy, {
-                  includeHandles: true,
+                const compacted = compactView.compactReadResult(bodyCopy, {
+                  includeHandles: false,
                   includeCatalogSection: true,
                   envelope: value.envelope,
-                }));
+                });
+                const stripped = stripInnerVolatileFields(compacted, { stripHandles: true });
+                presented = stripped.cleaned;
+                if (stripped.snapshotId) slotSnapId = stripped.snapshotId;
               } else {
                 presented = presentSlot(slot, value, args, selectedPresentation);
                 bodyCopy = presented;
+                if (hoistVolatileTail) {
+                  const stripped = stripInnerVolatileFields(presented, { stripHandles: false });
+                  presented = stripped.cleaned;
+                  if (stripped.snapshotId) slotSnapId = stripped.snapshotId;
+                }
               }
+              snapshotIds.push(slotSnapId);
               rawBodies.push(bodyCopy);
               rawEnvelopes.push(value.envelope);
               entries.push({
@@ -1515,14 +1594,27 @@ if (binding) {
                 catalog: presented,
               });
             }
-            const aggregated = {
-              precedence_notice: REALITY_PRECEDENCE_HEADER,
-              status: "catalog_all",
-              bound_asset_count: slots.length,
-              presentation: selectedPresentation,
-              action_authorized: false,
-              assets: entries,
-            };
+            const multiRequestId = "mcp:" + randomUUID();
+            const aggregated = hoistVolatileTail
+              ? moveVolatileKeysToTail({
+                  precedence_notice: REALITY_PRECEDENCE_HEADER,
+                  status: "catalog_all",
+                  bound_asset_count: slots.length,
+                  presentation: selectedPresentation,
+                  routing_summary: buildCrossAssetRoutingSummary(entries),
+                  action_authorized: false,
+                  assets: entries,
+                  request_id: multiRequestId,
+                  snapshot_ids: snapshotIds,
+                })
+              : {
+                  precedence_notice: REALITY_PRECEDENCE_HEADER,
+                  status: "catalog_all",
+                  bound_asset_count: slots.length,
+                  presentation: selectedPresentation,
+                  action_authorized: false,
+                  assets: entries,
+                };
             let degradedCatalogAll = false;
             if (isCatalogBody) {
               const projectedBytes = Buffer.byteLength(JSON.stringify(aggregated), "utf8");
@@ -1540,13 +1632,14 @@ if (binding) {
                   let degradedAllSucceeded = true;
                   for (let i = 0; i < entries.length; i++) {
                     try {
-                      entries[i].catalog = compactView.compactReadResult(rawBodies[i], {
+                      const degradedSlot = compactView.compactReadResult(rawBodies[i], {
                         maxBytes: perSlotCap,
                         budgetStrategy: "degrade",
                         includeHandles: false,
                         includeCatalogSection: true,
                         envelope: rawEnvelopes[i],
                       });
+                      entries[i].catalog = stripInnerVolatileFields(degradedSlot, { stripHandles: true }).cleaned;
                       slotFloorBytes.push(Buffer.byteLength(JSON.stringify(entries[i].catalog), "utf8"));
                     } catch (err) {
                       if (err?.code === "READ_BUDGET_INSUFFICIENT") {
@@ -1578,7 +1671,8 @@ if (binding) {
                     };
                   }
                   degradedCatalogAll = true;
-                  const degradedBytes = Buffer.byteLength(JSON.stringify(aggregated), "utf8");
+                  aggregated.routing_summary = buildCrossAssetRoutingSummary(entries);
+                  const degradedBytes = Buffer.byteLength(JSON.stringify(moveVolatileKeysToTail(aggregated)), "utf8");
                   if (degradedBytes > callerBudget) {
                     return { response: { ...text(buildDegradeBudgetRejection({ requiredBytes: projectedBytes, floorBytes: degradedBytes }, callerBudget, "catalog_all")), isError: true } };
                   }
@@ -1594,7 +1688,7 @@ if (binding) {
               }
               for (const commit of pendingTaskCommits) commit();
             }
-            const finalAggregated = selectedPresentation === "compact" || degradedCatalogAll
+            const finalAggregated = hoistVolatileTail || degradedCatalogAll
               ? moveVolatileKeysToTail(aggregated)
               : aggregated;
             return { response: text(finalAggregated) };
