@@ -9,7 +9,7 @@ When integrating `.kdna` judgment works into an Agent Host (desktop workspaces s
 | Plane | Producer | What It Proves | Canonical Contracts |
 | --- | --- | --- | --- |
 | **`T_read` (Deterministic Disclosure)** | `@aikdna/kdna-core` (`0.39.2`), `@aikdna/kdna-read` (`0.15.2`), `@aikdna/kdna-cli` (`0.49.2`), `@aikdna/kdna-mcp-server` (`0.11.0`) | Which exact container bytes were admitted (`attested: { A, C, E }`), what `signature_status` was verified, which `loaded_judgment_ids` and mandatory closure nodes were delivered (plus `folded_transitive_judgments` when opt-in `--max-inline-brake-hops` is enabled in `Read 0.15.2` / `CLI 0.49.2`), and whether `budget_strategy: "degrade"` omitted lower-tier prose (`truncation_diagnostic`). | `kdna.read/0.7.0-candidate`, `kdna.read.model-view/0.2.0`, `kdna.read.compact/1.2.0`, `kdna.read.overview/1.0.0` |
-| **`T_gen` (Host Generation & Governance)** | Host application / Agent harness **after** LLM generation (`@aikdna/kdna-cli@0.49.2` `./sidecars`) | Which loaded judgments the model claims shaped its answer (`claim_basis`), how the answer diverged from pre-read baseline (`5`-state `disposition`), mechanical verification that cited IDs were actually loaded, and read-only `RFC-0023` Track A revision proposals. | `kdna.attribution/1.0.0`, `kdna.proposal/1.0.0` |
+| **`T_gen` (Host Generation & Governance)** | Host application / Agent harness **after** LLM generation (`@aikdna/kdna-cli@0.49.2` `./sidecars`) | Which loaded judgments the model claims shaped its answer (`claim_basis`), how the answer diverged from pre-read baseline (`5`-state `disposition`), mechanical verification that cited IDs were actually loaded, and read-only `RFC-0023` non-destructive revision proposals. | `kdna.attribution/1.0.0`, `kdna.proposal/1.0.0` |
 
 **Non-negotiable boundary**: `@aikdna/kdna-read`, `@aikdna/kdna-cli` (`read`), and `@aikdna/kdna-mcp-server` never call an LLM, never evaluate live external facts, never claim semantic compliance, and never grant `action_authorization`. All post-generation attribution and proposal sidecars live in the **Host (`T_gen`)** layer.
 
@@ -74,7 +74,7 @@ Before displaying citation pills or persisting `kdna.attribution/1.0.0`, verify 
 
 ---
 
-## 3. Host-Emitted `kdna.proposal/1.0.0` (`RFC-0023` Track A — Zero Silent `.kdna` Mutation)
+## 3. Host-Emitted `kdna.proposal/1.0.0` (`RFC-0023` Non-Destructive External Proposals — Zero Silent `.kdna` Mutation)
 
 When an attribution trace records `"overridden_by_live_fact"` or `"gap"` (or a human explicitly requests capturing a revision candidate), the Host or CLI (`compileProposalsFromAttribution` / `kdna proposal-pack` in `CLI 0.49.2`) emits a **read-only external proposal envelope** (`kdna.proposal/1.0.0`):
 
@@ -114,7 +114,7 @@ When an attribution trace records `"overridden_by_live_fact"` or `"gap"` (or a h
 }
 ```
 
-### Hard Invariants for `kdna.proposal/1.0.0` (`RFC-0023` Track A)
+### Hard Invariants for `kdna.proposal/1.0.0` (`RFC-0023` Non-Destructive External Proposals)
 - `provenance.source_label` is locked to `"agent_suggested"` and **forbids any `confirmation_record` / `confirmed_by` / `to_label` authority field** anywhere in the envelope.
 - `auto_apply_allowed` is locked to `false`; `operations` is bounded to `1..32` `draft-patch`-compatible entries; every string field is bounded to `<= 4000` characters.
 - Proposals live strictly outside the `.kdna` container and are **never auto-injected into future `T_read` prompts** as if they were adopted author stance.
