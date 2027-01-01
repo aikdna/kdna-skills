@@ -4,14 +4,14 @@
   "mcp_server": "mcp-server/",
   "overall_status": "local_stdio_adapter",
   "candidate_runtime": {
-    "mcp": "0.10.2",
-    "cli": "0.49.0",
-    "core": "0.39.0",
-    "read": "0.15.0",
+    "mcp": "0.10.3",
+    "cli": "0.49.1",
+    "core": "0.39.1",
+    "read": "0.15.1",
     "read_contract": "kdna.read/0.7.0-candidate",
     "private": false,
     "publication": "candidate_local",
-    "publication_scope": "Local release candidate @aikdna/kdna-mcp-server@0.10.2 pins exact live published companion CLI 0.49.0, Core 0.39.0, and Read 0.15.0 (kdna.read/0.7.0-candidate). Same-minor forward compatibility accepts CLI 0.49.x+ (MIN_RUNTIME_VERSIONS.cli advances to 0.49.0; CLI 0.48.x downgrades and 0.50.x minor jumps are excluded). 0.10.2 binds Option C+ default Tier-1 plaintext containers, verified local index cache, quality-contract 1.1.0, Phase 1A R4 offline authoring tools, and U1-1..U1-4 CLI fixes while retaining Step 1 catalog routing cues, compact defaults, tail volatile IDs, 16/25 MiB bounds, G1 native plugin manifests, bounded all: true, 4-tool tools/list (< 3,200 B), and zero-disk password sources."
+    "publication_scope": "Local release candidate @aikdna/kdna-mcp-server@0.10.3 pins exact live published companion CLI 0.49.1, Core 0.39.1, and Read 0.15.1 (kdna.read/0.7.0-candidate). Same-minor forward compatibility accepts CLI 0.49.x+ (MIN_RUNTIME_VERSIONS.cli stays 0.49.0; CLI 0.48.x downgrades and 0.50.x minor jumps are excluded). 0.10.3 binds Option C+ default Tier-1 plaintext containers, verified local index cache, quality-contract 1.1.0, Phase 1A R4 offline authoring tools, and U1-1..U1-4 CLI fixes while retaining Step 1 catalog routing cues, compact defaults, tail volatile IDs, 16/25 MiB bounds, G1 native plugin manifests, bounded all: true, 4-tool tools/list (< 3,200 B), and zero-disk password sources."
   },
   "tool_surface": [
     "kdna.catalog",
@@ -404,10 +404,10 @@
     }
   },
   "local_stdio_cli_verification": {
-    "date": "2026-12-30",
+    "date": "2027-01-01",
     "node_version": "26.5.0",
-    "mcp_version": "0.10.2",
-    "cli_version": "0.49.0",
+    "mcp_version": "0.10.3",
+    "cli_version": "0.49.1",
     "assets_exercised": [
       "graph-cross.kdna"
     ],
@@ -428,10 +428,10 @@
       "kdna.cancel"
     ],
     "skill_installer_verified": true,
-    "scope": "Local stdio MCP 0.10.2 server (CLI 0.49.0 / Core 0.39.0 / Read 0.15.0 lockstep, Step 1 catalog routing cues preserved across subprocess IPC, default compact kdna.catalog & kdna.read, tail volatile request_id/snapshot_id prompt-cache prefix stability, 0 B compact degrade header overhead + honest aggregated catalog_all floor, 16/25 MiB bounds, bounded all: true <= 25 judgments & <= 32 KiB with KDNA_READ_ALL_TOO_LARGE fail-closed guard, 4-tool tools/list < 3,200 B with complete runtime schemas, --help/--version exit 0 + readable stderr, zero-disk --password-keychain/--password-cmd/--asset-password-* unlock, legacy tools/call dispatch, MCP 2026-07-28 negotiation + stateless mode + server/discover, and generalized Reality > File precedence notice), direct CLI 0.49.0 read/inspect/validate/lint, G1 native plugin manifests, warn-only default hooks / opt-in --strict regression suite, and cross-platform skill placement (incl. Antigravity ~/.gemini/config/skills, OpenCode mcp.servers.kdna & legacy drift cleanup) verified; named interactive Host model-turn behavior remains governed by separate date-stamped Host observations."
+    "scope": "Local stdio MCP 0.10.3 server (CLI 0.49.1 / Core 0.39.1 / Read 0.15.1 lockstep, Step 1 catalog routing cues preserved across subprocess IPC, default compact kdna.catalog & kdna.read, tail volatile request_id/snapshot_id prompt-cache prefix stability, 0 B compact degrade header overhead + honest aggregated catalog_all floor, 16/25 MiB bounds, bounded all: true <= 25 judgments & <= 32 KiB with KDNA_READ_ALL_TOO_LARGE fail-closed guard, 4-tool tools/list < 3,200 B with complete runtime schemas, --help/--version exit 0 + readable stderr, zero-disk --password-keychain/--password-cmd/--asset-password-* unlock, legacy tools/call dispatch, MCP 2026-07-28 negotiation + stateless mode + server/discover, and generalized Reality > File precedence notice), direct CLI 0.49.1 read/inspect/validate/lint, G1 native plugin manifests, warn-only default hooks / opt-in --strict regression suite, and cross-platform skill placement (incl. Antigravity ~/.gemini/config/skills, OpenCode mcp.servers.kdna & legacy drift cleanup) verified; named interactive Host model-turn behavior remains governed by separate date-stamped Host observations."
   },
   "protocol_capabilities": {
-    "release_stage": "candidate_0.10.2",
+    "release_stage": "candidate_0.10.3",
     "published_baseline_mcp": "0.10.1",
     "published_0_9_0_additions": [
       "kdna.diff",
@@ -542,17 +542,17 @@
     "note": "Local pure-Node hook runner supports kdna.lock/1.0.0 and kdna.lock/1.1.0 (layers[], hard_floor) plus kdna.evidence-receipt/0.1, paired with 5 Class 1 deterministic native hook recipes. Default Claude Code hooks.json runs warn-only (exit 0, zero blocking on non-KDNA repos); explicit opt-in --strict fails closed with exit 2 and KDNA_EVIDENCE_STALE_HEAD on HEAD/worktree/digest/age drift, or KDNA_LOCK_INVALID_SCHEMA / KDNA_LOCK_MISSING_DIGEST / KDNA_LOCK_DIGEST_MISMATCH / KDNA_LOCK_SYMLINK_REFUSED / missing_asset on invalid locks. External desktop Host hook execution remains unverified."
   },
   "runtime": {
-    "mcp": "0.10.2",
-    "cli": "0.49.0",
-    "core": "0.39.0",
-    "read": "0.15.0",
-    "publication_scope": "Local release candidate @aikdna/kdna-mcp-server@0.10.2 pins exact live published companion CLI 0.49.0, Core 0.39.0, and Read 0.15.0 (kdna.read/0.7.0-candidate). Same-minor forward compatibility accepts CLI 0.49.x+ (MIN_RUNTIME_VERSIONS.cli advances to 0.49.0; CLI 0.48.x downgrades and 0.50.x minor jumps are excluded). 0.10.2 binds Option C+ default Tier-1 plaintext containers, verified local index cache, quality-contract 1.1.0, Phase 1A R4 offline authoring tools, and U1-1..U1-4 CLI fixes while retaining Step 1 catalog routing cues, compact defaults, tail volatile IDs, 16/25 MiB bounds, G1 native plugin manifests, bounded all: true, 4-tool tools/list (< 3,200 B), and zero-disk password sources."
+    "mcp": "0.10.3",
+    "cli": "0.49.1",
+    "core": "0.39.1",
+    "read": "0.15.1",
+    "publication_scope": "Local release candidate @aikdna/kdna-mcp-server@0.10.3 pins exact live published companion CLI 0.49.1, Core 0.39.1, and Read 0.15.1 (kdna.read/0.7.0-candidate). Same-minor forward compatibility accepts CLI 0.49.x+ (MIN_RUNTIME_VERSIONS.cli advances to 0.49.1; CLI 0.48.x downgrades and 0.50.x minor jumps are excluded). 0.10.3 binds Option C+ default Tier-1 plaintext containers, verified local index cache, quality-contract 1.1.0, Phase 1A R4 offline authoring tools, and U1-1..U1-4 CLI fixes while retaining Step 1 catalog routing cues, compact defaults, tail volatile IDs, 16/25 MiB bounds, G1 native plugin manifests, bounded all: true, 4-tool tools/list (< 3,200 B), and zero-disk password sources."
   },
   "local_verification": {
-    "date": "2026-12-30",
+    "date": "2027-01-01",
     "node_version": "26.5.0",
-    "mcp_version": "0.10.2",
-    "cli_version": "0.49.0",
-    "scope": "Local stdio MCP 0.10.2 server (CLI 0.49.0 / Core 0.39.0 / Read 0.15.0 lockstep, Step 1 catalog routing cues preserved across subprocess IPC, default compact kdna.catalog & kdna.read, tail volatile request_id/snapshot_id prompt-cache prefix stability, 0 B compact degrade header overhead + honest aggregated catalog_all floor, 16/25 MiB bounds, bounded all: true <= 25 judgments & <= 32 KiB with KDNA_READ_ALL_TOO_LARGE fail-closed guard, 4-tool tools/list < 3,200 B with complete runtime schemas, --help/--version exit 0 + readable stderr, zero-disk --password-keychain/--password-cmd/--asset-password-* unlock, legacy tools/call dispatch, MCP 2026-07-28 negotiation + stateless mode + server/discover, and generalized Reality > File precedence notice), direct CLI 0.49.0 read/inspect/validate/lint, G1 native plugin manifests, warn-only default hooks / opt-in --strict regression suite, and cross-platform skill placement (incl. Antigravity ~/.gemini/config/skills, OpenCode mcp.servers.kdna & legacy drift cleanup) verified; named interactive Host model-turn behavior remains governed by separate date-stamped Host observations."
+    "mcp_version": "0.10.3",
+    "cli_version": "0.49.1",
+    "scope": "Local stdio MCP 0.10.3 server (CLI 0.49.1 / Core 0.39.1 / Read 0.15.1 lockstep, Step 1 catalog routing cues preserved across subprocess IPC, default compact kdna.catalog & kdna.read, tail volatile request_id/snapshot_id prompt-cache prefix stability, 0 B compact degrade header overhead + honest aggregated catalog_all floor, 16/25 MiB bounds, bounded all: true <= 25 judgments & <= 32 KiB with KDNA_READ_ALL_TOO_LARGE fail-closed guard, 4-tool tools/list < 3,200 B with complete runtime schemas, --help/--version exit 0 + readable stderr, zero-disk --password-keychain/--password-cmd/--asset-password-* unlock, legacy tools/call dispatch, MCP 2026-07-28 negotiation + stateless mode + server/discover, and generalized Reality > File precedence notice), direct CLI 0.49.1 read/inspect/validate/lint, G1 native plugin manifests, warn-only default hooks / opt-in --strict regression suite, and cross-platform skill placement (incl. Antigravity ~/.gemini/config/skills, OpenCode mcp.servers.kdna & legacy drift cleanup) verified; named interactive Host model-turn behavior remains governed by separate date-stamped Host observations."
   }
 }

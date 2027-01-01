@@ -401,6 +401,6 @@ fi
 cat <<'EOF'
 
 Skill placement does not activate the Host or grant permission to read or create
-an asset. Use `@aikdna/kdna-cli@0.49.0` as the primary direct CLI route (or run
+an asset. Use `@aikdna/kdna-cli@0.49.1` as the primary direct CLI route (or run
 `bash install-cli.sh` in this checkout for the offline local MCP read-only graph).
 EOF

@@ -6,14 +6,14 @@
   },
   "metadata": {
     "description": "Official KDNA skills (kdna-loader, kdna-creator), warn-only lifecycle hooks, and explicit operator-bound local stdio MCP server.",
-    "version": "0.10.2"
+    "version": "0.10.3"
   },
   "plugins": [
     {
       "name": "kdna",
       "source": "./",
       "description": "Co-create, selectively read, and evolve local 0.6.0 .kdna judgment assets with explicit operator file binding and warn-only default hooks.",
-      "version": "0.10.2",
+      "version": "0.10.3",
       "author": {
         "name": "AIKDNA",
         "url": "https://aikdna.com"

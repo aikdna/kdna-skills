@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.3 (2027-01-01)
+
+- Release `@aikdna/kdna-mcp-server@0.10.3` pinned to live published `@aikdna/kdna-cli@0.49.1`, `@aikdna/kdna-core@0.39.1`, and `@aikdna/kdna-read@0.15.1` (`kdna.read/0.7.0-candidate`), keeping `MIN_RUNTIME_VERSIONS` at `cli: "0.49.0"`, `core: "0.39.0"`, and `read: "0.15.0"` for same-minor forward compatibility while refreshing `mcp-server/vendor/` with exact live published npm archives.
+- Ship F-01 safety-brake abstention gate (scan `catalog[]` for safety/stop/boundary/circuit-breaker entries before returning `selected_ids: []`) and F-02 3-state zero-entry routing (`out_of_domain` vs `asset_metadata_only`) across `kdna-loader`, `polishing-eval`, and `boundary-fidelity`, plus CJK `when` cue weighting (`0.5`) and craft lint false-positive fixes from CLI `0.49.1`, while keeping `kdna-creator/SKILL.md` (`7,090 B`) strictly within the `7,168 B` budget.
+
 ## 0.10.2 (2026-12-30)
 
 - Release `@aikdna/kdna-mcp-server@0.10.2` pinned to live published `@aikdna/kdna-cli@0.49.0`, `@aikdna/kdna-core@0.39.0`, and `@aikdna/kdna-read@0.15.0` (`kdna.read/0.7.0-candidate`), advancing `MIN_RUNTIME_VERSIONS` to `cli: "0.49.0"`, `core: "0.39.0"`, and `read: "0.15.0"` (same-minor forward compatibility accepts `0.49.x+` while excluding `0.48.x` downgrades and `0.50.x` minor jumps). Refresh `mcp-server/vendor/` with the exact live published npm archives.

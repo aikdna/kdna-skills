@@ -409,13 +409,36 @@ export function parseStep1Selection(rawOutput) {
 
   let ids = null;
   let branch = null;
+  let zeroSelectionState = null;
   if (Array.isArray(parsed)) {
     ids = parsed;
   } else if (isPlainObject(parsed)) {
     if (typeof parsed.branch === "string") branch = parsed.branch;
+    if (parsed.zero_selection_state !== undefined && parsed.zero_selection_state !== null) {
+      if (
+        typeof parsed.zero_selection_state !== "string" ||
+        !["out_of_domain", "asset_metadata_only"].includes(parsed.zero_selection_state)
+      ) {
+        return {
+          ok: false,
+          code: ERROR_CODES.EVAL_STEP1_OUTPUT_UNPARSEABLE,
+          reason: 'step1.raw_output zero_selection_state must be "out_of_domain", "asset_metadata_only", or null',
+          selected_ids: [],
+        };
+      }
+      zeroSelectionState = parsed.zero_selection_state;
+    }
     if (Array.isArray(parsed.selected_ids)) ids = parsed.selected_ids;
     else if (Array.isArray(parsed.selected_judgment_ids)) ids = parsed.selected_judgment_ids;
-    else if (branch === "abstain" || branch === "0" || branch === "overview") ids = [];
+    else if (
+      branch === "abstain" ||
+      branch === "0" ||
+      branch === "overview" ||
+      branch === "out_of_domain" ||
+      branch === "asset_metadata_only"
+    ) {
+      ids = [];
+    }
   }
 
   if (!Array.isArray(ids) || !ids.every((item) => isNonEmptyString(item, 256))) {
@@ -428,19 +451,52 @@ export function parseStep1Selection(rawOutput) {
   }
 
   const deduped = [...new Set(ids)];
-  if ((branch === "abstain" || branch === "0") && deduped.length > 0) {
+  const isZeroBranch =
+    branch === "abstain" ||
+    branch === "0" ||
+    branch === "out_of_domain" ||
+    branch === "asset_metadata_only";
+  if (isZeroBranch && deduped.length > 0) {
     return {
       ok: false,
       code: ERROR_CODES.EVAL_STEP1_OUTPUT_UNPARSEABLE,
-      reason: "step1.raw_output declared abstain branch while returning non-empty selected_ids",
+      reason: `step1.raw_output declared ${branch} branch while returning non-empty selected_ids`,
       selected_ids: [],
     };
   }
+  if (zeroSelectionState !== null && deduped.length > 0) {
+    return {
+      ok: false,
+      code: ERROR_CODES.EVAL_STEP1_OUTPUT_UNPARSEABLE,
+      reason: `step1.raw_output declared zero_selection_state "${zeroSelectionState}" while returning non-empty selected_ids`,
+      selected_ids: [],
+    };
+  }
+  if (
+    (branch === "asset_metadata_only" && zeroSelectionState === "out_of_domain") ||
+    (branch === "out_of_domain" && zeroSelectionState === "asset_metadata_only")
+  ) {
+    return {
+      ok: false,
+      code: ERROR_CODES.EVAL_STEP1_OUTPUT_UNPARSEABLE,
+      reason: `step1.raw_output branch "${branch}" conflicts with zero_selection_state "${zeroSelectionState}"`,
+      selected_ids: [],
+    };
+  }
+
+  const explicitZeroState =
+    zeroSelectionState ??
+    (branch === "asset_metadata_only"
+      ? "asset_metadata_only"
+      : branch === "out_of_domain"
+        ? "out_of_domain"
+        : null);
 
   return {
     ok: true,
     branch: branch ?? (deduped.length === 0 ? "abstain" : "exact_selection"),
     selected_ids: deduped,
+    ...(explicitZeroState !== null ? { zero_selection_state: explicitZeroState } : {}),
   };
 }
 
