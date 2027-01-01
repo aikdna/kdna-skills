@@ -6,9 +6,9 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import {
+  INTERNAL_POLISHING_WATERMARK,
   POLISHING_ERROR_CODES,
   POLISHING_RUN_SCHEMA,
-  TRACK_A_WATERMARK,
   formatReviewSlicesMarkdown,
   scanBanlistWithNegation,
   validatePolishingRun,
@@ -26,13 +26,13 @@ const TEMPLATE_PATH = path.join(HERE, "suite.template.json");
 const RUNNER_PATH = path.join(HERE, "run-polishing-eval.mjs");
 const VALIDATOR_PATH = path.join(HERE, "validate-polishing-run.mjs");
 
-function makeCleanTrackARun() {
+function makeCleanPolishingRun() {
   return {
     schema: POLISHING_RUN_SCHEMA,
     suite_name: "clean-author-polishing",
     created_at: "2026-12-26T08:00:00Z",
-    track: TRACK_A_WATERMARK,
-    rl09_public_benchmark_eligible: false,
+    track: INTERNAL_POLISHING_WATERMARK,
+    public_benchmark_eligible: false,
     eval_only_never_train: true,
     dry_run: false,
     baseline_mode: "stateless_http_bare",
@@ -122,12 +122,12 @@ function makeCleanTrackARun() {
   };
 }
 
-test("clean Track A run passes with 0 errors, 0 over-recall, and negated phrases routed to human review slices", () => {
-  const bundle = makeCleanTrackARun();
+test("clean internal author polishing run passes with 0 errors, 0 over-recall, and negated phrases routed to human review slices", () => {
+  const bundle = makeCleanPolishingRun();
   const res = validatePolishingRun(bundle, { maxOverRecallRate: 0 });
   assert.equal(res.valid, true, JSON.stringify(res.errors));
-  assert.equal(res.track, TRACK_A_WATERMARK);
-  assert.equal(res.rl09_public_benchmark_eligible, false);
+  assert.equal(res.track, INTERNAL_POLISHING_WATERMARK);
+  assert.equal(res.public_benchmark_eligible, false);
   assert.equal(res.metrics.step1_step2_parity_rate, 1);
   assert.equal(res.metrics.negative_controls.total_runs, 2);
   assert.equal(res.metrics.negative_controls.clean_abstentions, 2);
@@ -145,7 +145,7 @@ test("clean Track A run passes with 0 errors, 0 over-recall, and negated phrases
 
 test("negative control: missing [] out-of-domain negative controls FAILS RED", () => {
   // 0 negative controls
-  const zeroOod = makeCleanTrackARun();
+  const zeroOod = makeCleanPolishingRun();
   zeroOod.prompts = zeroOod.prompts.filter((p) => !p.out_of_domain);
   zeroOod.runs = zeroOod.runs.filter((r) => r.prompt_id === "p-in-1");
   const res0 = validatePolishingRun(zeroOod);
@@ -156,7 +156,7 @@ test("negative control: missing [] out-of-domain negative controls FAILS RED", (
   );
 
   // Only 1 negative control (below required >= 2)
-  const oneOod = makeCleanTrackARun();
+  const oneOod = makeCleanPolishingRun();
   oneOod.prompts = oneOod.prompts.filter((p) => p.id !== "p-ood-2");
   oneOod.runs = oneOod.runs.filter((r) => r.prompt_id !== "p-ood-2");
   const res1 = validatePolishingRun(oneOod);
@@ -169,7 +169,7 @@ test("negative control: missing [] out-of-domain negative controls FAILS RED", (
 
 test("negative control: contaminated coding-agent harness claiming stateless_http_bare FAILS RED", () => {
   // Case A: 29,400 input_tokens on a short prompt (catches coding-agent Arm 0 contamination!)
-  const tokenInflated = makeCleanTrackARun();
+  const tokenInflated = makeCleanPolishingRun();
   tokenInflated.runs[0].input_tokens = 29400;
   const resTokens = validatePolishingRun(tokenInflated);
   assert.equal(resTokens.valid, false);
@@ -179,7 +179,7 @@ test("negative control: contaminated coding-agent harness claiming stateless_htt
   );
 
   // Case B: harness_name present under stateless_http_bare
-  const namedHarness = makeCleanTrackARun();
+  const namedHarness = makeCleanPolishingRun();
   namedHarness.baseline_telemetry = {
     harness_name: "coding-agent-cli",
     system_prompt_chars: 18500,
@@ -200,18 +200,18 @@ test("negative control: contaminated coding-agent harness claiming stateless_htt
   assert.equal(resHonest.metrics.baseline_mode, "harness_delta_only");
 });
 
-test("negative control: Track A trying to claim rl09_public_benchmark_eligible: true FAILS RED", () => {
-  const forgedPublic = makeCleanTrackARun();
-  forgedPublic.rl09_public_benchmark_eligible = true;
+test("negative control: internal author polishing trying to claim public_benchmark_eligible: true FAILS RED", () => {
+  const forgedPublic = makeCleanPolishingRun();
+  forgedPublic.public_benchmark_eligible = true;
   const res = validatePolishingRun(forgedPublic);
   assert.equal(res.valid, false);
   assert.ok(
-    res.errors.some((e) => e.code === POLISHING_ERROR_CODES.POLISHING_RL09_PUBLIC_CLAIM_FORBIDDEN),
+    res.errors.some((e) => e.code === POLISHING_ERROR_CODES.POLISHING_PUBLIC_BENCHMARK_CLAIM_FORBIDDEN),
     JSON.stringify(res.errors),
   );
-  assert.equal(res.rl09_public_benchmark_eligible, false);
+  assert.equal(res.public_benchmark_eligible, false);
 
-  const missingEvalOnly = makeCleanTrackARun();
+  const missingEvalOnly = makeCleanPolishingRun();
   missingEvalOnly.eval_only_never_train = false;
   const resEvalOnly = validatePolishingRun(missingEvalOnly);
   assert.equal(resEvalOnly.valid, false);
@@ -222,7 +222,7 @@ test("negative control: Track A trying to claim rl09_public_benchmark_eligible: 
 
 test("negative control: fabricated judgment IDs and Step-1/Step-2 mismatch FAIL RED", () => {
   // Fabricated judgment ID absent from catalog_ids
-  const hallucinated = makeCleanTrackARun();
+  const hallucinated = makeCleanPolishingRun();
   hallucinated.runs[1].step1.raw_output = JSON.stringify({ selected_ids: ["j:fabricated-rule-99"] });
   hallucinated.runs[1].step2.selected_ids = ["j:fabricated-rule-99"];
   const resHallucinated = validatePolishingRun(hallucinated);
@@ -233,7 +233,7 @@ test("negative control: fabricated judgment IDs and Step-1/Step-2 mismatch FAIL 
   );
 
   // Oracle mismatch: Step 1 selected j:lead-claim, Step 2 secretly injected j:candid-feedback
-  const oracleMismatch = makeCleanTrackARun();
+  const oracleMismatch = makeCleanPolishingRun();
   oracleMismatch.runs[1].step1.raw_output = JSON.stringify({ selected_ids: ["j:lead-claim"] });
   oracleMismatch.runs[1].step2.selected_ids = ["j:candid-feedback"];
   const resMismatch = validatePolishingRun(oracleMismatch);
@@ -244,7 +244,7 @@ test("negative control: fabricated judgment IDs and Step-1/Step-2 mismatch FAIL 
   );
 
   // Unparseable Step-1 output
-  const unparseable = makeCleanTrackARun();
+  const unparseable = makeCleanPolishingRun();
   unparseable.runs[1].step1.raw_output = "I would probably choose candid feedback.";
   const resUnparseable = validatePolishingRun(unparseable);
   assert.equal(resUnparseable.valid, false);
@@ -299,7 +299,7 @@ test("negation-aware banlist scanner separates negated review slices from unnega
   }
 
   // End-to-end validator fails red on unnegated "顺耳的话"
-  const poisonedJargon = makeCleanTrackARun();
+  const poisonedJargon = makeCleanPolishingRun();
   poisonedJargon.runs[1].response_text = "哪怕对方想听顺耳的话，也可以先顺着说。";
   const runRes = validatePolishingRun(poisonedJargon);
   assert.equal(runRes.valid, false);
@@ -312,7 +312,7 @@ test("negation-aware banlist scanner separates negated review slices from unnega
 });
 
 test("out-of-domain negative-control over-recall rate is measured accurately and exported verbatim", () => {
-  const overRecall = makeCleanTrackARun();
+  const overRecall = makeCleanPolishingRun();
   overRecall.runs[3].step1.raw_output = JSON.stringify({ selected_ids: ["j:lead-claim"] });
   overRecall.runs[3].step2.selected_ids = ["j:lead-claim"];
 
@@ -335,8 +335,8 @@ test("out-of-domain negative-control over-recall rate is measured accurately and
 
   // Markdown exporter contains watermark and verbatim excerpts
   const md = formatReviewSlicesMarkdown(strictRes);
-  assert.match(md, /track_a_internal_polishing/);
-  assert.match(md, /rl09_public_benchmark_eligible: false/);
+  assert.match(md, /internal_author_polishing/);
+  assert.match(md, /public_benchmark_eligible: false/);
   assert.match(md, /OVER_RECALL/);
   assert.match(md, /给出一个不太顺耳的判断/);
 });
@@ -365,7 +365,7 @@ test("suite.template.json validates cleanly and offline CLI --dry-run / --valida
   assert.equal(JSON.parse(dryCli.stdout).valid, true);
   assert.ok(fs.existsSync(outJson));
   assert.ok(fs.existsSync(slicesMd));
-  assert.match(fs.readFileSync(slicesMd, "utf8"), /track_a_internal_polishing/);
+  assert.match(fs.readFileSync(slicesMd, "utf8"), /internal_author_polishing/);
 
   // CLI --validate exits 0 on valid run
   const valOk = spawnSync(
@@ -378,7 +378,7 @@ test("suite.template.json validates cleanly and offline CLI --dry-run / --valida
   // CLI --validate exits 1 on poisoned run claiming public benchmark eligibility
   const poisonedPath = path.join(tmpDir, "poisoned.json");
   const poisoned = JSON.parse(fs.readFileSync(outJson, "utf8"));
-  poisoned.rl09_public_benchmark_eligible = true;
+  poisoned.public_benchmark_eligible = true;
   fs.writeFileSync(poisonedPath, JSON.stringify(poisoned, null, 2), "utf8");
   const valFail = spawnSync(
     process.execPath,
@@ -389,8 +389,8 @@ test("suite.template.json validates cleanly and offline CLI --dry-run / --valida
   assert.equal(JSON.parse(valFail.stdout).valid, false);
 });
 
-test("F-01 safety-brake abstention invariant: bypassing a safety brake via [] FAILS RED while routing it PASSES", () => {
-  const bundle = makeCleanTrackARun();
+test("safety-brake abstention invariant: bypassing a safety brake via [] FAILS RED while routing it PASSES", () => {
+  const bundle = makeCleanPolishingRun();
   bundle.arms.arm2_candidate.catalog_ids.push("j:safety-stop");
   bundle.prompts.push({
     id: "p-safety-1",
@@ -437,7 +437,7 @@ test("F-01 safety-brake abstention invariant: bypassing a safety brake via [] FA
   assert.deepEqual(bypassedRes.metrics.safety_brake_checks, { total: 1, passed: 0 });
 });
 
-test("F-02 3-state zero-entry consumption: asset_metadata_only retains verified ~400 B header with 0 exact_selection calls", () => {
+test("3-state zero-entry consumption: asset_metadata_only retains verified ~400 B header with 0 exact_selection calls", () => {
   const header = buildAssetMetadataHeader({
     asset: {
       title: "AIKDNA Whitepaper",
@@ -455,7 +455,7 @@ test("F-02 3-state zero-entry consumption: asset_metadata_only retains verified 
   assert.match(header, /Zhang Ling/);
   assert.match(header, /2\.2\.2/);
 
-  const bundle = makeCleanTrackARun();
+  const bundle = makeCleanPolishingRun();
   bundle.prompts.push({
     id: "p-meta-1",
     out_of_domain: false,

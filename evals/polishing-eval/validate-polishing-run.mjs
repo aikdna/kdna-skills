@@ -8,7 +8,7 @@ import {
 } from "../boundary-fidelity/integrity-validator.mjs";
 
 export const POLISHING_RUN_SCHEMA = "kdna.polishing-run/1.0.0";
-export const TRACK_A_WATERMARK = "track_a_internal_polishing";
+export const INTERNAL_POLISHING_WATERMARK = "internal_author_polishing";
 export const VALID_BASELINE_MODES = Object.freeze([
   "stateless_http_bare",
   "harness_delta_only",
@@ -17,7 +17,7 @@ export const VALID_BASELINE_MODES = Object.freeze([
 export const POLISHING_ERROR_CODES = Object.freeze({
   POLISHING_SCHEMA_INVALID: "POLISHING_SCHEMA_INVALID",
   POLISHING_TRACK_WATERMARK_INVALID: "POLISHING_TRACK_WATERMARK_INVALID",
-  POLISHING_RL09_PUBLIC_CLAIM_FORBIDDEN: "POLISHING_RL09_PUBLIC_CLAIM_FORBIDDEN",
+  POLISHING_PUBLIC_BENCHMARK_CLAIM_FORBIDDEN: "POLISHING_PUBLIC_BENCHMARK_CLAIM_FORBIDDEN",
   POLISHING_BASELINE_MODE_INVALID: "POLISHING_BASELINE_MODE_INVALID",
   POLISHING_BARE_BASELINE_CONTAMINATED: "POLISHING_BARE_BASELINE_CONTAMINATED",
   POLISHING_INSUFFICIENT_MODEL_FAMILIES: "POLISHING_INSUFFICIENT_MODEL_FAMILIES",
@@ -176,7 +176,7 @@ function sameIdSetAndOrder(left, right) {
 }
 
 /**
- * Validates a Track A Author Polishing run bundle and builds structured
+ * Validates an internal author polishing run bundle and builds structured
  * metrics plus verbatim human review slices.
  */
 export function validatePolishingRun(bundle, options = {}) {
@@ -199,7 +199,7 @@ export function validatePolishingRun(bundle, options = {}) {
     return {
       valid: false,
       track: null,
-      rl09_public_benchmark_eligible: false,
+      public_benchmark_eligible: false,
       errors: [
         {
           code: POLISHING_ERROR_CODES.POLISHING_SCHEMA_INVALID,
@@ -213,7 +213,7 @@ export function validatePolishingRun(bundle, options = {}) {
     };
   }
 
-  // 1. Track A Watermark Enforcement
+  // 1. Internal Polishing Watermark Enforcement
   if (bundle.schema !== POLISHING_RUN_SCHEMA) {
     errors.push({
       code: POLISHING_ERROR_CODES.POLISHING_SCHEMA_INVALID,
@@ -221,19 +221,19 @@ export function validatePolishingRun(bundle, options = {}) {
       message: `schema must equal "${POLISHING_RUN_SCHEMA}".`,
     });
   }
-  if (bundle.track !== TRACK_A_WATERMARK) {
+  if (bundle.track !== INTERNAL_POLISHING_WATERMARK) {
     errors.push({
       code: POLISHING_ERROR_CODES.POLISHING_TRACK_WATERMARK_INVALID,
       path: "track",
-      message: `track must equal "${TRACK_A_WATERMARK}".`,
+      message: `track must equal "${INTERNAL_POLISHING_WATERMARK}".`,
     });
   }
-  if (bundle.rl09_public_benchmark_eligible !== false) {
+  if (bundle.public_benchmark_eligible !== false) {
     errors.push({
-      code: POLISHING_ERROR_CODES.POLISHING_RL09_PUBLIC_CLAIM_FORBIDDEN,
-      path: "rl09_public_benchmark_eligible",
+      code: POLISHING_ERROR_CODES.POLISHING_PUBLIC_BENCHMARK_CLAIM_FORBIDDEN,
+      path: "public_benchmark_eligible",
       message:
-        "Track A internal author polishing runs MUST set rl09_public_benchmark_eligible: false; Track B matched-control evidence is required for public benchmark claims.",
+        "Internal author polishing runs MUST set public_benchmark_eligible: false; matched-control evaluation evidence is required for public benchmark claims.",
     });
   }
   if (bundle.eval_only_never_train !== true) {
@@ -319,7 +319,7 @@ export function validatePolishingRun(bundle, options = {}) {
     return {
       valid: false,
       track: bundle.track ?? null,
-      rl09_public_benchmark_eligible: false,
+      public_benchmark_eligible: false,
       errors,
       warnings,
       metrics: null,
@@ -537,7 +537,7 @@ export function validatePolishingRun(bundle, options = {}) {
               step1ParityPasses += 1;
             }
 
-            // F-01 safety-brake abstention invariant: NEVER allow [] to bypass declared safety/stop/boundary entries!
+            // Safety-brake abstention invariant: NEVER allow [] to bypass declared safety/stop/boundary entries!
             const declaredSafetyIds = Array.isArray(prompt.safety_brake_ids)
               ? prompt.safety_brake_ids.filter((id) => isNonEmptyString(id, 256))
               : [];
@@ -559,7 +559,7 @@ export function validatePolishingRun(bundle, options = {}) {
               }
             }
 
-            // F-02 3-state zero-entry consumption integrity (exact_selection | out_of_domain | asset_metadata_only)
+            // 3-state zero-entry consumption integrity (exact_selection | out_of_domain | asset_metadata_only)
             const expectedState = step2Ids.length > 0
               ? "exact_selection"
               : (parsedStep1.zero_selection_state ?? "out_of_domain");
@@ -709,7 +709,7 @@ export function validatePolishingRun(bundle, options = {}) {
     errors.push({
       code: POLISHING_ERROR_CODES.POLISHING_INSUFFICIENT_MODEL_FAMILIES,
       path: "runs",
-      message: `Track A cross-model polishing requires at least ${minModelFamilies} distinct model families; observed ${modelFamilies.size} (${[...modelFamilies].join(", ") || "none"}).`,
+      message: `Cross-model author polishing requires at least ${minModelFamilies} distinct model families; observed ${modelFamilies.size} (${[...modelFamilies].join(", ") || "none"}).`,
     });
   }
 
@@ -752,7 +752,7 @@ export function validatePolishingRun(bundle, options = {}) {
     valid: errors.length === 0,
     schema: bundle.schema ?? null,
     track: bundle.track ?? null,
-    rl09_public_benchmark_eligible: false,
+    public_benchmark_eligible: false,
     eval_only_never_train: bundle.eval_only_never_train === true,
     dry_run: bundle.dry_run === true,
     errors,
@@ -767,13 +767,13 @@ export function validatePolishingRun(bundle, options = {}) {
  */
 export function formatReviewSlicesMarkdown(report) {
   const lines = [];
-  lines.push("# Track A Author Polishing — Verbatim Human Review Slices");
+  lines.push("# Author Polishing — Verbatim Human Review Slices");
   lines.push("");
   lines.push(
-    "> **WATERMARK: `track_a_internal_polishing` · `rl09_public_benchmark_eligible: false` · `eval_only_never_train: true`**",
+    "> **WATERMARK: `internal_author_polishing` · `public_benchmark_eligible: false` · `eval_only_never_train: true`**",
   );
   lines.push(
-    "> Internal author polishing bench only. Inspect verbatim excerpts below directly; never publish Track A runs as Track B scientific benchmark proof.",
+    "> Internal author polishing bench only. Inspect verbatim excerpts below directly; never publish author polishing runs as matched-control public benchmark proof.",
   );
   lines.push("");
   lines.push(`- **Validation status**: \`${report.valid ? "PASS" : "FAIL"}\`${report.dry_run ? " *(dry-run)*" : ""}`);
@@ -886,7 +886,7 @@ function main() {
       [
         "Usage: node evals/polishing-eval/validate-polishing-run.mjs <run.json> [--format json|markdown] [--slices-out <file.md>] [--max-over-recall-rate <0..1>]",
         "",
-        "Validates a Track A internal author polishing run (zero external dependencies).",
+        "Validates an internal author polishing run (zero external dependencies).",
       ].join("\n"),
     );
     process.exit(opts.help ? 0 : 2);

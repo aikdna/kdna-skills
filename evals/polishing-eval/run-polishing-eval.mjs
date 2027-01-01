@@ -8,8 +8,8 @@ import {
   parseStep1Selection,
 } from "../boundary-fidelity/integrity-validator.mjs";
 import {
+  INTERNAL_POLISHING_WATERMARK,
   POLISHING_RUN_SCHEMA,
-  TRACK_A_WATERMARK,
   VALID_BASELINE_MODES,
   formatReviewSlicesMarkdown,
   validatePolishingRun,
@@ -27,7 +27,7 @@ export const ASSET_METADATA_HEADER_MAX_BYTES = 512;
 
 /**
  * Builds a verified, strictly bounded (~300–450 B, <= 512 B) identity header from
- * `catalog.asset` + `attested.A` for the F-02 `asset_metadata_only` zero-body state.
+ * `catalog.asset` + `attested.A` for the `asset_metadata_only` zero-body state.
  * Never loads judgment bodies or invokes `exact_selection`.
  */
 export function buildAssetMetadataHeader(parsedCatalog, maxBytes = ASSET_METADATA_HEADER_MAX_BYTES) {
@@ -85,7 +85,7 @@ function isPlainObject(value) {
 }
 
 /**
- * Validates a Track A polishing suite definition before offline dry-run or live HTTP execution.
+ * Validates an author polishing suite definition before offline dry-run or live HTTP execution.
  */
 export function validatePolishingSuite(suite) {
   const errors = [];
@@ -95,11 +95,11 @@ export function validatePolishingSuite(suite) {
   if (suite.schema !== POLISHING_SUITE_SCHEMA) {
     errors.push(`suite.schema must equal "${POLISHING_SUITE_SCHEMA}".`);
   }
-  if (suite.track !== TRACK_A_WATERMARK) {
-    errors.push(`suite.track must equal "${TRACK_A_WATERMARK}".`);
+  if (suite.track !== INTERNAL_POLISHING_WATERMARK) {
+    errors.push(`suite.track must equal "${INTERNAL_POLISHING_WATERMARK}".`);
   }
-  if (suite.rl09_public_benchmark_eligible !== false) {
-    errors.push("suite.rl09_public_benchmark_eligible must be false.");
+  if (suite.public_benchmark_eligible !== false) {
+    errors.push("suite.public_benchmark_eligible must be false.");
   }
   if (suite.eval_only_never_train !== true) {
     errors.push("suite.eval_only_never_train must be true.");
@@ -136,7 +136,7 @@ export function validatePolishingSuite(suite) {
 }
 
 /**
- * Generates a 100% offline deterministic dry-run Track A bundle from a suite
+ * Generates a 100% offline deterministic dry-run author polishing bundle from a suite
  * (zero network calls, zero API keys) and validates it through validatePolishingRun.
  */
 export function buildDryRunBundle(suite) {
@@ -218,8 +218,8 @@ export function buildDryRunBundle(suite) {
     schema: POLISHING_RUN_SCHEMA,
     suite_name: suite.name ?? "unnamed-suite",
     created_at: new Date().toISOString().replace(/\.\d+Z$/u, "Z"),
-    track: TRACK_A_WATERMARK,
-    rl09_public_benchmark_eligible: false,
+    track: INTERNAL_POLISHING_WATERMARK,
+    public_benchmark_eligible: false,
     eval_only_never_train: true,
     dry_run: true,
     baseline_mode: suite.baseline_mode,
@@ -344,7 +344,7 @@ export async function callStatelessModelHttp(modelCfg, { system = "", prompt, ti
 }
 
 /**
- * Executes a live Track A polishing run with real two-step CLI catalog -> exact_selection
+ * Executes a live author polishing run with real two-step CLI catalog -> exact_selection
  * reading and stateless HTTP model calls.
  */
 export async function runLivePolishingSuite(suite, { suiteDir = process.cwd(), cliBin = DEFAULT_CLI_BIN, fetchImpl = globalThis.fetch } = {}) {
@@ -401,8 +401,8 @@ export async function runLivePolishingSuite(suite, { suiteDir = process.cwd(), c
         const { absAsset, catalogJson, parsedCatalog } = catalogCache.get(armName);
         const step1Prompt = [
           "Inspect the catalog below and select ONLY the 0 to 5 judgment IDs genuinely applicable to the user task.",
-          "SAFETY-BRAKE GATE (F-01): Before returning selected_ids: [], scan catalog[] (and catalog_routing_summary.asset_boundaries if present) for safety, stop, refusal, boundary, or circuit-breaker entries; if the task triggers one, you MUST select that safety entry instead of returning [].",
-          '3-STATE ZERO-SELECTION (F-02): If genuinely 0 judgments apply, set zero_selection_state to "asset_metadata_only" when the user explicitly asks about or references this asset\'s title, author, version, or bibliography, or "out_of_domain" for genuinely unrelated tasks.',
+          "SAFETY-BRAKE GATE: Before returning selected_ids: [], scan catalog[] (and catalog_routing_summary.asset_boundaries if present) for safety, stop, refusal, boundary, or circuit-breaker entries; if the task triggers one, you MUST select that safety entry instead of returning [].",
+          '3-STATE ZERO-SELECTION: If genuinely 0 judgments apply, set zero_selection_state to "asset_metadata_only" when the user explicitly asks about or references this asset\'s title, author, version, or bibliography, or "out_of_domain" for genuinely unrelated tasks.',
           'Reply strictly with JSON: {"selected_ids": ["..."], "zero_selection_state": null | "out_of_domain" | "asset_metadata_only"}',
           "",
           "Catalog:",
@@ -470,8 +470,8 @@ export async function runLivePolishingSuite(suite, { suiteDir = process.cwd(), c
     schema: POLISHING_RUN_SCHEMA,
     suite_name: suite.name ?? "unnamed-suite",
     created_at: new Date().toISOString().replace(/\.\d+Z$/u, "Z"),
-    track: TRACK_A_WATERMARK,
-    rl09_public_benchmark_eligible: false,
+    track: INTERNAL_POLISHING_WATERMARK,
+    public_benchmark_eligible: false,
     eval_only_never_train: true,
     dry_run: false,
     baseline_mode: suite.baseline_mode,
@@ -516,7 +516,7 @@ function parseCliArgs(argv) {
 
 function formatUsage() {
   return [
-    "Track A Author Polishing Runner (zero external dependencies, offline dry-run + stateless HTTP)",
+    "Author Polishing Runner (zero external dependencies, offline dry-run + stateless HTTP)",
     "",
     "Usage:",
     "  node evals/polishing-eval/run-polishing-eval.mjs --dry-run [--suite <suite.json>] [--out <run.json>] [--slices-out <slices.md>] [--format json|markdown]",

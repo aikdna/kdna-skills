@@ -1,17 +1,17 @@
-# Track A Author Polishing Companion (`evals/polishing-eval/`)
+# Author Polishing Companion (`evals/polishing-eval/`)
 
-> **Track Watermark Notice**: This toolkit is strictly **Track A (`track_a_internal_polishing`)** for internal author draft iteration and blind qualitative polishing (`rl09_public_benchmark_eligible: false`, `eval_only_never_train: true`). It is **not** a public scientific benchmark and MUST NOT be published as superiority proof without a full Track B matched-control evaluation (equal-byte `[0.90, 1.10]` Markdown baseline with identical `Reality > File` framing, heterogeneous 3rd-family blind judge, and statistical significance `p < 0.05`).
+> **Scope & Watermark Notice**: This toolkit is strictly for **internal author draft iteration and blind qualitative polishing** (`track: "internal_author_polishing"`, `public_benchmark_eligible: false`, `eval_only_never_train: true`). It is **not** a public scientific benchmark and MUST NOT be published as superiority proof without a full matched-control public evaluation (equal-byte `[0.90, 1.10]` Markdown baseline with identical `Reality > File` framing, heterogeneous 3rd-family blind judge, and statistical significance `p < 0.05`).
 
-## Why Track A Exists Alongside `kdna test --suite`
+## Why Author Polishing Exists Alongside `kdna test --suite`
 
 - **`kdna lint` + `kdna test --suite`** enforce deterministic, offline structural, closure, and clean-language invariants (`CRAFT_CHECKED`), but cannot observe how live frontier models behave under cold-start two-step reading (`catalog` → autonomous ID selection → `exact_selection`).
-- **Track A Author Polishing** stays **100% outside the offline `kdna` CLI** (zero external npm dependencies, zero LLM SDKs, zero committed API keys) so authors can iteratively compare `bare` (Arm 0) vs. `prior` (Arm 1) vs. `candidate` (Arm 2) across **≥ 2 heterogeneous model families** before Stage 4 `HUMAN_APPROVED` sign-off.
+- **Author Polishing** stays **100% outside the offline `kdna` CLI** (zero external npm dependencies, zero LLM SDKs, zero committed API keys) so authors can iteratively compare a bare baseline vs. prior edition vs. candidate across **≥ 2 heterogeneous model families** before Stage 4 `HUMAN_APPROVED` sign-off.
 
 ## Five Enforced Integrity Guardrails (`validate-polishing-run.mjs`)
 
-1. **Strict Track A Watermarking**:
-   - Requires `track === "track_a_internal_polishing"`, `rl09_public_benchmark_eligible === false`, and `eval_only_never_train === true`.
-   - Any Track A run attempting to claim `rl09_public_benchmark_eligible: true` fails closed (`POLISHING_RL09_PUBLIC_CLAIM_FORBIDDEN`).
+1. **Strict Internal-Polishing Watermarking**:
+   - Requires `track === "internal_author_polishing"`, `public_benchmark_eligible === false`, and `eval_only_never_train === true`.
+   - Any polishing run attempting to claim `public_benchmark_eligible: true` fails closed (`POLISHING_PUBLIC_BENCHMARK_CLAIM_FORBIDDEN`).
 2. **`baseline_mode` Honesty Guard**:
    - Requires an explicit `baseline_mode`:
      - `"stateless_http_bare"`: Direct stateless HTTP API calls carrying only the raw prompt (zero coding-agent harness prompts, zero workspace files, zero MCP tool lists). Fails closed (`POLISHING_BARE_BASELINE_CONTAMINATED`) if `harness_name` / `harness_tools` are present, `system_prompt_chars` exceeds the bare cap (`1,200` chars), or bare-arm `input_tokens` are massively inflated relative to the prompt length (catching accidental coding-agent harness runs with 20k–30k input tokens mislabeled as bare baselines).

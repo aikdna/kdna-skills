@@ -47,7 +47,7 @@ npx -y @aikdna/kdna-mcp-server@0.11.0 --asset /绝对路径/code-review-system.z
 
 ## 原生插件清单（Claude Code、Codex、Antigravity）
 
-本仓库内置三套薄声明式插件清单，直接复用根目录既有 [`kdna-loader/`](./kdna-loader/SKILL.md)、[`kdna-creator/`](./kdna-creator/SKILL.md)、默认仅告警（warn-only）生命周期钩子与操作方显式绑定的本地 MCP 模板（零重复技能副本、零新运行时、零磁盘目录扫描）：
+本仓库内置三套薄声明式插件清单，直接复用根目录既有 [`kdna-loader/`](./kdna-loader/SKILL.md)、[`kdna-creator/`](./kdna-creator/SKILL.md)、默认仅告警（warn-only）生命周期钩子与操作方显式绑定的本地 MCP 模板（直接复用根目录技能文件、无额外运行时、绝不扫描磁盘目录）：
 
 | 宿主 | 仓库内清单文件 | 基于本仓库的安装/接入命令 |
 | --- | --- | --- |
@@ -61,7 +61,7 @@ npx -y @aikdna/kdna-mcp-server@0.11.0 --asset /绝对路径/code-review-system.z
 
 ## 本地持久化安装 Skills（`kdna-creator` + `kdna-loader`）
 
-希望 Agent 长期内置本地技能发现、多文件语料暂存（`.kdna-work/`）与单真相源修订流程时，可克隆本仓库并按客户端安装：
+希望 Agent 长期内置本地技能发现、多文件语料暂存（`.kdna-work/`）与基于 `draft.json` 的修订流程时，可克隆本仓库并按客户端安装：
 
 ```sh
 git clone https://github.com/aikdna/kdna-skills && cd kdna-skills
@@ -96,7 +96,7 @@ npx --registry=https://registry.npmmirror.com -y @aikdna/kdna-cli@0.49.2 --help
 | WorkBuddy | `bash install.sh --workbuddy` / `.\install.ps1 -WorkBuddy` | `~/.workbuddy/skills/` |
 | 自定义目录 | `bash install.sh --dir /path/to/skills` / `.\install.ps1 -Dir C:\path\to\skills` | 显式指定路径 |
 
-安装器会向指定客户端同时安装 [`kdna-loader`](./kdna-loader/SKILL.md)（含 [`kdna-loader/references/`](./kdna-loader/references/cli-and-mcp-workflows.md) 按任务范围精确读取、`catalog` 路由线索、`--password-env` 解锁与多资产冲突裁决）与 [`kdna-creator`](./kdna-creator/SKILL.md)（三路径共创、`draft.json` 单真相源修订、三层分级门禁 `FORMAT_VALID` / `CRAFT_CHECKED`（`kdna lint`）/ `HUMAN_APPROVED` 与离线加密；进阶 `kdna.draft/1` 结构与 16 种形成方法参考见 [`kdna-creator/references/`](./kdna-creator/references/)）。重复执行且文件一致时返回 `0`；本地已有修改时返回 `2`，除非显式传入 `--force` / `--upgrade`（亦支持 `--only loader|creator`）。
+安装器会向指定客户端同时安装 [`kdna-loader`](./kdna-loader/SKILL.md)（含 [`kdna-loader/references/`](./kdna-loader/references/cli-and-mcp-workflows.md) 按任务范围精确读取、`catalog` 路由线索、`--password-env` 解锁与多资产冲突裁决）与 [`kdna-creator`](./kdna-creator/SKILL.md)（三路径共创、以 `draft.json` 为主源的修订流程、三层分级门禁 `FORMAT_VALID` / `CRAFT_CHECKED`（`kdna lint`）/ `HUMAN_APPROVED` 与离线加密；进阶 `kdna.draft/1` 结构与 16 种形成方法参考见 [`kdna-creator/references/`](./kdna-creator/references/)）。重复执行且文件一致时返回 `0`；本地已有修改时返回 `2`，除非显式传入 `--force` / `--upgrade`（亦支持 `--only loader|creator`）。
 
 </details>
 
@@ -137,7 +137,7 @@ npx --registry=https://registry.npmmirror.com -y @aikdna/kdna-cli@0.49.2 --help
 <details>
 <summary><strong>MCP 工具清单、Resources、口令绑定与架构指南</strong></summary>
 
-- **默认 `tools/list`（4 个核心工具，实测 `3,070` B，严格 `< 3,200` B）：** `kdna.catalog`（单/多资产目录及 `view: "overview"|"catalog"`）、`kdna.read`（默认返回精简 `compact` 视图 `kdna.read.compact/1.2.0`，可用 `presentation: "body"|"full"|"raw"` 退出；支持受控 `all: true`，上限 `<= 25` 条且 `<= 32 KiB`；单资产自动默认 `asset_id`/`asset_version`/`budget_bytes`，并支持 `expand_handle`）、`kdna.diff` 与 `kdna.propose`（`human_only`、`auto_apply_allowed: false`）。全部旧工具名（`kdna.overview`、`kdna.overview_all`、`kdna.catalog_all`、`kdna.expand`、`kdna.reload`、`kdna.audit`、`kdna.binding-status` / `kdna.binding_status`、`kdna.inspect`、`kdna.cancel`）仍通过 `tools/call` 保持向后兼容。
+- **默认 `tools/list`（4 个核心工具，精简 schema）：** `kdna.catalog`（单/多资产目录及 `view: "overview"|"catalog"`）、`kdna.read`（默认返回精简 `compact` 视图 `kdna.read.compact/1.2.0`，可用 `presentation: "body"|"full"|"raw"` 退出；支持受控 `all: true`，上限 `<= 25` 条且 `<= 32 KiB`；单资产自动默认 `asset_id`/`asset_version`/`budget_bytes`，并支持 `expand_handle`）、`kdna.diff` 与 `kdna.propose`（`human_only`、`auto_apply_allowed: false`）。全部旧工具名（`kdna.overview`、`kdna.overview_all`、`kdna.catalog_all`、`kdna.expand`、`kdna.reload`、`kdna.audit`、`kdna.binding-status` / `kdna.binding_status`、`kdna.inspect`、`kdna.cancel`）仍通过 `tools/call` 保持向后兼容。
 - **会话与资源：** 内置 FIFO 会话队列并向客户端暴露绑定资产的 MCP `resources`。
 - **零落盘口令绑定：** 单文件支持 `--password-keychain <service[:account]>`、`--password-cmd <cmd>`、`--password-file <0600路径>` 或 `--password-fd <n>`（可配 `--password-slot-index <0-15>`）；绑定多个加密保护文件时，把对应文件的 `--asset-password-keychain`、`--asset-password-cmd`、`--asset-password-file` 或 `--asset-password-fd`（可配 `--asset-slot-index <0-15>`）紧跟在对应 `--asset` 之后。
 - **配置与架构文档：** [`mcp-server/README.md`](./mcp-server/README.md)、[`integrations/claude-desktop/README.md`](./integrations/claude-desktop/README.md)、[`docs/GETTING_STARTED.zh.md`](./docs/GETTING_STARTED.zh.md)、[`docs/dual-layer-wiki-and-kdna.md`](./docs/dual-layer-wiki-and-kdna.md)、[`docs/host-consumption-and-streaming.md`](./docs/host-consumption-and-streaming.md) 与 [`integrations/`](./integrations)。

@@ -1,9 +1,9 @@
 {
   "schema": "kdna.polishing-suite/1.0.0",
   "name": "author-polishing-template",
-  "description": "Zero-dependency Track A internal author polishing template (Arm 0 bare vs. prior vs. candidate across >=2 model families with mandatory [] out-of-domain negative controls).",
-  "track": "track_a_internal_polishing",
-  "rl09_public_benchmark_eligible": false,
+  "description": "Zero-dependency internal author polishing template (bare baseline vs. prior vs. candidate across >=2 model families with mandatory [] out-of-domain negative controls).",
+  "track": "internal_author_polishing",
+  "public_benchmark_eligible": false,
   "eval_only_never_train": true,
   "baseline_mode": "stateless_http_bare",
   "banlist": [
