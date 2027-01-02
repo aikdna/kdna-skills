@@ -1,9 +1,9 @@
 # Local Loader adapter contract
 
 This file describes the repository's consumer adapter, not a second public KDNA
-protocol. The MCP 0.11.0 adapter pins CLI 0.49.2, Core 0.39.2, and
-Read 0.15.2 (with same-minor forward compatibility from MIN_RUNTIME_VERSIONS CLI 0.48.0 / Core 0.38.0 / Read 0.14.0). The checkout's offline lock binds the same dependency archive
-digests. Read 0.15.2 implements kdna.read/0.7.0-candidate.
+protocol. The MCP 0.12.0 adapter pins CLI 0.50.0, Core 0.39.3, and
+Read 0.16.0 (with same-major forward compatibility from MIN_RUNTIME_VERSIONS CLI 0.50.0 / Core 0.39.3 / Read 0.16.0 gated on container 0.6.0 and kdna.read/0.7.0-candidate). The checkout's offline lock binds the same dependency archive
+digests. Read 0.16.0 implements kdna.read/0.7.0-candidate.
 
 The executable user workflow is [kdna-loader](../kdna-loader/SKILL.md).
 The concrete process/stdio boundary is [MCP README](../mcp-server/README.md).
@@ -49,7 +49,7 @@ Creator uses a separate authoring interface and permission channel.
 ## Presentation compatibility
 
 Default `tools/list` advertises 4 core tools (`kdna.catalog`, `kdna.read`,
-`kdna.diff`, `kdna.propose`; `3,070` UTF-8 bytes, strictly `< 3,200` B), while `tools/call`
+`kdna.diff`, `kdna.propose`; `3,109` UTF-8 bytes, strictly `< 3,200` B), while `tools/call`
 preserves backward-compatible dispatch for all legacy tool names (`kdna.overview`,
 `kdna.overview_all`, `kdna.catalog_all`, `kdna.expand`, `kdna.audit`,
 `kdna.reload`, `kdna.binding-status` / `kdna.binding_status`, `kdna.inspect`,

@@ -10,7 +10,7 @@
       "name": "kdna",
       "source": "./",
       "manifest": "./.codex-plugin/plugin.json",
-      "version": "0.11.0",
+      "version": "0.12.0",
       "category": "Productivity",
       "description": "Co-create, selectively read, and evolve local 0.6.0 .kdna judgment assets with explicit operator file binding and warn-only hooks."
     }

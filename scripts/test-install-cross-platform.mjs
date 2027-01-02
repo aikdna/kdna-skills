@@ -76,6 +76,7 @@ test("install-cross-platform.mjs supports all 7 Hosts across simulated Windows, 
       assert.equal(fs.existsSync(path.join(base, "kdna-loader", "references", "multi-asset-and-epistemic-rules.md")), true);
       assert.equal(fs.existsSync(path.join(base, "kdna-creator", "SKILL.md")), true);
       assert.equal(fs.existsSync(path.join(base, "kdna-creator", "agents", "openai.yaml")), true);
+      assert.equal(fs.existsSync(path.join(base, "kdna-creator", "references", "taste-and-design-md.md")), true);
       assert.equal(fs.existsSync(path.join(base, "kdna-creator", "scripts", "native-asset-review.mjs")), true);
 
       // Re-run exits 0 cleanly without overwriting
@@ -154,7 +155,7 @@ test("install-cross-platform.mjs generates OS-specific MCP snippets and merges J
   assert.equal(winWorkBuddy.entry.command, "npx.cmd");
   assert.deepEqual(winWorkBuddy.entry.args, [
     "-y",
-    "@aikdna/kdna-mcp-server@0.11.0",
+    "@aikdna/kdna-mcp-server@0.12.0",
     "--asset",
     "C:\\Users\\author\\Documents\\work.kdna",
     "--allow-read",
@@ -178,7 +179,7 @@ test("install-cross-platform.mjs generates OS-specific MCP snippets and merges J
       servers: {
         kdna: {
           type: "local",
-          command: ["npx", "-y", "@aikdna/kdna-mcp-server@0.11.0", "--asset", "/opt/assets/work.kdna", "--allow-read"],
+          command: ["npx", "-y", "@aikdna/kdna-mcp-server@0.12.0", "--asset", "/opt/assets/work.kdna", "--allow-read"],
           enabled: true,
         },
       },
@@ -297,7 +298,7 @@ test("install-cross-platform.mjs generates OS-specific MCP snippets and merges J
     const ps1 = fs.readFileSync(path.join(REPO_ROOT, "install.ps1"), "utf8");
     assert.match(ps1, /Get-Item -LiteralPath \$cur -Force -ErrorAction SilentlyContinue/);
     assert.match(ps1, /Assert-NotReparsePoint \$SkillBase \$rel\r?\n\s*\$dst = Join-Path \$SkillBase \(\$rel -replace "\/", "\\"\)\r?\n\s*Remove-Item/);
-    assert.match(ps1, /Write-Host 'an asset\. Use `@aikdna\/kdna-cli@0\.49\.2`/);
+    assert.match(ps1, /Write-Host 'an asset\. Use `@aikdna\/kdna-cli@0\.50\.0`/);
     assert.match(ps1, /-ExecutionPolicy Bypass/);
     assert.match(ps1, /\.gemini\\config\\skills/);
     assert.doesNotMatch(ps1, /\.gemini\\antigravity\\skills/);

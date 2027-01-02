@@ -20,7 +20,7 @@ Whenever a delivered conditional `exception` (`When:` + `waive` or `replace_limi
 ## 3. Multi-Asset Conflict Arbitration
 
 When a user explicitly authorizes **multiple** `.kdna` files for one task:
-1. Inspect and read each authorized file's `catalog` or `overview` independently (direct CLI `0.49.2` supports `--assets /a.kdna,/b.kdna --mode catalog|overview --allow-read --format human`; MCP uses a repeatable `--asset` OS-`argv` allowlist with `kdna.catalog_all` / `kdna.overview_all` routed by `asset_id` and `artifact_digest`). Select only the relevant IDs per asset; never merge IDs across assets or scan directories.
+1. Inspect and read each authorized file's `catalog` or `overview` independently (direct CLI `0.50.0` supports `--assets /a.kdna,/b.kdna --mode catalog|overview --allow-read --format human`; MCP uses a repeatable `--asset` OS-`argv` allowlist with `kdna.catalog_all` / `kdna.overview_all` routed by `asset_id` and `artifact_digest`). Select only the relevant IDs per asset; never merge IDs across assets or scan directories.
 2. Attribute every contributing asset (`asset_id`, `version`, `artifact_digest`) and judgment ID distinctly.
 3. **If two authorized assets conflict without a user-declared precedence rule**: brake immediately, state both positions with their `applies_when` scopes and `boundaries`, and ask the user which asset governs this task.
 
@@ -29,7 +29,7 @@ When a user explicitly authorizes **multiple** `.kdna` files for one task:
 Before answering:
 1. Check every delivered `boundary`, conditional `exception` (`When:` + `waive`/`replace_limit`), `misuse`, `qualify`, and `conflict` item against the user's concrete case.
 2. Verify both clauses of any triggered conditional exception (what operational rule relaxed + what hard invariant remains enforced).
-3. Confirm every cited judgment ID was actually expanded in `exact_selection` (never `catalog`-only) and matches the active `artifact_digest`.
+3. Confirm every cited or applied judgment ID was actually expanded in a `kdna read` / `kdna_read` body response (`cited_ids ⊆ loaded_judgment_ids`, never `catalog`-only) and matches the active `artifact_digest`. If an out-of-domain turn passed the safety-brake scan with `0` governing judgments, skip the second read cleanly with zero forced citations.
 4. **Honest delta disposition & clean footer**: Compare the outcome against your 1-line pre-read baseline. Stay silent on `no_op` (do not invent theatrical compliance); call out real `[OVERRIDE]` (changed decision), `[BRAKE]` (refusal/conflict stop), `overridden_by_live_fact`, or `[GAP]` (uncovered collision). Place one concise human-readable attribution footer at the end (`asset_id`, `version`, short `artifact_digest`, cited judgment IDs; `action_authorization: not_evaluated`) without leaking raw schema jargon (`core_expression`, `boundary_ref`) into ordinary prose.
 
 ### Three-Way Feedback Triage (Never Auto-Edit `.kdna`)

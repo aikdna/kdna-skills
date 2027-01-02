@@ -31,6 +31,7 @@ export const SKILL_FILES = Object.freeze({
     "kdna-creator/references/co-creation-craft.md",
     "kdna-creator/references/draft-schema-and-methods.md",
     "kdna-creator/references/native-asset-authoring.md",
+    "kdna-creator/references/taste-and-design-md.md",
     "kdna-creator/scripts/native-asset-review.mjs",
   ],
 });
@@ -174,7 +175,7 @@ export function buildMcpConfigSnippet({
     baseArgs = [platform === "win32" ? pathImpl.normalize(localServer) : localServer];
   } else {
     command = platform === "win32" ? "npx.cmd" : "npx";
-    baseArgs = ["-y", "@aikdna/kdna-mcp-server@0.11.0"];
+    baseArgs = ["-y", "@aikdna/kdna-mcp-server@0.12.0"];
   }
 
   const args = [...baseArgs];
@@ -718,7 +719,7 @@ export function main(argv = process.argv.slice(2)) {
     if (!opts.check) {
       process.stdout.write(
         "\nSkill placement does not activate the Host or grant permission to read or create an asset.\n" +
-        "Use `@aikdna/kdna-cli@0.49.2` as the primary direct CLI route.\n",
+        "Use `@aikdna/kdna-cli@0.50.0` as the primary direct CLI route.\n",
       );
     }
     return 0;

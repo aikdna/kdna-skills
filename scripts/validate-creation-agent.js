@@ -16,6 +16,7 @@ const ACTIVE_REFERENCES = [
   "references/draft-schema-and-methods.md",
   "references/authoring-and-protection.md",
   "references/native-asset-authoring.md",
+  "references/taste-and-design-md.md",
 ];
 
 const RETIRED_STUDIO_FILES = [
@@ -50,8 +51,8 @@ const texts = {
 
 // Verify frontmatter, required references, and key native 0.6.0 routing contracts.
 assert.match(texts.skill, /^---\n[\s\S]*?\bname:\s*kdna-creator\b[\s\S]*?\n---/);
-assert.match(texts.skill, /^---\n[\s\S]*?\bversion:\s*0\.49\.2\b[\s\S]*?\n---/);
-assert.match(texts.skill, /^---\n[\s\S]*?\bcli_target:\s*"?@aikdna\/kdna-cli@0\.49\.2"?[\s\S]*?\n---/);
+assert.match(texts.skill, /^---\n[\s\S]*?\bversion:\s*0\.50\.0\b[\s\S]*?\n---/);
+assert.match(texts.skill, /^---\n[\s\S]*?\bcli_target:\s*"?@aikdna\/kdna-cli@0\.50\.0"?[\s\S]*?\n---/);
 for (const rel of ACTIVE_REFERENCES) {
   assert.ok(
     texts.skill.includes(`(${rel})`),
@@ -64,7 +65,7 @@ for (const rel of ACTIVE_REFERENCES) {
 }
 
 for (const token of [
-  "@aikdna/kdna-cli@0.49.2",
+  "@aikdna/kdna-cli@0.50.0",
   "works",
   "interview",
   "research",
