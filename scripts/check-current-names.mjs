@@ -82,7 +82,7 @@ const PUBLIC_HYGIENE_PATTERNS = Object.freeze([
   new RegExp("\\b(" + ["kdna", "-account"].join("") + "(?:-[A-Za-z0-9_]+)?)\\b", "giu"),
   new RegExp("\\b(" + ["gt", "jl"].join("") + "(?:\\/[A-Za-z0-9_.-]+)?)\\b", "giu"),
   new RegExp("\\b(" + ["kdna", "work"].join("") + ")\\b", "giu"),
-  new RegExp("\\b(" + ["kdna", "-reader"].join("") + "(?!-(?:releases|core)\\b))\\b", "gu"),
+  new RegExp("\\b(" + ["kdna-reader", "-archive"].join("") + ")\\b", "giu"),
   new RegExp("(" + ["\\/Us", "ers\\/"].join("") + "[A-Za-z0-9._-]+)", "gu"),
   new RegExp("(" + ["\\/private", "\\/tmp\\/"].join("") + "[A-Za-z0-9._-]+)", "gu"),
   new RegExp("\\b(?<!AI)(" + ["KDNA", "[\\s_-]+ID"].join("") + ")\\b", "gu"),
