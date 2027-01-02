@@ -61,8 +61,9 @@ export class AdapterError extends Error {
 }
 const invalid = () => new AdapterError("MCP_BINDING_INVALID", "The operator-selected local file is unavailable or changed.");
 const invalidProposalDir = () => new AdapterError("MCP_BINDING_INVALID", "The operator-supplied --proposal-out-dir directory is unavailable or invalid.");
+const invalidReceiptOut = () => new AdapterError("MCP_BINDING_INVALID", "The operator-supplied --receipt-out path is unavailable or invalid.");
 const invalidPassword = () => new AdapterError("MCP_BINDING_INVALID", "The operator-supplied password source is unavailable or invalid.");
-const invalidArguments = () => new AdapterError("MCP_ARGUMENT_INVALID", "Use --asset /absolute/selected.kdna [--asset-password-file /absolute/passphrase | --asset-password-fd <fd>=3.. | --asset-password-keychain <service[:account]> | --asset-password-cmd <cmd>] [--asset-slot-index <0-15>] [--asset ...] [--password-file ... | --password-fd ... | --password-keychain ... | --password-cmd ...] [--password-slot-index <0-15>] [--proposal-out-dir /absolute/dir] --allow-read, or start without a binding.");
+const invalidArguments = () => new AdapterError("MCP_ARGUMENT_INVALID", "Use --asset /absolute/selected.kdna [--asset-password-file /absolute/passphrase | --asset-password-fd <fd>=3.. | --asset-password-keychain <service[:account]> | --asset-password-cmd <cmd>] [--asset-slot-index <0-15>] [--asset ...] [--password-file ... | --password-fd ... | --password-keychain ... | --password-cmd ...] [--password-slot-index <0-15>] [--proposal-out-dir /absolute/dir] [--receipt-out /absolute/read.jsonl] [--emit-meta-receipt] [--cache-stable] --allow-read, or start without a binding.");
 const sameFile = (a, b) => a.isFile() && b.isFile() && a.dev === b.dev && a.ino === b.ino && a.size === b.size && a.mtimeMs === b.mtimeMs && a.ctimeMs === b.ctimeMs;
 const sameDiskStat = (a, b) => Boolean(a && b && a.dev === b.dev && a.ino === b.ino && a.mtimeMs === b.mtimeMs && a.size === b.size);
 
@@ -149,6 +150,183 @@ export function resolvePinnedDirectory(rawPath, { onError = invalidProposalDir }
     throw onError();
   }
   return canonicalDir;
+}
+
+const DARWIN_SYSTEM_SYMLINKS = new Map([
+  ["/var", "private/var"],
+  ["/tmp", "private/tmp"],
+  ["/etc", "private/etc"],
+]);
+
+function normalizeDarwinSystemSymlinkPrefix(targetDir) {
+  if (process.platform !== "darwin") return targetDir;
+  for (const [prefix, target] of DARWIN_SYSTEM_SYMLINKS.entries()) {
+    if (targetDir === prefix || targetDir.startsWith(prefix + "/")) {
+      try {
+        const st = fs.lstatSync(prefix);
+        if (st.isSymbolicLink() && fs.readlinkSync(prefix) === target) {
+          return "/" + target + targetDir.slice(prefix.length);
+        }
+      } catch {
+        // Leave targetDir unchanged; downstream checks will fail closed.
+      }
+      break;
+    }
+  }
+  return targetDir;
+}
+
+function assertNoSymlinkAncestors(targetDir, { onSymlink, onError }) {
+  const parsed = path.parse(targetDir);
+  const rel = targetDir.slice(parsed.root.length);
+  const segments = rel.split(/[\\/]+/).filter(Boolean);
+  let cursor = parsed.root;
+  for (const seg of segments) {
+    cursor = path.join(cursor, seg);
+    let st;
+    try {
+      st = fs.lstatSync(cursor);
+    } catch (err) {
+      if (err?.code === "ENOENT") return;
+      throw onError();
+    }
+    if (st.isSymbolicLink()) {
+      if (process.platform === "darwin" && DARWIN_SYSTEM_SYMLINKS.has(cursor)) {
+        try {
+          if (fs.readlinkSync(cursor) === DARWIN_SYSTEM_SYMLINKS.get(cursor)) continue;
+        } catch { /* fall through */ }
+      }
+      throw onSymlink();
+    }
+    if (!st.isDirectory()) throw onError();
+  }
+}
+
+export function resolvePinnedReceiptPath(rawPath, { onError = invalidReceiptOut } = {}) {
+  if (hasTraversalSegment(rawPath) || !isAbsoluteForCurrentPlatform(rawPath) || rawPath.endsWith("/") || rawPath.endsWith("\\")) {
+    throw onError();
+  }
+  const baseName = path.basename(rawPath);
+  if (!baseName || baseName === "." || baseName === "..") {
+    throw onError();
+  }
+  const parentRaw = path.dirname(rawPath);
+  assertNoSymlinkAncestors(parentRaw, {
+    onSymlink: () => new AdapterError("KDNA_RECEIPT_SYMLINK_REFUSED", "The operator-supplied --receipt-out parent directory contains a symlink."),
+    onError,
+  });
+  const normalizedParent = normalizeDarwinSystemSymlinkPrefix(parentRaw);
+  const canonicalParent = resolvePinnedDirectory(normalizedParent, { onError });
+  const targetPath = path.join(canonicalParent, baseName);
+  let targetStat = null;
+  try {
+    targetStat = fs.lstatSync(targetPath);
+  } catch (err) {
+    if (err?.code !== "ENOENT") throw onError();
+  }
+  if (targetStat) {
+    if (targetStat.isSymbolicLink()) {
+      throw new AdapterError("KDNA_RECEIPT_SYMLINK_REFUSED", "The operator-supplied --receipt-out target is a symlink.");
+    }
+    if (!targetStat.isFile()) {
+      throw onError();
+    }
+  }
+  return targetPath;
+}
+
+const receiptWriteQueues = new Map();
+
+async function appendMcpReceiptLineUnlocked(receiptPath, record) {
+  if (hasTraversalSegment(receiptPath) || !isAbsoluteForCurrentPlatform(receiptPath) || receiptPath.endsWith("/") || receiptPath.endsWith("\\")) {
+    throw new AdapterError("MCP_RECEIPT_WRITE_FAILED", "Receipt path must be an absolute non-traversal file path.");
+  }
+  const baseName = path.basename(receiptPath);
+  if (!baseName || baseName === "." || baseName === "..") {
+    throw new AdapterError("MCP_RECEIPT_WRITE_FAILED", "Receipt file name is invalid.");
+  }
+  const parentRaw = path.dirname(receiptPath);
+  assertNoSymlinkAncestors(parentRaw, {
+    onSymlink: () => new AdapterError("KDNA_RECEIPT_SYMLINK_REFUSED", "Refused to append receipt under a symlinked parent directory."),
+    onError: () => new AdapterError("MCP_RECEIPT_WRITE_FAILED", "Receipt parent directory is unavailable or invalid."),
+  });
+  const normalizedParent = normalizeDarwinSystemSymlinkPrefix(parentRaw);
+  const canonicalParent = resolvePinnedDirectory(normalizedParent, {
+    onError: () => new AdapterError("KDNA_RECEIPT_SYMLINK_REFUSED", "Receipt parent directory is unavailable, non-writable, or symlinked."),
+  });
+  const targetPath = path.join(canonicalParent, baseName);
+
+  let preStat = null;
+  try {
+    preStat = await fs.promises.lstat(targetPath);
+  } catch (err) {
+    if (err?.code !== "ENOENT") {
+      throw new AdapterError("MCP_RECEIPT_WRITE_FAILED", "Unable to stat receipt output target.");
+    }
+  }
+  if (preStat && (preStat.isSymbolicLink() || !preStat.isFile())) {
+    throw new AdapterError("KDNA_RECEIPT_SYMLINK_REFUSED", "Refused to append receipt to a symlink or non-regular file.");
+  }
+
+  const openFlags = fs.constants.O_CREAT | fs.constants.O_APPEND | fs.constants.O_WRONLY | (fs.constants.O_NOFOLLOW || 0);
+  let handle = null;
+  try {
+    try {
+      handle = await fs.promises.open(targetPath, openFlags, 0o600);
+    } catch (openErr) {
+      if (openErr?.code === "ELOOP" || openErr?.code === "EMLINK") {
+        throw new AdapterError("KDNA_RECEIPT_SYMLINK_REFUSED", "Refused to follow symlink while opening receipt target.");
+      }
+      throw new AdapterError("MCP_RECEIPT_WRITE_FAILED", "Failed to open receipt output file.");
+    }
+    const openedStat = await handle.stat();
+    if (!openedStat.isFile()) {
+      throw new AdapterError("KDNA_RECEIPT_SYMLINK_REFUSED", "Opened receipt target is not a regular file.");
+    }
+    if (preStat && preStat.ino !== 0 && openedStat.ino !== 0 && (preStat.dev !== openedStat.dev || preStat.ino !== openedStat.ino)) {
+      throw new AdapterError("KDNA_RECEIPT_SYMLINK_REFUSED", "Receipt target changed identity during open.");
+    }
+    if (process.platform !== "win32") {
+      if (typeof handle.chmod !== "function") {
+        throw new AdapterError("MCP_RECEIPT_WRITE_FAILED", "Unable to enforce mode 0600 on receipt output file.");
+      }
+      await handle.chmod(0o600);
+      const postStat = await handle.stat();
+      if (!postStat.isFile() || (postStat.mode & 0o077) !== 0) {
+        throw new AdapterError("MCP_RECEIPT_WRITE_FAILED", "Receipt output file permissions could not be restricted to mode 0600.");
+      }
+    }
+    const serialized = typeof record === "string" ? record : JSON.stringify(record);
+    const cleanLine = serialized.replace(/\r?\n/g, "");
+    const payload = Buffer.from(cleanLine + "\n", "utf8");
+    let offset = 0;
+    while (offset < payload.length) {
+      const { bytesWritten } = await handle.write(payload, offset, payload.length - offset);
+      if (!bytesWritten) throw new AdapterError("MCP_RECEIPT_WRITE_FAILED", "Short write while appending receipt line.");
+      offset += bytesWritten;
+    }
+    await handle.sync();
+  } catch (err) {
+    if (err instanceof AdapterError) throw err;
+    throw new AdapterError("MCP_RECEIPT_WRITE_FAILED", "Failed to append receipt line.");
+  } finally {
+    if (handle) await handle.close().catch(() => undefined);
+  }
+  return { file: targetPath, mode: "0600" };
+}
+
+export async function appendMcpReceiptLine(receiptPath, record) {
+  const queueKey = typeof receiptPath === "string" ? receiptPath : "";
+  const prev = receiptWriteQueues.get(queueKey) ?? Promise.resolve();
+  const next = prev.catch(() => undefined).then(() => appendMcpReceiptLineUnlocked(receiptPath, record));
+  receiptWriteQueues.set(queueKey, next);
+  try {
+    return await next;
+  } finally {
+    if (receiptWriteQueues.get(queueKey) === next) {
+      receiptWriteQueues.delete(queueKey);
+    }
+  }
 }
 
 function stripTrailingNewline(bytes) {
@@ -271,7 +449,8 @@ function copyAssetFile(selectedPath, destinationPath) {
 // Only the local operator/trusted launcher supplies argv, never MCP input.
 export function bindOperatorInput(argv, { passwordSources = null } = {}) {
   const selected = [];
-  let allowed = false, sharedCredential, sharedSlotIndex, proposalOutDirRaw;
+  let allowed = false, sharedCredential, sharedSlotIndex, proposalOutDirRaw, receiptOutRaw;
+  let emitMetaReceipt = false, defaultCacheStable = false;
   let resolvedPwSources = passwordSources;
   const requirePasswordSources = () => {
     if (!resolvedPwSources) resolvedPwSources = loadDefaultPasswordSources();
@@ -297,6 +476,15 @@ export function bindOperatorInput(argv, { passwordSources = null } = {}) {
       if (typeof value !== "string" || value.length === 0) throw invalidArguments();
       proposalOutDirRaw = value;
       i++;
+    } else if (flag === "--receipt-out") {
+      if (receiptOutRaw !== undefined) throw invalidArguments();
+      if (typeof value !== "string" || value.length === 0) throw invalidArguments();
+      receiptOutRaw = value;
+      i++;
+    } else if (flag === "--emit-meta-receipt" && !emitMetaReceipt) {
+      emitMetaReceipt = true;
+    } else if (flag === "--cache-stable" && !defaultCacheStable) {
+      defaultCacheStable = true;
     } else if (flag === "--password-slot-index" || flag === "--asset-slot-index") {
       const forAsset = flag === "--asset-slot-index", asset = selected.at(-1);
       if (forAsset ? !asset || asset.slotIndex !== undefined : sharedSlotIndex !== undefined) {
@@ -378,12 +566,18 @@ export function bindOperatorInput(argv, { passwordSources = null } = {}) {
   const validatedProposalOutDir = proposalOutDirRaw !== undefined
     ? resolvePinnedDirectory(proposalOutDirRaw, { onError: invalidProposalDir })
     : null;
+  const validatedReceiptOutPath = receiptOutRaw !== undefined
+    ? resolvePinnedReceiptPath(receiptOutRaw, { onError: invalidReceiptOut })
+    : null;
 
   const passphraseBuffers = new Set();
   let directory = null, identity = null, closed = false;
   const binding = {
     state: "unbound", file: null, passwordFile: null, slotIndex: null, name: null, digest: null, assets: [],
     proposalOutDir: validatedProposalOutDir,
+    receiptOutPath: validatedReceiptOutPath,
+    emitMetaReceipt,
+    defaultCacheStable,
     getPassphrase() { return null; },
     assertReadable() {
       if (closed) throw new AdapterError("MCP_BINDING_CANCELLED", "This process binding is closed. The operator must start a new process to select again.");
@@ -396,6 +590,7 @@ export function bindOperatorInput(argv, { passwordSources = null } = {}) {
       this.passwordFile = null;
       this.slotIndex = null;
       this.proposalOutDir = null;
+      this.receiptOutPath = null;
       for (const buf of passphraseBuffers) {
         buf.fill(0);
       }

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.0 (2027-01-02)
+
+- Release `@aikdna/kdna-mcp-server@0.12.0` pinned to `@aikdna/kdna-cli@0.50.0`, `@aikdna/kdna-core@0.39.3`, and `@aikdna/kdna-read@0.16.0` (`kdna.read/0.7.0-candidate`), advancing `MIN_RUNTIME_VERSIONS` to `cli: "0.50.0"`, `core: "0.39.3"`, and `read: "0.16.0"` with same-major forward compatibility (`>= minimum` gated on `container: "0.6.0"` and `read_contract: "kdna.read/0.7.0-candidate"`).
+- Add prompt-cache-stable reading (`cache_stable: true` on `kdna.catalog`, `kdna.catalog_all`, `kdna.overview`, `kdna.overview_all`, `kdna.read`, and `kdna.expand`, plus optional `--cache-stable` server startup default) producing byte-identical `content[0].text` across calls with zero per-session handle drift, alongside opt-in out-of-band `kdna.read.receipt/1.0.0` audit logging (`--receipt-out <abs-jsonl>`, mode `0600`, symlink-refused) and opt-in `--emit-meta-receipt` (never emitting `CallToolResult._meta` by default).
+- Expand `kdna.read` with single-call multi-asset batch `selections[]`, `wire_dedup: true` (`kdna.read.wire/2`), `section` resolution (with Chinese/Arabic numeral normalization and `KDNA_SECTION_EMPTY` guard), and `max_brake_hops` transitive-brake folding while keeping `tools/list` strictly under `3,200` UTF-8 bytes; unify `kdna.catalog_all` (`compact`) onto `composeMultiAssetCatalog` and propagate `has_calibration` catalog hints across subprocess IPC.
+- Sync `kdna-creator`, `kdna-loader`, cross-platform installers (`install.sh`, `install.ps1`, `scripts/install-cross-platform.mjs`), native plugin manifests, and integration guides to `@aikdna/kdna-cli@0.50.0` and `@aikdna/kdna-mcp-server@0.12.0`, shipping `kdna-creator/references/taste-and-design-md.md` in creator installs.
+
 ## 0.11.0 (2027-01-01)
 
 - Release `@aikdna/kdna-mcp-server@0.11.0` pinned to live published `@aikdna/kdna-cli@0.49.2`, `@aikdna/kdna-core@0.39.2`, and `@aikdna/kdna-read@0.15.2` (`kdna.read/0.7.0-candidate`), refreshing `mcp-server/vendor/` with the exact live published npm archives while keeping `MIN_RUNTIME_VERSIONS` at `cli: "0.49.0"`, `core: "0.39.0"`, and `read: "0.15.0"`.

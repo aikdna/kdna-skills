@@ -117,27 +117,33 @@ test("npm 11 global co-install layout with isolated nested Core/Read starts clea
   assert.equal(runtime.core.directory, path.join(cliNm, "@aikdna", "kdna-core"));
   assert.equal(runtime.read.directory, path.join(cliNm, "@aikdna", "kdna-read"));
 
-  // 2. Patch-forward tolerance within the same minor line without single-commit bindingBytes SHA lockstep.
+  // 2. Patch-forward and same-major minor-forward tolerance without single-commit bindingBytes SHA lockstep.
   const patchTemp = makeCanonicalTempRoot("mcp-patch-forward-");
   t.after(() => fs.rmSync(patchTemp, { recursive: true, force: true }));
   const patched = buildGlobalCoInstallLayout(patchTemp, { includeNestedMcpCopies: false });
   const cliPkgPath = path.join(patched.cliDir, "package.json");
   const cliPkg = JSON.parse(fs.readFileSync(cliPkgPath, "utf8"));
-  cliPkg.version = "0.49.2";
+  cliPkg.version = "0.51.0";
   fs.writeFileSync(cliPkgPath, JSON.stringify(cliPkg, null, 2) + "\n");
+  const readPkgPath = path.join(patched.cliNm, "@aikdna", "kdna-read", "package.json");
+  const readPkg = JSON.parse(fs.readFileSync(readPkgPath, "utf8"));
+  readPkg.version = "0.17.0";
+  fs.writeFileSync(readPkgPath, JSON.stringify(readPkg, null, 2) + "\n");
   const bindingPath = path.join(patched.cliDir, "public-contract-binding.json");
   const cliBinding = JSON.parse(fs.readFileSync(bindingPath, "utf8"));
-  cliBinding.implementation.version = "0.49.2";
-  cliBinding.source_binding_note = "Patch-forward compatibility test (changed bindingBytes SHA-256).";
+  cliBinding.implementation.version = "0.51.0";
+  cliBinding.accepted_read.version = "0.17.0";
+  cliBinding.source_binding_note = "Minor-forward compatibility test with valid container/read_contract tuple.";
   fs.writeFileSync(bindingPath, JSON.stringify(cliBinding, null, 2) + "\n");
   const patchRuntime = resolveNativeRuntime(patched.mcpDir);
-  assert.equal(patchRuntime.cli.value.version, "0.49.2");
+  assert.equal(patchRuntime.cli.value.version, "0.51.0");
+  assert.equal(patchRuntime.read.value.version, "0.17.0");
 
   // 3. Real stdio MCP process spawned from global co-install layout completes handshake + catalog + cancel.
   const asset = path.join(fixturesDir, "graph-cross.kdna");
   const proc = launchMcp(t, path.join(mcpDir, "bin", "kdna-mcp.mjs"), ["--asset", asset, "--allow-read"]);
   const init = await proc.initialize();
-  assert.equal(init.serverInfo.version, "0.11.0");
+  assert.equal(init.serverInfo.version, "0.12.0");
   const status = decoded(await proc.call("kdna.binding-status"));
   assert.equal(status.state, "bound");
   assert.equal(status.body_view_contract, "kdna.read.model-view/0.2.0");
@@ -150,11 +156,14 @@ test("npm 11 global co-install layout with isolated nested Core/Read starts clea
 });
 
 test("runtime guard still fails closed with MCP_RUNTIME_INVALID on diamond Core split, downgrades, untrusted symlinks, and tuple drift", async (t) => {
-  assert.equal(isCompatibleSameMinor("0.49.2", "0.49.2"), true);
-  assert.equal(isCompatibleSameMinor("0.49.2", "0.49.2"), true);
-  assert.equal(isCompatibleSameMinor("0.48.1", "0.49.2"), false);
-  assert.equal(isCompatibleSameMinor("0.50.0", "0.49.2"), false);
-  assert.equal(isCompatibleSameMinor("0.49.2-rc.1", "0.49.2"), false);
+  assert.equal(isCompatibleSameMinor("0.50.0", "0.50.0"), true);
+  assert.equal(isCompatibleSameMinor("0.50.3", "0.50.0"), true);
+  assert.equal(isCompatibleSameMinor("0.51.0", "0.50.0"), true);
+  assert.equal(isCompatibleSameMinor("0.17.0", "0.16.0"), true);
+  assert.equal(isCompatibleSameMinor("0.49.2", "0.50.0"), false);
+  assert.equal(isCompatibleSameMinor("0.15.2", "0.16.0"), false);
+  assert.equal(isCompatibleSameMinor("1.0.0", "0.50.0"), false);
+  assert.equal(isCompatibleSameMinor("0.50.0-rc.1", "0.50.0"), false);
 
   // (a) Real diamond Core split: Read has its own nested shadow Core copy distinct from CLI's Core.
   await t.test("real diamond Core split between CLI and Read", async () => {
@@ -174,29 +183,39 @@ test("runtime guard still fails closed with MCP_RUNTIME_INVALID on diamond Core 
     assert.match(errText, /MCP_RUNTIME_INVALID/);
   });
 
-  // (b) Version downgrades below minimum floor (CLI 0.47.12, Core 0.37.18, Read 0.13.12).
+  // (b) Version downgrades below minimum floor (CLI 0.49.2, Core 0.39.2, Read 0.15.2), wrong major, and contract tuple drift.
   for (const [label, mutate] of [
-    ["CLI downgrade 0.47.12", ({ cliDir }) => {
+    ["CLI downgrade 0.49.2", ({ cliDir }) => {
       const p = path.join(cliDir, "package.json");
-      const m = JSON.parse(fs.readFileSync(p, "utf8")); m.version = "0.47.12"; fs.writeFileSync(p, JSON.stringify(m));
+      const m = JSON.parse(fs.readFileSync(p, "utf8")); m.version = "0.49.2"; fs.writeFileSync(p, JSON.stringify(m));
       const b = path.join(cliDir, "public-contract-binding.json");
-      const bm = JSON.parse(fs.readFileSync(b, "utf8")); bm.implementation.version = "0.47.12"; fs.writeFileSync(b, JSON.stringify(bm));
+      const bm = JSON.parse(fs.readFileSync(b, "utf8")); bm.implementation.version = "0.49.2"; fs.writeFileSync(b, JSON.stringify(bm));
     }],
-    ["Core downgrade 0.37.18", ({ cliDir, cliNm }) => {
+    ["CLI major jump 1.0.0", ({ cliDir }) => {
+      const p = path.join(cliDir, "package.json");
+      const m = JSON.parse(fs.readFileSync(p, "utf8")); m.version = "1.0.0"; fs.writeFileSync(p, JSON.stringify(m));
+      const b = path.join(cliDir, "public-contract-binding.json");
+      const bm = JSON.parse(fs.readFileSync(b, "utf8")); bm.implementation.version = "1.0.0"; fs.writeFileSync(b, JSON.stringify(bm));
+    }],
+    ["Core downgrade 0.39.2", ({ cliDir, cliNm }) => {
       const p = path.join(cliNm, "@aikdna", "kdna-core", "package.json");
-      const m = JSON.parse(fs.readFileSync(p, "utf8")); m.version = "0.37.18"; fs.writeFileSync(p, JSON.stringify(m));
+      const m = JSON.parse(fs.readFileSync(p, "utf8")); m.version = "0.39.2"; fs.writeFileSync(p, JSON.stringify(m));
       const b = path.join(cliDir, "public-contract-binding.json");
-      const bm = JSON.parse(fs.readFileSync(b, "utf8")); bm.accepted_core.version = "0.37.18"; fs.writeFileSync(b, JSON.stringify(bm));
+      const bm = JSON.parse(fs.readFileSync(b, "utf8")); bm.accepted_core.version = "0.39.2"; fs.writeFileSync(b, JSON.stringify(bm));
     }],
-    ["Read downgrade 0.13.12", ({ cliDir, cliNm }) => {
+    ["Read downgrade 0.15.2", ({ cliDir, cliNm }) => {
       const p = path.join(cliNm, "@aikdna", "kdna-read", "package.json");
-      const m = JSON.parse(fs.readFileSync(p, "utf8")); m.version = "0.13.12"; fs.writeFileSync(p, JSON.stringify(m));
+      const m = JSON.parse(fs.readFileSync(p, "utf8")); m.version = "0.15.2"; fs.writeFileSync(p, JSON.stringify(m));
       const b = path.join(cliDir, "public-contract-binding.json");
-      const bm = JSON.parse(fs.readFileSync(b, "utf8")); bm.accepted_read.version = "0.13.12"; fs.writeFileSync(b, JSON.stringify(bm));
+      const bm = JSON.parse(fs.readFileSync(b, "utf8")); bm.accepted_read.version = "0.15.2"; fs.writeFileSync(b, JSON.stringify(bm));
     }],
     ["Tuple container drift 0.5.0", ({ cliDir }) => {
       const b = path.join(cliDir, "public-contract-binding.json");
       const bm = JSON.parse(fs.readFileSync(b, "utf8")); bm.tuple.container = "0.5.0"; fs.writeFileSync(b, JSON.stringify(bm));
+    }],
+    ["Tuple read contract drift", ({ cliDir }) => {
+      const b = path.join(cliDir, "public-contract-binding.json");
+      const bm = JSON.parse(fs.readFileSync(b, "utf8")); bm.tuple.read = "kdna.read/0.9.0-incompatible"; fs.writeFileSync(b, JSON.stringify(bm));
     }],
     ["CLI/Core binding mismatch", ({ cliDir }) => {
       const b = path.join(cliDir, "public-contract-binding.json");

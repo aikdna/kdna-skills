@@ -1,23 +1,24 @@
 # Creation Agent Adapter Contract (Native `0.6.0`)
 
 The standalone creation entry is [KDNA Creator](../kdna-creator/SKILL.md), paired
-with four focused on-demand references:
+with five focused on-demand references:
 [co-creation-craft.md](../kdna-creator/references/co-creation-craft.md),
 [draft-schema-and-methods.md](../kdna-creator/references/draft-schema-and-methods.md),
 [authoring-and-protection.md](../kdna-creator/references/authoring-and-protection.md),
-and [native-asset-authoring.md](../kdna-creator/references/native-asset-authoring.md).
+[native-asset-authoring.md](../kdna-creator/references/native-asset-authoring.md),
+and [taste-and-design-md.md](../kdna-creator/references/taste-and-design-md.md).
 This repository contributes authoring guidance and digest-bound review tooling,
 not a second public parser, component interpreter, or compiler.
 
 ## Authoring & Compilation Boundary
 
-1. **Direct native CLI (`@aikdna/kdna-cli@0.49.2`)**: Creation, validation,
+1. **Direct native CLI (`@aikdna/kdna-cli@0.50.0`)**: Creation, validation,
    revision, diffing, and permanently account-free offline protection run
    through the official CLI (`init`, `validate-input`, `compile`,
    `create --draft`, `inspect`, `validate --system`, `read`, `review`, `diff`,
    `doctor`, `explain`, `protect`, `unprotect`, and `source-open` /
    `source-pack` for external `.kdna` files without a `draft.json`).
-2. **Read-only MCP stays separate**: `@aikdna/kdna-mcp-server@0.11.0` remains a
+2. **Read-only MCP stays separate**: `@aikdna/kdna-mcp-server@0.12.0` remains a
    strictly read-only OS-`argv`-bound local stdio adapter (supporting single
    `--asset` or explicit repeatable `--asset` allowlists). It does not expose
    compile, create, or write tools.

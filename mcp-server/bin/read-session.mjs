@@ -8,12 +8,13 @@ import { AdapterError } from "./operator-binding.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-// Minimum compatible versions within the same minor line (blocks downgrades and
-// major/minor drift while allowing patch updates without single-commit SHA lockstep).
+// Minimum compatible versions within the same major line (allows forward
+// patch and minor upgrades while relying on container/read_contract tuple
+// checks for breaking-contract gating and blocking downgrades/major jumps).
 export const MIN_RUNTIME_VERSIONS = Object.freeze({
-  cli: "0.49.0",
-  core: "0.39.0",
-  read: "0.15.0",
+  cli: "0.50.0",
+  core: "0.39.3",
+  read: "0.16.0",
   container: "0.6.0",
   read_contract: "kdna.read/0.7.0-candidate",
 });
@@ -25,7 +26,9 @@ export function isCompatibleSameMinor(actual, minimum) {
   const a = SEMVER_STABLE.exec(actual);
   const m = SEMVER_STABLE.exec(minimum);
   if (!a || !m) return false;
-  return Number(a[1]) === Number(m[1]) && Number(a[2]) === Number(m[2]) && Number(a[3]) >= Number(m[3]);
+  const aMaj = Number(a[1]), aMin = Number(a[2]), aPat = Number(a[3]);
+  const mMaj = Number(m[1]), mMin = Number(m[2]), mPat = Number(m[3]);
+  return aMaj === mMaj && (aMin > mMin || (aMin === mMin && aPat >= mPat));
 }
 
 function runtimeError(message) {
@@ -330,6 +333,7 @@ export function extractSidecarFromCompactCatalog(compact) {
     if (row.has_qualify === true) entry.has_qualify = true;
     if (row.has_boundary === true || allHaveBoundary) entry.has_boundary = true;
     if (row.has_exception === true) entry.has_exception = true;
+    if (row.has_calibration === true) entry.has_calibration = true;
     if (Object.keys(entry).length > 0) routingHints[jid] = Object.freeze(entry);
   }
 

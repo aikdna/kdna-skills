@@ -1,6 +1,6 @@
 # Human + Agent Co-Creation Craft Playbook (Native `0.6.0`)
 
-This reference expands the procedural craft behind [`SKILL.md`](../SKILL.md) for turning lived experience, authored works, or compared reference materials into high-signal native `0.6.0` `.kdna` assets using `@aikdna/kdna-cli@0.49.2`. It encodes interaction discipline and anti-distortion safeguards without replacing Core's structural authority or introducing numerical quality scores.
+This reference expands the procedural craft behind [`SKILL.md`](../SKILL.md) for turning lived experience, authored works, or compared reference materials into high-signal native `0.6.0` `.kdna` assets using `@aikdna/kdna-cli@0.50.0` (compatible with `0.49.2+`). It encodes interaction discipline and anti-distortion safeguards without replacing Core's structural authority or introducing numerical quality scores.
 
 ---
 
@@ -50,6 +50,12 @@ Track six orthogonal slots internally for each load-bearing judgment before movi
 4. **`applies_when`**: Which actor, task slice, and operating phase (`prep` / `review` / `live`) activate it?
 5. **`boundaries + exceptions`**: Where does it stop applying (`boundaries`), and what verified condition relaxes or replaces that limit (`exceptions`: `When:` + `waive` / `replace_boundary`)?
 6. **`misuse`**: How do people or Agents commonly misapply or over-extrapolate this rule?
+
+**First-Person Three Questions (Interview & Stage A/B Review Probes)**:
+Beyond generic preference prompts, anchor high-leverage judgments with three first-person probes (still asking at most 1 focused question per live `interview` turn):
+1. **Desired feel & taste**: *"What did you want the work or outcome to feel like — and what subtle failure would immediately ruin it?"* Grounds lived aesthetic and taste (`feeling`, `preference`, `value_order`, contrastive `example`, `misuse[]`) without reducing a living person to a static aesthetic archetype label (see [taste-and-design-md.md](taste-and-design-md.md)).
+2. **Non-negotiable stop-boundaries & escalation thresholds**: *"Where do you refuse to cross a line even under pressure — what missing signal should trigger an alert, and when should an assistant act quietly versus stop and escalate to you?"* Grounds hard `boundaries`, negative-silence cues (an expected signal that failed to occur), and quiet-execution vs. human-escalation thresholds.
+3. **Lived trade-off & invalidation trigger**: *"What real trade-off or past scar taught you this rule — and what concrete counterexample or live evidence would overturn or recalibrate it?"* Grounds real `experience`, conditional `exceptions`, and explicit `reasons[].role = "calibration"` invalidation cues (§5E).
 
 **Scope of turn-length caps**:
 - **Live `--mode interview` turns ONLY**: Keep Agent prompts to **1 open dilemma per turn** and **`<= 2–3` short sentences** so the human speaks in their own words instead of reading walls of text. **Never present `Option A / Option B / Option C` multiple-choice quizzes**, which manufacture synthetic consensus and erase the author's natural vocabulary.
@@ -195,6 +201,46 @@ Empirical cross-model blind evaluations exposed two recurring authoring leaks th
 }
 ```
 
+### 5E. Authoring `calibration` Reasons & `decision_rule` Components (Protected Under Budget Degradation)
+
+When selective readers (`@aikdna/kdna-read@0.16.0+` / `@aikdna/kdna-cli@0.50.0+`) deliver compact closures under a tight `--budget-strategy degrade` cap, lower-priority commentary is trimmed before safety constraints. Two authoring slots are explicitly elevated into the protected retention layer so decisive judgment logic survives tight context budgets:
+
+1. **`reasons[].role = "calibration"` (Explicit Invalidation & Override Triggers)**:
+   - In `kdna.draft/1`, `reasons` accepts plain strings (`string[]`) or typed `{ "statement": "...", "role": "support" | "counter" | "qualification" | "calibration" }` entries.
+   - Use `role: "calibration"` for concrete belief-revision cues — the exact counterexample, measurement threshold, or live condition that invalidates or overrides the judgment.
+   - Compact selective readers protect `reasons[role="calibration"]` from tight-budget stripping and surface a sparse `has_calibration: true` routing hint in Step-1 `catalog[]` when present.
+2. **`method.components[].role = "decision_rule"` (Decisive Pass/Fail & Tie-Breaking Rule)**:
+   - When using `criteria_comparison` (where `decision_rule` is a required role in `method.roles`), state the concrete pass/fail or tie-breaking rule crisply in `method.roles.decision_rule` (which compiles to `method.components[].role = "decision_rule"`).
+   - Compact selective readers keep `method.components[role="decision_rule"]` in the protected retention tier during tight budget degradation instead of dropping it with auxiliary method commentary.
+
+```json
+{
+  "id": "review:require-fresh-run-evidence",
+  "focus": "When can a PR pass without a fresh verification run?",
+  "statement": "Hold merge whenever behavior changed until the latest commit has a fresh test run; accept waiting for CI over trusting an older pass.",
+  "applies_when": "Final merge review on any PR touching runtime code or build configuration.",
+  "boundaries": "Stops applying to pure comment or documentation typo fixes with zero runtime impact.",
+  "reasons": [
+    {
+      "role": "support",
+      "statement": "Late rebase edits routinely break assumptions that passed on an earlier commit."
+    },
+    {
+      "role": "calibration",
+      "statement": "Recalibrate only if deterministic build inputs and test hashes prove the final commit executes identical bytecode to an already-verified run."
+    }
+  ],
+  "method": {
+    "term": "criteria_comparison",
+    "roles": {
+      "criterion": "Exact commit SHA matches a fresh post-edit verification output.",
+      "comparison_method": "Compare the verification log commit hash against PR HEAD.",
+      "decision_rule": "Approve only on exact commit match; hold immediately on stale logs or missing run evidence."
+    }
+  }
+}
+```
+
 ---
 
 ## 6. Cross-Domain Examples (Beyond Software Engineering)
@@ -237,7 +283,7 @@ Treat structural checks, deterministic craft checks, empirical model polishing, 
 ### Stage A (Naked Topic Gate) -> Stage B (Exception-First Triage)
 Never dump 20+ full judgment cards on an author at once:
 1. **Stage A — Naked Topic Gate (Mandatory Before Expanding Bodies)**: Present the bare `{ id, focus, applies_when }` list stripped of all defensive prose caveats, boilerplate prefixes, and polished rationale so the human locks each real question, merges duplicates, and cuts out-of-scope topics first. Do **not** expand bodies or auto-adopt drafts (`auto_ready_clear: false`) before this human sign-off.
-2. **Stage B — Exception-First Layered Review (`Adopt / Revise / Reject`)**: Put **live unresolved conflicts, missing stop-boundaries, and uncertain ASR/quote items at the very top** where human judgment matters most, followed by the clean load-bearing spine and optional extensions — always in natural language, never raw JSON:
+2. **Stage B — Exception-First Layered Review (`Adopt / Revise / Reject`)**: Put **live unresolved conflicts, missing stop-boundaries, and uncertain ASR/quote items at the very top** where human judgment matters most, followed by the clean load-bearing spine and optional extensions — always in natural language, never raw JSON. Probe any thin row with the **First-Person Three Questions** (§2A: desired feel/taste, non-negotiable stop-line & quiet-vs-escalate boundary, and lived scar + `calibration` invalidation trigger):
 
 | Layer | ID | Question (`focus`) | Stance & Accepted Cost | Applies When / Stops When | Provenance | Disposition |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -276,7 +322,7 @@ Ask the author whether the 18-character question leads to the merge decision whe
 | The author reports passing tests and the review needs the final commit's actual run. | Request fresh run evidence under #19. Read it alongside #01 when deciding whether to approve. |
 | A real production incident needs immediate containment. | Use #22's incident scope and floors for that case. |
 
-With CLI `0.49.2`, save the published Chinese asset locally (primary mirror [`dl.aikdna.com`](https://dl.aikdna.com/exemplars/code-review/1.0.2/kdna-code-review-system-1.0.2.zh-CN.kdna) or [GitHub Releases](https://github.com/aikdna/kdna-assets/releases/download/kdna-code-review-system-1.0.2/kdna-code-review-system-1.0.2.zh-CN.kdna)) and run the following reads. In raw JSON, check the original words in judgment entries under `envelope.content.closure` and the roles of the delivered relationship entries.
+With CLI `0.50.0` (or `0.49.2+`), save the published Chinese asset locally (primary mirror [`dl.aikdna.com`](https://dl.aikdna.com/exemplars/code-review/1.0.2/kdna-code-review-system-1.0.2.zh-CN.kdna) or [GitHub Releases](https://github.com/aikdna/kdna-assets/releases/download/kdna-code-review-system-1.0.2/kdna-code-review-system-1.0.2.zh-CN.kdna)) and run the following reads. In raw JSON, check the original words in judgment entries under `envelope.content.closure` and the roles of the delivered relationship entries.
 
 ```sh
 asset=./kdna-code-review-system-1.0.2.zh-CN.kdna

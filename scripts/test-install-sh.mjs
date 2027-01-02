@@ -47,6 +47,7 @@ test('install.sh --dir installs kdna-loader and active kdna-creator files withou
     assert.equal(fs.existsSync(path.join(targetDir, 'kdna-creator', 'references', 'co-creation-craft.md')), true);
     assert.equal(fs.existsSync(path.join(targetDir, 'kdna-creator', 'references', 'draft-schema-and-methods.md')), true);
     assert.equal(fs.existsSync(path.join(targetDir, 'kdna-creator', 'references', 'native-asset-authoring.md')), true);
+    assert.equal(fs.existsSync(path.join(targetDir, 'kdna-creator', 'references', 'taste-and-design-md.md')), true);
     assert.equal(fs.existsSync(path.join(targetDir, 'kdna-creator', 'scripts', 'native-asset-review.mjs')), true);
     assert.equal(fs.existsSync(path.join(targetDir, 'kdna-creator', 'agents', 'openai.yaml')), true);
 
@@ -206,12 +207,12 @@ test('install.sh --check detects legacy 0.42.0-rc.local-agent.1 drift/orphans an
     const upgradedLoader = fs.readFileSync(path.join(targetDir, 'kdna-loader', 'SKILL.md'), 'utf8');
     const sourceLoader = fs.readFileSync(path.join(REPO_ROOT, 'kdna-loader', 'SKILL.md'), 'utf8');
     assert.equal(upgradedLoader, sourceLoader);
-    assert.match(upgradedLoader, /^---\n[\s\S]*?\bversion:\s*0\.49\.2\b[\s\S]*?\bcli_target:\s*"@aikdna\/kdna-cli@0\.49\.2"[\s\S]*?\n---/);
+    assert.match(upgradedLoader, /^---\n[\s\S]*?\bversion:\s*0\.50\.0\b[\s\S]*?\bcli_target:\s*"@aikdna\/kdna-cli@0\.50\.0"[\s\S]*?\n---/);
 
     const upgradedCreator = fs.readFileSync(path.join(targetDir, 'kdna-creator', 'SKILL.md'), 'utf8');
     const sourceCreator = fs.readFileSync(path.join(REPO_ROOT, 'kdna-creator', 'SKILL.md'), 'utf8');
     assert.equal(upgradedCreator, sourceCreator);
-    assert.match(upgradedCreator, /^---\n[\s\S]*?\bversion:\s*0\.49\.2\b[\s\S]*?\bcli_target:\s*"@aikdna\/kdna-cli@0\.49\.2"[\s\S]*?\n---/);
+    assert.match(upgradedCreator, /^---\n[\s\S]*?\bversion:\s*0\.50\.0\b[\s\S]*?\bcli_target:\s*"@aikdna\/kdna-cli@0\.50\.0"[\s\S]*?\n---/);
 
     // 3. Post-upgrade --check exits 0 cleanly
     const checkAfter = runInstall(['--dir', targetDir, '--check']);

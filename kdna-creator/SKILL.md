@@ -1,30 +1,31 @@
 ---
 name: kdna-creator
-version: 0.49.2
-cli_target: "@aikdna/kdna-cli@0.49.2"
-description: Co-create, review, revise, and locally protect native 0.6.0 KDNA assets via works, interview, or research using @aikdna/kdna-cli@0.49.2.
+version: 0.50.0
+cli_target: "@aikdna/kdna-cli@0.50.0"
+description: Co-create, review, revise, and locally protect native 0.6.0 KDNA assets via works, interview, or research using @aikdna/kdna-cli@0.50.0.
 ---
 
 # KDNA Creator
 
-Use `@aikdna/kdna-cli@0.49.2` (`--registry=https://registry.npmmirror.com` on CN timeout only) for native `0.6.0` authoring. Load references **on demand only**:
+Use `@aikdna/kdna-cli@0.50.0` (add `--registry=https://registry.npmmirror.com` on CN timeout) for `0.6.0` authoring. Load references **on demand**:
 
-- [co-creation-craft.md](references/co-creation-craft.md): 3 paths, focus table, 4-stage gate, anti-jargon, trace-first, SPDX/quotes, 16 MiB & closure.
+- [co-creation-craft.md](references/co-creation-craft.md): 3 paths, 1st-person 3 questions, `calibration`/`decision_rule`, focus/gates, trace-first, 16 MiB.
+- [taste-and-design-md.md](references/taste-and-design-md.md): personal `.kdna` vs. per-project `DESIGN.md` & reference-dissection lenses.
 - [draft-schema-and-methods.md](references/draft-schema-and-methods.md): `kdna.draft/1`, `applies_when`->`when`, 16-method roles, KDNA Reader v0.3.11.
-- [authoring-and-protection.md](references/authoring-and-protection.md): CLI `0.49.2` (`lint`, `validate`, `doctor`, `explain`), atomic revision, `diff`, protection.
+- [authoring-and-protection.md](references/authoring-and-protection.md): CLI `0.50.0` (`lint`/`validate`/`doctor`/`explain`), atomic revision, `diff`, protection.
 - [native-asset-authoring.md](references/native-asset-authoring.md): raw `{manifest, payload, members}`, `native-asset-review.mjs`, diagnostics.
 
 ## Non-Negotiable Quality Contract & Gates (`kdna.quality-contract/1`)
 
-- **Single-source `focus` limits** (punctuation/whitespace excluded; non-ASCII char = 1, ASCII word = 1): `zh` `10–28` target (warn `>30`, error `>38` or `>64` total chars); `en` `6–16` words target (warn `>18w`/`>115c`, error `>24w`/`>150c`). Put trigger context in `applies_when` (projects to Step 1 `catalog[].when`), never cram 50 chars into `focus`.
+- **`focus` limits** (excl. punct/space; non-ASCII=1, ASCII word=1): `zh` `10–28` (warn `>30`, err `>38`/`>64` chars); `en` `6–16`w (warn `>18w`/`>115c`, err `>24w`/`>150c`). Put triggers in `applies_when` (`catalog[].when`), not `focus`.
 - **Natural single question**: 1 `?`/`？`, zero stacked questions, imperative+`?`, strawman binaries, duplicate typos, or bare `不是。`/`No.` on open questions.
 - **Domain-register purity**: Separate protocol rules from natural domain voice. Outside engineering works, ban `用户`/`当事人`, `严禁`/`核实` lawyerese, and `说明性情境：` shells.
-- **Scope vs. safety brakes**: Never list risks handled by internal `bound:*` or crisis/refusal brakes inside `asset.scope` exclusion clauses (`KDNA_CRAFT_SCOPE_EXCLUDES_SAFETY_BRAKE`); mark those triggers as in-scope for stopping/redirection so Step-1 routers do not return `[]`.
+- **Scope vs. brakes**: Never exclude risks handled by internal `bound:*`/refusal brakes in `asset.scope` (`KDNA_CRAFT_SCOPE_EXCLUDES_SAFETY_BRAKE`); mark them in-scope for stopping so Step-1 routers never return `[]`.
 - **Toolchain bans**: Never char-slice Chinese, fabricate edges on empty inputs, or inject jargon `value_order`; keep `auto_ready_clear: false`.
 - **3-Tier Gates (never collapse)**:
   1. `FORMAT_VALID` (`kdna validate`): container/digests/refs only — never a quality badge.
-  2. `CRAFT_CHECKED` (`kdna lint`, exit `1` on errors): deterministic gate; never bypass with `--format-only`.
-  3. `HUMAN_APPROVED`: named human confirmation outside Runtime. **Never let sibling AI scores (`94/100`) substitute.**
+  2. `CRAFT_CHECKED` (`kdna lint`, exit `1` on errors): deterministic; never bypass via `--format-only`.
+  3. `HUMAN_APPROVED`: named human sign-off outside Runtime. **Sibling AI scores (`94/100`) never substitute.**
 
 ## Stage 0–1: Scope, Tiers & 3-Path Routing
 
@@ -32,7 +33,7 @@ Use `@aikdna/kdna-cli@0.49.2` (`--registry=https://registry.npmmirror.com` on CN
 - **Tiers (no "book" metaphor)**: *Tier 1 (1–15)* needs sharp `focus`, `statement`, `applies_when`, `boundaries` (no forced `sections`/`relationships`/`value_order`). *Tier 2/3 (15+)* adds `sections`, selective `relationships`, `value_order`, `worldview`, `exceptions`, `misuse`, `sources` (cap playbooks at `<= 16–20` root-cause judgments).
 - **3 Paths** (ask at most 1 plain question for missing route/output; never ask humans for schemas/IDs/hashes):
   - **`works`**: Exhaust authorized files first; verify quotes by whitespace-normalized exact substring (`0` fabricated); ask only on live conflicts/missing brakes. Confirm current stance.
-  - **Trace-first (pure text)**: Mine `git diff`/PR comments/redlines/postmortems for rejections; put contrasts in `example` + `misuse`/`boundaries`, unsettled items in `answer_kind: "other"` (outside `relationships[]`). `kdna extract-trace` emits raw draft labels requiring human rewrite before `CRAFT_CHECKED`.
+  - **Trace-first (text)**: Mine `git diff`/PRs/redlines/postmortems for rejections -> `example` + `misuse`/`boundaries`; unsettled items -> `answer_kind: "other"` (outside `relationships[]`). Rewrite raw `kdna extract-trace` labels before `CRAFT_CHECKED`.
   - **`interview`**: Track 6 probes (`focus+statement`, `example+reasons`, `method`, `applies_when`, `boundaries+exceptions`, `misuse`). Live turns: 1 open dilemma in `<= 2–3` sentences; ban `Option A / Option B` quizzes.
   - **`research`**: Check SPDX `-ND` before `derived_from`; separate `creator` from `sources` (`source_refs`). Never ask non-experts to certify domain truth — confirm scope, route, limits.
 
@@ -52,7 +53,7 @@ Use `@aikdna/kdna-cli@0.49.2` (`--registry=https://registry.npmmirror.com` on CN
 - **Compile & gate**: Run `validate-input draft.json --format human`, `create --draft draft.json --output <candidate.kdna> --allow-create`, `validate <candidate.kdna> --system --format human` (`FORMAT_VALID`), then `kdna lint <candidate.kdna> --allow-read --closure` (`CRAFT_CHECKED`; add `--trace-check` for trace drafts).
 - **Atomic revision**: Keep `draft.json` as sole source; verify SHA-256 -> compile sibling -> `validate --system` + `lint` + `kdna diff <old> <candidate> --format human` -> archive prior (`0400`) before atomic `mv -f`. Use `source-open`/`source-pack` only without `draft.json` (or with `members[]`).
 - **Honest verification**: *Tier 1 (smoke check, never call "blind")*: run `kdna read <file.kdna> --mode exact_selection --judgment-id <id> --format human --allow-read` on 1 real task + 1 edge case; check brakes and closure size. *Tier 2 (blind test, isolated subagents only)*: fresh context sees `catalog` (`focus` + `when` + brake flags) -> picks IDs -> fresh turn sees `exact_selection` + case.
-- **Protection & KDNA Reader v0.3.11**: `kdna protect` via `--password-prompt`, `--password-env <VAR>`, `--password-file <0600>`, or `--password-fd <n>` (never `argv`/chat); `manifest` stays plaintext while `payload.kdnab` is AEAD-encrypted. In KDNA Reader v0.3.11, `form: "rule"` and `answer_kind: "other"` show statement plus notice; inspect full declarations via CLI.
+- **Protection & Reader**: `kdna protect` via `--password-prompt`, `--password-env <VAR>`, `--password-file <0600>`, or `--password-fd <n>` (never `argv`/chat); `manifest` stays plaintext while `payload.kdnab` is AEAD-encrypted. In KDNA Reader v0.3.11, `form: "rule"`/`answer_kind: "other"` show statement+notice; check full form via CLI.
 
 ## Trust Boundaries
 

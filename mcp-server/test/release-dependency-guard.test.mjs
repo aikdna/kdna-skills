@@ -22,9 +22,9 @@ const packageRoot = path.resolve(
   "..",
 );
 const INTEGRITIES = Object.freeze({
-  [CLI]: "sha512-b2RAWH0ql+lqSiMF1/obvGkFgVwugJ2TmZG9L1AMsRk2/rt3iyVRO7+aIbo46RPXUmOF0z+9R7NJbZ3EsMXGNw==",
-  [CORE]: "sha512-0cTYmZF3AKryk5+ipzc/WksUy/pgsSdatVWA1qHgXEC/2ebB8CzzYMPayQkvViRmbMDu1bqARZL1oicb3BwGSA==",
-  [READ]: "sha512-FFYeXXhCtadjA4w03E6Ifc0I78yelq7qmm8cKuBDVNndXHhBdLWxkPYZNHtU8e7ckWMS/kwNPW/fGw341uDPTA==",
+  [CLI]: "sha512-TAX2KGWyl6h+dxFrCqPFwk/MyM17z5GXJf+rp5XWPD3tQxIYXctgO3n4/v+MpSOTIGRQNfxg/MgMNN0zyjOSXw==",
+  [CORE]: "sha512-oe2JLX7Ch/ffu1cugP6x8oupRLXtvlFtriCgpJQIYEEJXn9h9IdMYfKFa0sHKaYP3+dretg5DeiZ0vG6jah6kg==",
+  [READ]: "sha512-zq5ZS5HnX1aFUhlJZSxFQ8eJKdIfkkMKWPFt1WOMNpocvbIMJcRXxbo7AA4W9S6vM8OtnWZGpFrekMJoZgwQgg==",
   [CBOR]: "sha512-TCT9XHLb" + "4iPGQ99fpQjcTRncbus6cXHvSD/RY+bPrDACBCJKiQLmAM6r7/BgQcI5i+8h4gwp4vjfb6S6T8bPGw==",
 });
 const SHASUM = "a".repeat(40);
@@ -71,7 +71,7 @@ function metadata(packageName, overrides = {}) {
   };
 }
 
-test("release dependency guard accepts the exact official-registry or packed-vendor 0.11.0 CLI/Core/Read graph when registry metadata matches", () => {
+test("release dependency guard accepts the exact official-registry or packed-vendor 0.12.0 CLI/Core/Read graph when registry metadata matches", () => {
   assert.deepEqual(
     guardReleaseDependency({
       ...formalFacts(),
@@ -110,11 +110,11 @@ test("committed manifest is rejected when companion packages are not yet publish
 
 test("release dependency guard rejects unbundled file candidates, ranges, shadows, and edge drift", async (t) => {
   const cases = [
-    ["dependency range", (facts) => { facts.packageJson.dependencies[CLI] = "^0.49.2"; }],
+    ["dependency range", (facts) => { facts.packageJson.dependencies[CLI] = "^0.50.0"; }],
     ["root lock drift", (facts) => { facts.lock.packages[""].dependencies[CLI] = "0.43.5"; }],
     ["CLI unbundled file resolution", (facts) => { facts.lock.packages[`node_modules/${CLI}`].resolved = "file:test/cli.tgz"; }],
     ["Core unbundled file resolution", (facts) => { facts.lock.packages[`node_modules/${CORE}`].resolved = "file:test/core.tgz"; }],
-    ["vendor archive double-shipped in published files", (facts) => { facts.packageJson.files = ["bin/", "vendor/aikdna-kdna-core-0.39.2.tgz"]; }],
+    ["vendor archive double-shipped in published files", (facts) => { facts.packageJson.files = ["bin/", "vendor/aikdna-kdna-core-0.39.3.tgz"]; }],
     ["CLI to Core edge drift", (facts) => { facts.lock.packages[`node_modules/${CLI}`].dependencies[CORE] = "0.37.9"; }],
     ["CLI Eval dependency reintroduced", (facts) => { facts.lock.packages[`node_modules/${CLI}`].dependencies["@aikdna/kdna-eval"] = "0.3.2"; }],
     ["shadow copy", (facts) => { facts.lock.packages[`node_modules/other/node_modules/${CLI}`] = { version: REQUIRED[CLI] }; }],

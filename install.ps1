@@ -120,6 +120,7 @@ $CreatorFiles = @(
   "kdna-creator/references/co-creation-craft.md",
   "kdna-creator/references/draft-schema-and-methods.md",
   "kdna-creator/references/native-asset-authoring.md",
+  "kdna-creator/references/taste-and-design-md.md",
   "kdna-creator/scripts/native-asset-review.mjs"
 )
 $CreatorLegacy = @(
@@ -370,7 +371,7 @@ if ($McpConfig) {
     $argsList = @($localServer, "--asset", $sampleAsset, "--allow-read")
   } else {
     $cmd = "npx.cmd"
-    $argsList = @("-y", "@aikdna/kdna-mcp-server@0.11.0", "--asset", $sampleAsset, "--allow-read")
+    $argsList = @("-y", "@aikdna/kdna-mcp-server@0.12.0", "--asset", $sampleAsset, "--allow-read")
   }
 
   Write-Host ""
@@ -394,5 +395,5 @@ if ($McpConfig) {
 
 Write-Host ""
 Write-Host "Skill placement does not activate the Host or grant permission to read or create"
-Write-Host 'an asset. Use `@aikdna/kdna-cli@0.49.2` as the primary direct CLI route (or run'
+Write-Host 'an asset. Use `@aikdna/kdna-cli@0.50.0` as the primary direct CLI route (or run'
 Write-Host "npm --prefix mcp-server ci --offline --ignore-scripts --omit=optional --no-audit --no-fund)."
